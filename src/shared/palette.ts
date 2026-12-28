@@ -46,15 +46,35 @@ export function hexToRgbTriplet(hex: string): string {
 }
 
 export function paletteCssVariables(palette: Palette4): Record<string, string> {
+  const baseRgb = hexToRgbTriplet(palette.base)
+  const surfaceRgb = hexToRgbTriplet(palette.surface)
+  const accentRgb = hexToRgbTriplet(palette.accent)
+  const highlightRgb = hexToRgbTriplet(palette.highlight)
   return {
     '--palette-base': palette.base,
     '--palette-surface': palette.surface,
     '--palette-accent': palette.accent,
     '--palette-highlight': palette.highlight,
-    '--base-rgb': hexToRgbTriplet(palette.base),
-    '--surface-rgb': hexToRgbTriplet(palette.surface),
-    '--accent-rgb': hexToRgbTriplet(palette.accent),
-    '--highlight-rgb': hexToRgbTriplet(palette.highlight),
+    '--base-rgb': baseRgb,
+    '--surface-rgb': surfaceRgb,
+    '--accent-rgb': accentRgb,
+    '--highlight-rgb': highlightRgb,
+    // Derived aliases are emitted explicitly so every palette swap also
+    // updates navigation, borders and semantic colors in every browser.
+    '--blue-950': `color-mix(in srgb, ${palette.base} 54%, #000)`,
+    '--blue-900': palette.base,
+    '--blue-800': palette.surface,
+    '--blue-400': palette.accent,
+    '--blue-100': palette.highlight,
+    '--red': palette.accent,
+    '--red-bright': palette.highlight,
+    '--gold': palette.accent,
+    '--ink': palette.base,
+    '--line': `rgba(${highlightRgb}, 0.18)`,
+    '--line-strong': `rgba(${highlightRgb}, 0.36)`,
+    '--muted': `rgba(${highlightRgb}, 0.64)`,
+    '--faint': `rgba(${highlightRgb}, 0.42)`,
+    '--panel': `rgba(${baseRgb}, 0.76)`,
   }
 }
 

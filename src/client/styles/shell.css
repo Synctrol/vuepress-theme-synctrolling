@@ -46,7 +46,7 @@
 .syn-brand-mark {
   display: block;
   width: 168px;
-  height: 86px;
+  height: 168px;
   background-color: var(--blue-100);
   -webkit-mask-image: var(--syn-mask-image);
   mask-image: var(--syn-mask-image);
@@ -59,8 +59,8 @@
 }
 
 .syn-brand-mark--compact {
-  width: 118px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
 }
 
 .syn-nav--rail {
@@ -138,19 +138,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: rgba(var(--highlight-rgb), 0.8);
+  color: rgba(var(--highlight-rgb), 0.9);
   transition: color 0.2s;
 }
 
 .syn-socials__link:hover {
-  color: var(--blue-100);
+  color: var(--blue-400);
 }
 
 .syn-socials__icon {
   display: block;
   width: 18px;
   height: 18px;
-  object-fit: contain;
+  background-color: currentColor;
+  -webkit-mask-image: var(--syn-social-icon);
+  mask-image: var(--syn-social-icon);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
 .syn-language-tag {
@@ -187,8 +195,12 @@
   z-index: 25;
   top: 72px;
   right: calc(var(--syn-rail-width) + 40px);
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
   max-width: min(420px, calc(100vw - var(--syn-rail-width) - 80px));
+  max-height: 80px;
   text-align: right;
   line-height: 1;
   white-space: nowrap;
@@ -198,19 +210,25 @@
 .syn-album-brand__logo {
   display: block;
   margin-left: auto;
-  max-height: 68px;
-  max-width: 100%;
   width: auto;
   height: auto;
+  max-width: 100%;
+  max-height: 80px;
   object-fit: contain;
+  object-position: right center;
 }
 
 .syn-album-brand__title {
   display: block;
+  max-width: 100%;
+  overflow: hidden;
   font-size: calc(var(--fs-display) * 38px);
   font-weight: var(--fw-display);
+  line-height: 1;
   letter-spacing: 0.04em;
   color: var(--blue-100);
+  text-align: right;
+  text-overflow: ellipsis;
 }
 
 @keyframes syn-brand-in {

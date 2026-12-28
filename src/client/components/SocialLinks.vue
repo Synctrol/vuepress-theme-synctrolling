@@ -13,6 +13,10 @@ function resolveIcon(icon: string): string {
   return icon
 }
 
+function iconStyle(icon: string) {
+  return { '--syn-social-icon': `url("${icon}")` }
+}
+
 const items = computed(() =>
   context.theme.socialLinks.items.map((item) => ({
     href: item.url,
@@ -37,14 +41,10 @@ const items = computed(() =>
         :aria-label="item.label"
         :title="item.label"
       >
-        <img
+        <span
           class="syn-socials__icon"
-          :src="item.icon"
-          alt=""
+          :style="iconStyle(item.icon)"
           aria-hidden="true"
-          width="18"
-          height="18"
-          loading="lazy"
         />
       </a>
     </li>

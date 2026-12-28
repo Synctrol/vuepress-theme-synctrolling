@@ -37,19 +37,6 @@
   justify-content: space-between;
 }
 
-.syn-album-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(var(--base-rgb), 0.52),
-    transparent 30%,
-    rgba(var(--base-rgb), 0.68)
-  );
-}
-
 .syn-album-hero > * {
   position: relative;
   z-index: 1;
@@ -116,13 +103,7 @@
   position: relative;
   z-index: 1;
   padding: 74px 54px 130px;
-  background: linear-gradient(
-    180deg,
-    rgba(var(--base-rgb), 0.72),
-    rgba(var(--base-rgb), 0.9) 22%,
-    rgba(var(--base-rgb), 0.94)
-  );
-  border-top: 1px solid rgba(var(--highlight-rgb), 0.09);
+  background: transparent;
 }
 
 .syn-album-body .syn-content {

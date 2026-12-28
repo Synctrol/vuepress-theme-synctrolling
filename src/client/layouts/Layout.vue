@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
   >
     <MediaBackground
       :background="activeBackground"
-      :is-home="isHome"
+      :scroll-veil="isHome || isAlbum"
       :page-key="routePath"
     />
     <SideRail />

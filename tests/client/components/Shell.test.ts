@@ -22,6 +22,9 @@ describe('shell navigation and language tag', () => {
     expect(wrapper.text()).not.toContain('背景乐')
     expect(wrapper.text()).not.toContain('主题')
     expect(wrapper.find('.syn-rail__sep').exists()).toBe(true)
+    const socialIcon = wrapper.find('.syn-socials__icon')
+    expect(socialIcon.element.tagName).toBe('SPAN')
+    expect(socialIcon.attributes('style') ?? '').toContain('github.svg')
   })
 
   it('uses the same nav style for external links and appends an arrow', () => {

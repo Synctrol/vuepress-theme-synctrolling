@@ -53,6 +53,11 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toContain('backdrop-filter: blur(14px)')
     expect(shell).toContain('left: 0')
     expect(shell).toMatch(/\.syn-nav--rail a\.is-active\s*\{[^}]*text-shadow: none/)
+    expect(shell).toMatch(/\.syn-brand-mark\s*\{[^}]*width: 168px;[^}]*height: 168px;/)
+    expect(shell).toMatch(/\.syn-album-brand\s*\{[^}]*align-items: flex-end;[^}]*max-height: 80px;/)
+    expect(shell).toMatch(/\.syn-album-brand__logo\s*\{[^}]*max-height: 80px;/)
+    expect(shell).toMatch(/\.syn-socials__icon\s*\{[^}]*background-color: currentColor;[^}]*mask-image: var\(--syn-social-icon\)/)
+    expect(shell).toMatch(/\.syn-socials__link:hover\s*\{[^}]*color: var\(--blue-400\)/)
 
     const components = readStyle('components.css')
     expect(components).toContain('.syn-button__arrow')
@@ -74,5 +79,13 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toContain('.syn-latest-box')
     expect(shell).toContain('.syn-home-releases')
     expect(shell).toContain('prefers-reduced-motion: reduce')
+    const release = readStyle('release.css')
+    expect(release).not.toContain('.syn-album-hero::before')
+    expect(release).toMatch(/\.syn-album-body\s*\{[^}]*background: transparent;/)
+    const layout = readFileSync(
+      resolve('src/client/layouts/Layout.vue'),
+      'utf8',
+    )
+    expect(layout).toContain(':scroll-veil="isHome || isAlbum"')
   })
 })

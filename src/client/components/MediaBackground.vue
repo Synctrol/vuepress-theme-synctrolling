@@ -12,7 +12,7 @@ interface BackgroundLayer {
 
 const props = defineProps<{
   background: PageBackground
-  isHome: boolean
+  scrollVeil: boolean
   pageKey: string
 }>()
 
@@ -124,7 +124,7 @@ function onLayerError(failed: BackgroundLayer): void {
 
 const veilOpacity = computed(() =>
   computeVeilOpacity({
-    isHome: props.isHome,
+    isHome: props.scrollVeil,
     scrollTop: scrollTop.value,
     viewportHeight: viewportHeight.value,
   }),
