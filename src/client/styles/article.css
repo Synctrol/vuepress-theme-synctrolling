@@ -23,7 +23,7 @@
 
 .syn-article h1 {
   margin: 0 0 12px;
-  font-size: calc(var(--fs-display) * clamp(42px, 5vw, 72px));
+  font-size: clamp(3rem, 6vw, 5.5rem);
   font-weight: var(--fw-display);
   line-height: 1;
   letter-spacing: 0.02em;
@@ -34,7 +34,7 @@
 }
 
 .syn-content {
-  font-size: calc(var(--fs-body) * 13px);
+  font-size: var(--syn-font-size-body);
   font-weight: var(--fw-body);
   line-height: 2.05;
   letter-spacing: 0.05em;
@@ -67,21 +67,21 @@
 }
 
 .syn-content h1 {
-  font-size: calc(var(--fs-display) * 36px);
+  font-size: 2.625rem;
   font-weight: var(--fw-display);
 }
 
 .syn-content h2 {
-  font-size: calc(var(--fs-display) * 28px);
+  font-size: 2.125rem;
   font-weight: var(--fw-display);
 }
 
 .syn-content h3 {
-  font-size: calc(var(--fs-heading) * 20px);
+  font-size: var(--syn-font-size-heading);
 }
 
 .syn-content h4 {
-  font-size: calc(var(--fs-heading) * 16px);
+  font-size: 1.25rem;
 }
 
 .syn-content a {
@@ -174,6 +174,6 @@
 
 @media (max-width: 900px) {
   .syn-content {
-    font-size: calc(var(--fs-body) * 12px);
+    font-size: 0.875rem;
   }
 }

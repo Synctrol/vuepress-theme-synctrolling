@@ -10,7 +10,7 @@
   background: transparent;
   color: var(--blue-100);
   font-family: var(--syn-font-sans);
-  font-size: calc(var(--fs-nav) * 10px);
+  font-size: 0.875rem;
   font-weight: var(--fw-nav);
   line-height: 1;
   letter-spacing: 0.22em;
@@ -83,7 +83,7 @@
   border-radius: 0;
   background: transparent;
   font-family: var(--syn-font-sans);
-  font-size: calc(var(--fs-meta) * 8px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   line-height: 1.4;
   letter-spacing: 0.12em;
@@ -115,14 +115,14 @@
 
 .syn-box h4 {
   margin: 0 0 8px;
-  font-size: calc(var(--fs-heading) * 14px);
+  font-size: 1rem;
   font-weight: var(--fw-heading);
   letter-spacing: 0.04em;
 }
 
 .syn-box p {
   margin: 0;
-  font-size: calc(var(--fs-body) * 12px);
+  font-size: 0.875rem;
   line-height: 1.9;
   color: rgba(var(--highlight-rgb), 0.68);
 }
@@ -152,7 +152,7 @@
 .syn-notice__title {
   display: block;
   margin: 0 0 4px;
-  font-size: calc(var(--fs-meta) * 8px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -161,7 +161,7 @@
 
 .syn-notice__body p {
   margin: 0;
-  font-size: calc(var(--fs-body) * 11px);
+  font-size: 0.875rem;
   line-height: 1.8;
   color: rgba(var(--highlight-rgb), 0.72);
 }
@@ -180,7 +180,7 @@
   padding: 14px 0;
   cursor: pointer;
   list-style: none;
-  font-size: calc(var(--fs-nav) * 10px);
+  font-size: 0.875rem;
   font-weight: var(--fw-nav);
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -192,7 +192,7 @@
 }
 
 .syn-accordion__indicator {
-  font-size: calc(var(--fs-nav) * 12px);
+  font-size: var(--syn-font-size-nav);
   line-height: 1;
 }
 
@@ -207,7 +207,7 @@
 .syn-accordion__body {
   padding: 0 0 16px;
   color: rgba(var(--highlight-rgb), 0.72);
-  font-size: calc(var(--fs-body) * 12px);
+  font-size: 0.875rem;
   line-height: 1.9;
 }
 
@@ -223,7 +223,7 @@
 .syn-divider__label {
   padding-right: 14px;
   background: var(--blue-950);
-  font-size: calc(var(--fs-meta) * 9px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -243,7 +243,7 @@
 
 .syn-figure__caption {
   margin-top: 10px;
-  font-size: calc(var(--fs-meta) * 8px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -268,7 +268,7 @@
   border: 0;
   background: none;
   font-family: var(--syn-font-sans);
-  font-size: calc(var(--fs-nav) * 10px);
+  font-size: 0.875rem;
   font-weight: var(--fw-nav);
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -312,7 +312,7 @@
   border: 0;
   background: transparent;
   color: var(--blue-100);
-  font-size: calc(var(--fs-nav) * 10px);
+  font-size: 0.875rem;
   font-weight: var(--fw-nav);
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -356,7 +356,7 @@
   gap: 12px;
   margin: 0;
   padding: 16px 18px;
-  font-size: calc(var(--fs-meta) * 9px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.12em;
   color: var(--muted);

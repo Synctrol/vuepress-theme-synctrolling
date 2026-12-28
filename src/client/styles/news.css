@@ -17,7 +17,7 @@
 }
 
 .syn-news-row__date {
-  font-size: calc(var(--fs-meta) * 9px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.18em;
   color: var(--muted);
@@ -26,7 +26,7 @@
 
 .syn-news-row__main h3 {
   margin: 0;
-  font-size: calc(var(--fs-heading) * 20px);
+  font-size: var(--syn-font-size-heading);
   font-weight: var(--fw-heading);
   letter-spacing: 0.03em;
   line-height: 1.25;
@@ -34,7 +34,7 @@
 
 .syn-news-row__main p {
   margin: 7px 0 0;
-  font-size: calc(var(--fs-body) * 11px);
+  font-size: 0.875rem;
   line-height: 1.85;
   letter-spacing: 0.04em;
   color: rgba(var(--highlight-rgb), 0.58);
@@ -80,13 +80,13 @@
 }
 
 .syn-tag-index__title {
-  font-size: calc(var(--fs-heading) * 16px);
+  font-size: 1.25rem;
   font-weight: var(--fw-heading);
   letter-spacing: 0.04em;
 }
 
 .syn-tag-index__count {
-  font-size: calc(var(--fs-meta) * 9px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.16em;
   color: var(--accent, var(--blue-400));
@@ -109,7 +109,7 @@
   align-items: baseline;
   gap: 8px 14px;
   margin: 0;
-  font-size: calc(var(--fs-meta) * 9px);
+  font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
   letter-spacing: 0.14em;
   color: var(--muted);
@@ -141,7 +141,7 @@
   max-width: 520px;
   padding-top: 14px;
   border-top: 1px solid var(--line-strong);
-  font-size: calc(var(--fs-nav) * 10px);
+  font-size: 0.875rem;
   font-weight: var(--fw-nav);
   letter-spacing: 0.24em;
   text-transform: uppercase;

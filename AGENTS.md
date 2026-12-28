@@ -22,7 +22,7 @@
 - 桌面右侧固定 `240px` 侧幕（`rgba(base, .6)` + `backdrop-filter: blur(14px)`），左侧全幅舞台；无顶栏/底栏。
 - 固定深色主题，无真实亮暗切换；保留兼容性信号（`color-scheme: dark`、`color-scheme` meta、`@media (prefers-color-scheme)` 同色值、`data-theme="dark"`）。
 - 四色槽 `base / surface / accent / highlight`：全局 `palette`（非专辑页）与每个 `release` 的 `content.yml` 必填 `palette`（专辑页实时切换）。所有非图片 UI 颜色必须通过这 4 个 CSS 变量或其 `color-mix()` / 透明度派生；`tokens.css` 仅保留 4 个默认 hex 与 `color-mix` 里的 `#000`。
-- 固定排版角色（不可配置）：Display 119% / 200，Heading 120% / 300，Body 120% / 400，Nav 140% / 400，Meta 140% / 600；字体 `Plus Jakarta Sans` + `Noto Sans SC`。
+- 固定排版角色（不可配置，rem，16px 根字号）：Display `3rem` / 200，Heading `1.5rem` / 300，Body `1rem` / 400，Nav `1rem` / 400，Meta `0.75rem` / 600；字体 `Plus Jakarta Sans` + `Noto Sans SC`。
 
 主题提供：
 

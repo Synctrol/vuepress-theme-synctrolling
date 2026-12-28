@@ -86,15 +86,15 @@ interface Palette4 {
 
 ### 固定排版角色
 
-排版角色写在主题内，不提供配置项。CSS 变量与使用比例：
+排版角色写在主题内，不提供配置项。字号以 16px 根字号为基准、按 rem 定义（`--syn-font-size-*`）：
 
-| 角色 | 字号比例 | 字重 | 行高 | 字距 | 用途 |
+| 角色 | 字号 | 字重 | 行高 | 字距 | 用途 |
 | --- | --- | --- | --- | --- | --- |
-| 展示 Display | 119% (`--fs-display: 1.19`) | 200 (`--fw-display`) | 1.05 | 0.02em | 页面大标题、区块标题、专辑标题 |
-| 标题 Heading | 120% (`--fs-heading: 1.2`) | 300 (`--fw-heading`) | 1.25 | 0.04em | 条目标题、曲目标题 |
-| 正文 Body | 120% (`--fs-body: 1.2`) | 400 (`--fw-body`) | 1.9 | 0.04em | 段落、摘要、正文 |
-| 导航 Nav | 140% (`--fs-nav: 1.4`) | 400 (`--fw-nav`) | 1 | 0.24em | 侧幕导航、按钮、标签页、分页 |
-| 辅助 Meta | 140% (`--fs-meta: 1.4`) | 600 (`--fw-meta`) | 1 | 0.2em | 日期、标签、曲目信息、说明文字 |
+| 展示 Display | `3rem` / 48px (`--syn-font-size-display`) | 200 (`--fw-display`) | 1.05 | 0.02em | 页面大标题、区块标题、专辑标题 |
+| 标题 Heading | `1.5rem` / 24px (`--syn-font-size-heading`) | 300 (`--fw-heading`) | 1.25 | 0.04em | 条目标题、曲目标题 |
+| 正文 Body | `1rem` / 16px (`--syn-font-size-body`) | 400 (`--fw-body`) | 1.9 | 0.04em | 段落、摘要、正文 |
+| 导航 Nav | `1rem` / 16px (`--syn-font-size-nav`) | 400 (`--fw-nav`) | 1 | 0.24em | 侧幕导航、按钮、标签页、分页 |
+| 辅助 Meta | `0.75rem` / 12px (`--syn-font-size-meta`) | 600 (`--fw-meta`) | 1 | 0.2em | 日期、标签、曲目信息、说明文字 |
 
 页面使用 `'Plus Jakarta Sans'`（英文）与 `'Noto Sans SC'`（中文）字体栈，可在站点页面 head 中自行引入字体文件或使用系统回退。
 

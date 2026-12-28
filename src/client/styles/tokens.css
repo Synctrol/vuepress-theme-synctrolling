@@ -35,12 +35,12 @@
   --syn-rail-width: 240px;
   --syn-mobile-header-height: 64px;
 
-  /* Typography role ratios & weights (not configurable) */
-  --fs-display: 1.19;
-  --fs-heading: 1.2;
-  --fs-body: 1.2;
-  --fs-nav: 1.4;
-  --fs-meta: 1.4;
+  /* Typography role sizes & weights (not configurable, 16px root rem) */
+  --syn-font-size-display: 3rem;
+  --syn-font-size-heading: 1.5rem;
+  --syn-font-size-body: 1rem;
+  --syn-font-size-nav: 1rem;
+  --syn-font-size-meta: 0.75rem;
   --fw-display: 200;
   --fw-heading: 300;
   --fw-body: 400;

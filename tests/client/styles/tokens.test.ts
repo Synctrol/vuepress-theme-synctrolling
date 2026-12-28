@@ -10,11 +10,25 @@ describe('design tokens and CSS contracts', () => {
     const tokens = readStyle('tokens.css')
     expect(tokens).toContain('color-scheme: dark')
     expect(tokens).not.toMatch(/data-theme=['"]light['"]/)
-    expect(tokens).toContain('--fs-display: 1.19')
-    expect(tokens).toContain('--fs-heading: 1.2')
-    expect(tokens).toContain('--fs-body: 1.2')
-    expect(tokens).toContain('--fs-nav: 1.4')
-    expect(tokens).toContain('--fs-meta: 1.4')
+    expect(tokens).toContain('--syn-font-size-display: 3rem')
+    expect(tokens).toContain('--syn-font-size-heading: 1.5rem')
+    expect(tokens).toContain('--syn-font-size-body: 1rem')
+    expect(tokens).toContain('--syn-font-size-nav: 1rem')
+    expect(tokens).toContain('--syn-font-size-meta: 0.75rem')
+    expect(tokens).not.toMatch(/--fs-(display|heading|body|nav|meta)/)
+    for (const file of [
+      'background.css',
+      'components.css',
+      'shell.css',
+      'release.css',
+      'news.css',
+      'article.css',
+      'typography.css',
+    ]) {
+      const css = readStyle(file)
+      expect(css, file).not.toMatch(/var\(--fs-/)
+      expect(css, file).not.toMatch(/calc\(var\(--fs-/)
+    }
     expect(tokens).toContain('--fw-display: 200')
     expect(tokens).toContain('--fw-heading: 300')
     expect(tokens).toContain('--fw-body: 400')
@@ -55,7 +69,9 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toMatch(/\.syn-nav--rail a\.is-active\s*\{[^}]*text-shadow: none/)
     expect(shell).toMatch(/\.syn-brand-mark\s*\{[^}]*width: 168px;[^}]*height: 168px;/)
     expect(shell).toMatch(/\.syn-album-brand\s*\{[^}]*align-items: flex-end;[^}]*max-height: 80px;/)
+    expect(shell).toMatch(/\.syn-album-brand\s*\{[^}]*width: min\(420px, calc\(100vw - var\(--syn-rail-width\) - 80px\)\);/)
     expect(shell).toMatch(/\.syn-album-brand__logo\s*\{[^}]*max-height: 80px;/)
+    expect(shell).toMatch(/\.syn-album-brand__title\s*\{[^}]*align-self: stretch;[^}]*width: 100%;[^}]*text-align: right;/)
     expect(shell).toMatch(/\.syn-socials__icon\s*\{[^}]*background-color: currentColor;[^}]*mask-image: var\(--syn-social-icon\)/)
     expect(shell).toMatch(/\.syn-socials__link:hover\s*\{[^}]*color: var\(--blue-400\)/)
 
