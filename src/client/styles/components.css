@@ -38,21 +38,22 @@
 }
 
 .syn-button-group {
-  display: inline-flex;
-  margin-top: 22px;
-  border: 1px solid var(--line-strong);
+  display: flex;
   flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 22px;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
 }
 
 .syn-button-group .syn-button {
+  flex: 1 1 auto;
   margin: 0;
   border: 0;
-  border-inline-start: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
   border-radius: 0;
-}
-
-.syn-button-group .syn-button:first-child {
-  border-inline-start: 0;
 }
 
 .syn-button-group[data-align='left'] {
@@ -67,11 +68,7 @@
   width: 100%;
 }
 .syn-button-group[data-align='stretch'] {
-  display: flex;
   width: 100%;
-}
-.syn-button-group[data-align='stretch'] .syn-button {
-  flex: 1;
 }
 
 /* badges — shared geometry/typography; color only differs by variant */
