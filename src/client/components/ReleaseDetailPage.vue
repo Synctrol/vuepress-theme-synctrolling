@@ -4,7 +4,6 @@ import { useSynctrol } from '../composables/useSynctrol.js'
 import DraftBadge from './DraftBadge.vue'
 import LocaleContent from './LocaleContent.vue'
 
-const MAX_TITLE_LINES = 3
 const MIN_TITLE_REM = 1.5
 
 const context = useSynctrol()
@@ -13,6 +12,7 @@ const view = computed(() => {
   return current?.kind === 'release-detail' ? current : undefined
 })
 
+const heroEl = ref<HTMLElement | null>(null)
 const metaEl = ref<HTMLElement | null>(null)
 const titleEl = ref<HTMLHeadingElement | null>(null)
 let observer: ResizeObserver | undefined
@@ -20,8 +20,9 @@ let observedWidth = 0
 let frame: number | undefined
 
 function fitTitle(): void {
+  const hero = heroEl.value
   const title = titleEl.value
-  if (title === null || typeof window === 'undefined') return
+  if (hero === null || title === null || typeof window === 'undefined') return
 
   const rootFontSize =
     Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -30,20 +31,15 @@ function fitTitle(): void {
   title.style.removeProperty('font-size')
   const computed = getComputedStyle(title)
   const maxSize = Number.parseFloat(computed.fontSize)
-  const lineHeight = Number.parseFloat(computed.lineHeight)
-  if (
-    !Number.isFinite(maxSize) ||
-    !Number.isFinite(lineHeight) ||
-    maxSize <= minSize
-  ) {
-    return
-  }
+  if (!Number.isFinite(maxSize) || maxSize <= minSize) return
 
-  const lineHeightRatio = lineHeight / maxSize
+  const heroTop = hero.getBoundingClientRect().top + window.scrollY
+  const targetHeight = window.innerHeight - heroTop
+  if (!Number.isFinite(targetHeight) || targetHeight <= 0) return
+
   const fits = (size: number): boolean => {
     title.style.fontSize = `${size}px`
-    const maxHeight = lineHeightRatio * size * MAX_TITLE_LINES + 0.5
-    return title.getBoundingClientRect().height <= maxHeight
+    return hero.getBoundingClientRect().height <= targetHeight + 0.5
   }
 
   if (fits(maxSize)) {
@@ -58,7 +54,7 @@ function fitTitle(): void {
 
   let low = minSize
   let high = maxSize
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < 14; index += 1) {
     const mid = (low + high) / 2
     if (fits(mid)) low = mid
     else high = mid
@@ -115,7 +111,7 @@ watch(
     class="syn-release-detail syn-album-page"
     data-testid="release-detail-root"
   >
-    <section class="syn-album-hero">
+    <section ref="heroEl" class="syn-album-hero">
       <div class="syn-album-hero__center">
         <div v-if="view.artwork" class="syn-album-cover">
           <img :src="view.artwork" :alt="view.displayTitle" />
