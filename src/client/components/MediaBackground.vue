@@ -21,6 +21,7 @@ const viewportHeight = ref(0)
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
+const globalVideo = ref<HTMLVideoElement | null>(null)
 
 function copyBackground(background: PageBackground): PageBackground {
   return { ...background }
@@ -58,6 +59,18 @@ function removeLeavingOverlays(): void {
   )
 }
 
+function pauseGlobalVideo(): void {
+  globalVideo.value?.pause()
+}
+
+function playGlobalVideo(): void {
+  const video = globalVideo.value
+  if (video === null || !video.paused) return
+  void video.play().catch(() => {
+    // Autoplay may be blocked until a user gesture; keep the video paused.
+  })
+}
+
 function updateViewport(): void {
   scrollTop.value = typeof window === 'undefined' ? 0 : window.scrollY
   viewportHeight.value =
@@ -79,6 +92,7 @@ onMounted(() => {
   mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.value = mediaQuery.matches
   mediaQuery.addEventListener('change', onMediaQueryChange)
+  if (hasOverlay.value) pauseGlobalVideo()
 })
 
 onBeforeUnmount(() => {
@@ -104,10 +118,12 @@ watch(
       clearTimers()
       if (reducedMotion.value) {
         overlayLayers.value = []
+        playGlobalVideo()
         return
       }
       for (const layer of overlayLayers.value) layer.state = 'leaving'
       schedule(removeLeavingOverlays, 760)
+      playGlobalVideo()
       return
     }
 
@@ -127,6 +143,7 @@ watch(
     }
     if (reducedMotion.value) {
       overlayLayers.value = [next]
+      pauseGlobalVideo()
       return
     }
     for (const layer of overlayLayers.value) layer.state = 'leaving'
@@ -135,6 +152,16 @@ watch(
       const created = overlayLayers.value.find((layer) => layer.id === next.id)
       if (created !== undefined) created.state = 'active'
     }, 30)
+    schedule(() => {
+      if (
+        props.background.src !== props.globalBackground.src &&
+        overlayLayers.value.some(
+          (layer) => layer.id === next.id && layer.state === 'active',
+        )
+      ) {
+        pauseGlobalVideo()
+      }
+    }, 760)
     schedule(removeLeavingOverlays, 760)
   },
 )
@@ -177,6 +204,7 @@ const veilOpacity = computed(() =>
     <div class="syn-bg-layer syn-bg-global is-active">
       <video
         v-if="globalBackground.kind === 'video'"
+        ref="globalVideo"
         class="syn-bg-media"
         :src="globalBackground.src"
         :autoplay="!reducedMotion"
