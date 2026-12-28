@@ -350,8 +350,8 @@
 }
 
 .syn-drawer__bottom .syn-socials__icon {
-  width: 32px;
-  height: 32px;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .syn-drawer__bottom .syn-language-tag {
@@ -361,8 +361,8 @@
 }
 
 .syn-drawer__bottom .syn-language-tag__icon {
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 /* ── chapters / home ──────────────────────────────────── */

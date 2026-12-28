@@ -1,5 +1,5 @@
 export const VEIL_LIGHT = 0.2
-export const VEIL_DEEP = 0.86
+export const VEIL_DEEP = 0.92
 
 export interface VeilDepthInput {
   isHome: boolean

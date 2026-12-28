@@ -1,14 +1,112 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import DraftBadge from './DraftBadge.vue'
 import LocaleContent from './LocaleContent.vue'
+
+const MAX_TITLE_LINES = 3
+const MIN_TITLE_REM = 1.5
 
 const context = useSynctrol()
 const view = computed(() => {
   const current = context.variant.value?.view
   return current?.kind === 'release-detail' ? current : undefined
 })
+
+const metaEl = ref<HTMLElement | null>(null)
+const titleEl = ref<HTMLHeadingElement | null>(null)
+let observer: ResizeObserver | undefined
+let observedWidth = 0
+let frame: number | undefined
+
+function fitTitle(): void {
+  const title = titleEl.value
+  if (title === null || typeof window === 'undefined') return
+
+  const rootFontSize =
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const minSize = rootFontSize * MIN_TITLE_REM
+
+  title.style.removeProperty('font-size')
+  const computed = getComputedStyle(title)
+  const maxSize = Number.parseFloat(computed.fontSize)
+  const lineHeight = Number.parseFloat(computed.lineHeight)
+  if (
+    !Number.isFinite(maxSize) ||
+    !Number.isFinite(lineHeight) ||
+    maxSize <= minSize
+  ) {
+    return
+  }
+
+  const lineHeightRatio = lineHeight / maxSize
+  const fits = (size: number): boolean => {
+    title.style.fontSize = `${size}px`
+    const maxHeight = lineHeightRatio * size * MAX_TITLE_LINES + 0.5
+    return title.getBoundingClientRect().height <= maxHeight
+  }
+
+  if (fits(maxSize)) {
+    title.style.removeProperty('font-size')
+    return
+  }
+
+  if (!fits(minSize)) {
+    title.style.fontSize = `${minSize}px`
+    return
+  }
+
+  let low = minSize
+  let high = maxSize
+  for (let index = 0; index < 12; index += 1) {
+    const mid = (low + high) / 2
+    if (fits(mid)) low = mid
+    else high = mid
+  }
+  title.style.fontSize = `${Math.floor(low * 100) / 100}px`
+}
+
+function scheduleFit(): void {
+  if (typeof window === 'undefined') return
+  if (frame !== undefined) window.cancelAnimationFrame(frame)
+  frame = window.requestAnimationFrame(() => {
+    frame = undefined
+    fitTitle()
+  })
+}
+
+onMounted(() => {
+  scheduleFit()
+  void document.fonts?.ready.then(() => scheduleFit())
+
+  const meta = metaEl.value
+  if (meta !== null && typeof ResizeObserver !== 'undefined') {
+    observedWidth = meta.getBoundingClientRect().width
+    observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0
+      if (Math.abs(width - observedWidth) < 0.5) return
+      observedWidth = width
+      scheduleFit()
+    })
+    observer.observe(meta)
+  }
+
+  window.addEventListener('resize', scheduleFit)
+})
+
+onBeforeUnmount(() => {
+  if (frame !== undefined) window.cancelAnimationFrame(frame)
+  observer?.disconnect()
+  window.removeEventListener('resize', scheduleFit)
+})
+
+watch(
+  () => view.value?.displayTitle,
+  async () => {
+    await nextTick()
+    scheduleFit()
+  },
+)
 </script>
 
 <template>
@@ -23,13 +121,13 @@ const view = computed(() => {
           <img :src="view.artwork" :alt="view.displayTitle" />
         </div>
       </div>
-      <div class="syn-album-hero__meta">
+      <div ref="metaEl" class="syn-album-hero__meta">
         <div>
           <DraftBadge
             v-if="view.showDraftBadge"
             :label="view.draftLabel"
           />
-          <h1>{{ view.displayTitle }}</h1>
+          <h1 ref="titleEl">{{ view.displayTitle }}</h1>
           <p v-if="view.hint" class="syn-album-hero__hint">{{ view.hint }}</p>
         </div>
         <p class="syn-album-hero__date">{{ view.date }}</p>
