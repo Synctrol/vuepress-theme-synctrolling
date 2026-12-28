@@ -60,14 +60,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div
-    v-if="context.drawerOpen.value"
-    class="syn-drawer"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="context.messages.value.menu"
-    @click.self="close"
-  >
+  <Transition name="syn-drawer-fade">
+    <div
+      v-if="context.drawerOpen.value"
+      class="syn-drawer"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="context.messages.value.menu"
+      @click.self="close"
+    >
     <div
       id="syn-nav-drawer"
       ref="panel"
@@ -101,6 +102,7 @@ onBeforeUnmount(() => {
         <span class="syn-rail__sep" aria-hidden="true" />
         <LanguageTag />
       </div>
+      </div>
     </div>
-  </div>
+  </Transition>
 </template>
