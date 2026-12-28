@@ -199,6 +199,8 @@ describe('showcase content', () => {
     )
     expect(existsSync(resolve(root, '.vuepress/media/yoku.mp4'))).toBe(true)
     expect(existsSync(resolve(root, '.vuepress/assets/logo.png'))).toBe(true)
+    expect(existsSync(resolve(root, '.vuepress/assets/mobile-logo.png'))).toBe(true)
+    expect(config).toContain('mobileLogo:')
     expect(existsSync(resolve(root, '.vuepress/assets/text-brand.png'))).toBe(true)
   })
 })

@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
       @click="onPanelClick"
     >
       <div class="syn-drawer__head">
-        <SiteBrand compact />
+        <SiteBrand mobile />
         <button
           type="button"
           class="syn-drawer__close"

@@ -56,6 +56,7 @@ export function themeOptions(
     },
     brand: {
       logo: './assets/logo.svg',
+      mobileLogo: './assets/logo.svg',
       textBrand: './assets/text-brand.png',
     },
     background: {

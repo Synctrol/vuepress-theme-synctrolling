@@ -65,6 +65,8 @@ export interface NewsOptions {
 export interface BrandOptions {
   /** Full site logo lockup image (masked with the highlight color). */
   logo: string
+  /** Horizontal mobile logo lockup: emblem left, wordmark right (masked). */
+  mobileLogo: string
   /** Homepage bottom-left text brand image (masked with highlight). */
   textBrand: string
 }
@@ -210,7 +212,11 @@ function copySeo(value: SeoOptions): SeoOptions {
 }
 
 function copyBrand(value: BrandOptions): BrandOptions {
-  return { logo: value.logo, textBrand: value.textBrand }
+  return {
+    logo: value.logo,
+    mobileLogo: value.mobileLogo,
+    textBrand: value.textBrand,
+  }
 }
 
 function copyBackground(

@@ -14,7 +14,7 @@ const options = resolveThemeOptions({
     accent: '#79A1C0',
     highlight: '#D0DEE8',
   },
-  brand: { logo: './l.svg', textBrand: './t.png' },
+  brand: { logo: './l.svg', mobileLogo: './m.svg', textBrand: './t.png' },
   background: { src: './bg.mp4' },
   seo: {
     name: 'Example',

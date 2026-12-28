@@ -53,7 +53,7 @@
 }
 
 .syn-news-list {
-  max-width: 960px;
+  max-width: var(--syn-content-width);
 }
 
 .syn-tag-index {

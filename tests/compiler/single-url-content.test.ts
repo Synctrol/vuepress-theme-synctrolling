@@ -213,6 +213,7 @@ describe('single-URL localized compiler pipeline', () => {
     expect(Object.keys(home.meta.locales)).toEqual(['zh', 'en'])
     expect(home.meta.canonical).toBe('https://synctrol.com/')
     expect(home.brand.logo).toMatch(/^\/assets\/global\/logo\./)
+    expect(home.brand.mobileLogo).toMatch(/^\/assets\/global\/logo\./)
     expect(home.brand.textBrand).toMatch(/^\/assets\/global\/text-brand\./)
     expect(home.background.src).toMatch(/^\/assets\/global\/yoku\./)
     expect(home.background.kind).toBe('video')

@@ -19,6 +19,7 @@ describe('resolveThemeOptions', () => {
     },
     brand: {
       logo: './assets/logo.svg',
+      mobileLogo: './assets/mobile-logo.png',
       textBrand: './assets/text-brand.png',
     },
     background: {
@@ -172,11 +173,24 @@ describe('resolveThemeOptions', () => {
 
   it('requires brand images and a supported background media path', () => {
     expect(() =>
-      resolveRuntimeOptions({ ...base, brand: { logo: '', textBrand: 'a.png' } }),
+      resolveRuntimeOptions({
+        ...base,
+        brand: { logo: '', mobileLogo: 'm.png', textBrand: 'a.png' },
+      }),
     ).toThrow(/options\.brand\.logo/)
 
     expect(() =>
-      resolveRuntimeOptions({ ...base, brand: { logo: 'a.svg' } }),
+      resolveRuntimeOptions({
+        ...base,
+        brand: { logo: 'a.svg', textBrand: 'a.png' },
+      }),
+    ).toThrow(/options\.brand\.mobileLogo/)
+
+    expect(() =>
+      resolveRuntimeOptions({
+        ...base,
+        brand: { logo: 'a.svg', mobileLogo: 'm.png' },
+      }),
     ).toThrow(/options\.brand\.textBrand/)
 
     expect(() =>

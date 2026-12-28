@@ -27,6 +27,7 @@ export function themeOptions(
     },
     brand: {
       logo: './assets/logo.svg',
+      mobileLogo: './assets/mobile-logo.png',
       textBrand: './assets/text-brand.png',
     },
     background: {

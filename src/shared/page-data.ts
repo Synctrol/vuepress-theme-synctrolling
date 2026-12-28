@@ -35,6 +35,7 @@ export interface PageBackground extends MediaRef {
 
 export interface PageBrand {
   logo: string
+  mobileLogo: string
   textBrand: string
 }
 

@@ -34,6 +34,7 @@ export function makeTheme(
       },
       brand: {
         logo: '/assets/global/logo.hash.png',
+        mobileLogo: '/assets/global/mobile-logo.hash.png',
         textBrand: '/assets/global/text-brand.hash.png',
       },
       background: {
@@ -185,6 +186,7 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
     palette: theme.palette,
     brand: {
       logo: theme.brand.logo,
+      mobileLogo: theme.brand.mobileLogo,
       textBrand: theme.brand.textBrand,
     },
     background: {

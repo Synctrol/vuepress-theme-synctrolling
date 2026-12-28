@@ -17,7 +17,7 @@ const homeHref = computed(() =>
       :href="homeHref"
       :aria-label="context.messages.value.home"
     >
-      <SiteBrand compact />
+      <SiteBrand mobile />
     </a>
     <button
       type="button"

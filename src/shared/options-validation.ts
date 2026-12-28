@@ -45,7 +45,7 @@ const NEWS_INDEX_FIELDS = ['enabled', 'pagination'] as const
 const NEWS_TAG_FIELDS = ['urlSegment', 'index'] as const
 const ENABLED_FIELDS = ['enabled'] as const
 const PALETTE_FIELDS = ['base', 'surface', 'accent', 'highlight'] as const
-const BRAND_FIELDS = ['logo', 'textBrand'] as const
+const BRAND_FIELDS = ['logo', 'mobileLogo', 'textBrand'] as const
 const BACKGROUND_FIELDS = ['src', 'credits'] as const
 const SEO_FIELDS = [
   'name',
@@ -228,6 +228,7 @@ function validateBrand(value: unknown): void {
   assertPlainObject(value, 'options.brand')
   assertKnownFields(value, BRAND_FIELDS, 'options.brand')
   assertNonEmptyString(value.logo, 'options.brand.logo')
+  assertNonEmptyString(value.mobileLogo, 'options.brand.mobileLogo')
   assertNonEmptyString(value.textBrand, 'options.brand.textBrand')
 }
 

@@ -18,6 +18,7 @@ describe('consumer README', () => {
     expect(readme).toContain('enMessages')
     expect(readme).toContain('palette:')
     expect(readme).toContain('brand:')
+    expect(readme).toContain('mobileLogo')
     expect(readme).toContain('background:')
     expect(readme).toContain('content/')
     expect(readme).toContain('content.yml')

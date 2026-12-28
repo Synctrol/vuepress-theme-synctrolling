@@ -111,7 +111,11 @@ describe('compileAssets', () => {
           },
         },
         socialLinks: { items: [] },
-        brand: { logo: '/images/logo.svg', textBrand: '/images/text-brand.png' },
+        brand: {
+          logo: '/images/logo.svg',
+          mobileLogo: '/images/mobile-logo.svg',
+          textBrand: '/images/text-brand.png',
+        },
         background: { src: '/media/yoku.mp4' },
         release: {
           urlSegment: 'releases',

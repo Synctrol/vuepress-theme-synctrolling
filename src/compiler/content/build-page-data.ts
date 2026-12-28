@@ -321,6 +321,9 @@ export function buildPageDataForPage(
     detectMediaKind(options.background.src) ?? 'image'
   const brandLogo =
     resolveGlobalRef(assetManifest, options.brand.logo) ?? options.brand.logo
+  const brandMobileLogo =
+    resolveGlobalRef(assetManifest, options.brand.mobileLogo) ??
+    options.brand.mobileLogo
   const brandText =
     resolveGlobalRef(assetManifest, options.brand.textBrand) ??
     options.brand.textBrand
@@ -799,7 +802,11 @@ export function buildPageDataForPage(
     mainLocale,
     isDraft: compiled.isDraft,
     palette: effectivePalette,
-    brand: { logo: brandLogo, textBrand: brandText },
+    brand: {
+      logo: brandLogo,
+      mobileLogo: brandMobileLogo,
+      textBrand: brandText,
+    },
     background: effectiveBackground,
     meta: {
       canonical: compiled.url.absoluteUrl,

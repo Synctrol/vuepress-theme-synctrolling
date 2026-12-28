@@ -179,6 +179,7 @@ export function toClientThemeOptions(
     },
     brand: {
       logo: resolved.brand.logo,
+      mobileLogo: resolved.brand.mobileLogo,
       textBrand: resolved.brand.textBrand,
     },
     background: copyBackground(resolved.background),

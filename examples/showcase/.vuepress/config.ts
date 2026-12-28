@@ -45,6 +45,7 @@ export default defineUserConfig({
     },
     brand: {
       logo: './assets/logo.png',
+      mobileLogo: './assets/mobile-logo.png',
       textBrand: './assets/text-brand.png',
     },
     background: {

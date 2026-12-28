@@ -23,7 +23,7 @@
 10. **播放与外链**：`<OnlinePlayer>` 支持 `netease`、`spotify`、`soundcloud`、`youtube`、`bilibili`、`apple_music`、`audio` 七种内置类型；普通外链与购买链接使用 `<Button>` / `<ButtonGroup>`。构建时自动扫描 Markdown 中的 `OnlinePlayer` 并写出 `synctrol-csp.json`。
 11. **SEO 与订阅**：canonical、Open Graph、所有语言版本的 `hreflang` / `og:locale:alternate`、JSON-LD、每语言 `rss.{locale}.xml`、分语言 sitemap（`sitemap.xml` 索引 + `sitemap.{locale}.xml`）。
 12. **草稿预览**：`showDrafts: true` 时生成草稿页并显示草稿标记。
-13. **品牌资产**：`brand.logo`（侧幕顶部完整 Logo）与 `brand.textBrand`（首页左下 Text Brand）均为图片资产，以 CSS mask 方式用 `highlight` 色着色。
+13. **品牌资产**：`brand.logo`（侧幕顶部完整 Logo）、`brand.mobileLogo`（移动端横向 Logo：图案在左、文字在右）与 `brand.textBrand`（首页左下 Text Brand）均为图片资产，以 CSS mask 方式用 `highlight` 色着色。
 
 ## 主题重要概念
 
@@ -107,6 +107,7 @@ interface Palette4 {
 ### 品牌资产
 
 - `brand.logo`：完整站点 Logo 图片（建议透明蒙版/底色透明 PNG），渲染在侧幕顶部并可用 `highlight` 着色。
+- `brand.mobileLogo`：移动端顶栏与抽屉使用的横向 Logo（图案在左、文字在右），同样以 mask 着色。
 - `brand.textBrand`：首页左下角 Text Brand 图片（如 `SYNCTROL` 标语组合），同样以 mask 着色。
 - 两张图片的相对路径相对 VuePress 配置目录解析，通过全局资产管线输出带哈希 URL。
 
@@ -214,6 +215,7 @@ export default defineUserConfig({
     },
     brand: {
       logo: './assets/logo.png',
+      mobileLogo: './assets/mobile-logo.png',
       textBrand: './assets/text-brand.png',
     },
     background: {
@@ -271,7 +273,7 @@ export default defineUserConfig({
 | `mainLocale` | 必填 | 主语言 key，必须出现在 `locales` 中 |
 | `locales` | 必填 | 每项 `{ lang, label, messages?, dateFormat? }`；`zh` / `en` 可部分覆盖内置文案，其他 key 需完整 `LocaleMessages` |
 | `palette` | 必填 | 全局四色调色板 `base / surface / accent / highlight` |
-| `brand` | 必填 | `{ logo, textBrand }` 图片资产路径（相对配置目录） |
+| `brand` | 必填 | `{ logo, mobileLogo, textBrand }` 图片资产路径（相对配置目录） |
 | `background` | 必填 | `{ src, credits? }`；`src` 可为视频 / GIF / 图片路径（相对配置目录） |
 | `definitionsPath` | `<sourceDir>/content/definitions.yml` | 标签定义文件 |
 | `showDrafts` | `false` | 生成草稿页并显示草稿标记 |

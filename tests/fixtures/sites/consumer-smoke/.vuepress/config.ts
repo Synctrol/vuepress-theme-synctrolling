@@ -23,7 +23,11 @@ export default defineUserConfig({
       accent: '#79A1C0',
       highlight: '#D0DEE8',
     },
-    brand: { logo: './assets/logo.svg', textBrand: './assets/text-brand.png' },
+    brand: {
+      logo: './assets/logo.svg',
+      mobileLogo: './assets/mobile-logo.svg',
+      textBrand: './assets/text-brand.png',
+    },
     background: {
       src: './media/bg.mp4',
       credits: { zh: '测试背景', en: 'Test background' },

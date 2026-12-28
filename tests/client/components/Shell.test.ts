@@ -2,6 +2,8 @@ import { h, nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import LanguageTag from '../../../src/client/components/LanguageTag.vue'
+import MobileHeader from '../../../src/client/components/MobileHeader.vue'
+import NavDrawer from '../../../src/client/components/NavDrawer.vue'
 import SiteNav from '../../../src/client/components/SiteNav.vue'
 import SideRail from '../../../src/client/components/SideRail.vue'
 import LocaleContent from '../../../src/client/components/LocaleContent.vue'
@@ -39,6 +41,20 @@ describe('shell navigation and language tag', () => {
     expect(links[0]!.classes()).toContain('is-active')
     expect(links[0]!.attributes('aria-current')).toBe('page')
     expect(wrapper.text()).not.toMatch(/\d/)
+  })
+
+  it('uses the configured horizontal mobile logo in the mobile bar and drawer', () => {
+    const context = makeContext()
+    const header = mount(MobileHeader, provideContext(context))
+    const headerLogo = header.find('.syn-brand-mark--mobile')
+    expect(headerLogo.exists()).toBe(true)
+    expect(headerLogo.attributes('style') ?? '').toContain('mobile-logo.hash.png')
+
+    context.setDrawerOpen(true)
+    const drawer = mount(NavDrawer, provideContext(context))
+    const drawerLogo = drawer.find('.syn-drawer__head .syn-brand-mark--mobile')
+    expect(drawerLogo.exists()).toBe(true)
+    expect(drawer.find('.syn-drawer__head').exists()).toBe(true)
   })
 
   it('cycles configured locales when the language tag is clicked', async () => {

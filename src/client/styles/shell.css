@@ -58,9 +58,11 @@
   mask-size: contain;
 }
 
-.syn-brand-mark--compact {
-  width: 44px;
-  height: 44px;
+.syn-brand-mark--mobile {
+  width: 150px;
+  height: 46px;
+  -webkit-mask-position: left center;
+  mask-position: left center;
 }
 
 .syn-nav--rail {
@@ -194,13 +196,13 @@
   position: fixed;
   z-index: 25;
   top: 72px;
-  right: calc(var(--syn-rail-width) + 40px);
+  right: 40px;
   left: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   justify-content: flex-end;
-  width: min(420px, calc(100vw - var(--syn-rail-width) - 80px));
+  width: min(420px, calc(100vw - 40px));
   max-width: none;
   max-height: 80px;
   text-align: right;
@@ -266,15 +268,18 @@
   gap: 28px;
   width: 100%;
   height: 100%;
-  padding: 20px 24px 32px;
+  padding: 0 18px 32px;
   background: rgba(var(--base-rgb), 0.94);
   overflow-y: auto;
 }
 
 .syn-drawer__head {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
+  height: var(--syn-mobile-header-height);
+  border-bottom: 1px solid transparent;
 }
 
 .syn-drawer__close,
@@ -322,7 +327,31 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  gap: 30px;
+}
+
+.syn-drawer__bottom .syn-rail__sep {
+  width: 240px;
+}
+
+.syn-drawer__bottom .syn-socials {
+  gap: 42px;
+}
+
+.syn-drawer__bottom .syn-socials__icon {
+  width: 54px;
+  height: 54px;
+}
+
+.syn-drawer__bottom .syn-language-tag {
   gap: 18px;
+  font-size: 2.25rem;
+  letter-spacing: 0.08em;
+}
+
+.syn-drawer__bottom .syn-language-tag__icon {
+  width: 36px;
+  height: 36px;
 }
 
 /* ── chapters / home ──────────────────────────────────── */
@@ -635,11 +664,16 @@
   text-transform: uppercase;
 }
 
+.syn-home-news {
+  max-width: var(--syn-content-width);
+}
+
 .syn-home-news .syn-news-row {
   padding-inline: 0;
 }
 
 .syn-home-news-foot {
+  max-width: var(--syn-content-width);
   margin-top: 22px;
   display: flex;
   justify-content: flex-end;
@@ -650,7 +684,7 @@
 }
 
 .syn-home-about {
-  max-width: 780px;
+  max-width: var(--syn-content-width);
 }
 
 .syn-home-about h2 {
@@ -731,6 +765,18 @@
   margin: 0 0 24px;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+@media (max-width: 1199px) {
+  .syn-hero__bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  .syn-home-releases {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
