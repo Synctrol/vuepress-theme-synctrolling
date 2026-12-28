@@ -117,6 +117,8 @@ describe('design tokens and CSS contracts', () => {
     expect(release).not.toContain('.syn-album-cover:hover')
     expect(release).not.toContain('scale(1.2)')
     expect(release).toMatch(/\.syn-album-cover\s*\{[^}]*box-shadow:/)
+    expect(release).toMatch(/\.syn-album-hero__meta\s*\{[^}]*container-type: inline-size;/)
+    expect(release).toMatch(/\.syn-album-hero__meta h1\s*\{[^}]*font-size: clamp\(1\.5rem, 7cqi, 5\.5rem\);/)
     expect(release).toMatch(/\.syn-album-hero__meta\s*\{[^}]*text-shadow:/)
     expect(release).not.toContain('.syn-album-track:hover')
     expect(release).toMatch(/\.syn-album-body \.syn-content\s*\{[^}]*max-width: var\(--syn-content-width\);/)
