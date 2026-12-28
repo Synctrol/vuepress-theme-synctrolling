@@ -68,7 +68,7 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toContain('left: 0')
     expect(shell).toMatch(/\.syn-nav--rail a\.is-active\s*\{[^}]*text-shadow: none/)
     expect(shell).toMatch(/\.syn-brand-mark\s*\{[^}]*width: 168px;[^}]*height: 168px;/)
-    expect(shell).toMatch(/\.syn-album-brand\s*\{[^}]*align-items: flex-end;[^}]*max-height: 80px;/)
+    expect(shell).toMatch(/\.syn-album-brand\s*\{[^}]*align-items: flex-end;[^}]*max-height: 80px;[^}]*filter: drop-shadow\(/)
     expect(shell).toMatch(/\.syn-album-brand\s*\{[^}]*right: 40px;[^}]*width: min\(420px, calc\(100vw - 40px\)\);/)
     expect(shell).toMatch(/\.syn-album-brand__logo\s*\{[^}]*max-height: 80px;/)
     expect(shell).toMatch(/\.syn-album-brand__title\s*\{[^}]*align-self: stretch;[^}]*width: 100%;[^}]*text-align: right;/)
