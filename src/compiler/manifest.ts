@@ -1,10 +1,11 @@
 import { basename } from 'node:path'
-import { assertRouteSegment } from '../shared/options-validation.js'
+import { assertRouteSegment, validatePalette } from '../shared/options-validation.js'
+import { detectMediaKind } from '../shared/media.js'
+import type { LocaleKey, Multilanguage } from '../shared/types.js'
 import { CONTENT_TYPES } from '../shared/types.js'
 import type {
   ContentManifest,
   ContentType,
-  LocalePath,
   NewsManifest,
   PageManifest,
   ReleaseManifest,
@@ -18,7 +19,19 @@ const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const ALLOWED_FIELDS: Record<ContentType, readonly string[]> = {
   home: ['type', 'draft'],
-  release: ['type', 'slug', 'date', 'draft', 'cover', 'artwork', 'path'],
+  release: [
+    'type',
+    'slug',
+    'date',
+    'draft',
+    'cover',
+    'artwork',
+    'path',
+    'hint',
+    'logo',
+    'palette',
+    'backdrop',
+  ],
   news: [
     'type',
     'slug',
@@ -186,63 +199,76 @@ function parseDate(value: unknown, field: string, path: string): string {
   return value
 }
 
+const ASSET_ERROR_CODES = {
+  cover: 'INVALID_COVER',
+  artwork: 'INVALID_ARTWORK',
+  logo: 'INVALID_LOGO',
+  backdrop: 'INVALID_BACKDROP',
+} as const
+
 function parseOptionalAsset(
   value: unknown,
-  field: 'cover' | 'artwork',
+  field: keyof typeof ASSET_ERROR_CODES,
   path: string,
 ): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string' || value.trim().length === 0) {
+    invalid(ASSET_ERROR_CODES[field], `${field} must be a non-empty string`, path)
+  }
+  if (field === 'backdrop' && detectMediaKind(value) === null) {
     invalid(
-      field === 'cover' ? 'INVALID_COVER' : 'INVALID_ARTWORK',
-      `${field} must be a non-empty string`,
+      ASSET_ERROR_CODES[field],
+      'backdrop must point to a video (.mp4/.webm), GIF, or image file',
       path,
     )
   }
   return value
 }
 
-function invalidPath(message: string, path: string): never {
-  invalid('INVALID_PATH', message, path)
+function parseOptionalHint(
+  value: unknown,
+  mainLocale: LocaleKey | undefined,
+  path: string,
+): Multilanguage | undefined {
+  if (value === undefined) return undefined
+  if (typeof value === 'string') return value
+  if (!isPlainObject(value)) {
+    invalid('INVALID_HINT', 'hint must be a string or locale map', path)
+  }
+  const entries = Object.entries(value)
+  if (
+    entries.length === 0 ||
+    entries.some(([, text]) => typeof text !== 'string')
+  ) {
+    invalid('INVALID_HINT', 'hint must be a string or locale map of strings', path)
+  }
+  if (
+    mainLocale !== undefined &&
+    (!Object.hasOwn(value, mainLocale) ||
+      typeof value[mainLocale] !== 'string')
+  ) {
+    invalid(
+      'INVALID_HINT',
+      `hint.${mainLocale}: expected an own string for mainLocale "${mainLocale}"`,
+      path,
+    )
+  }
+  return { ...(value as Record<string, string>) }
 }
 
-function parseLocalePath(value: unknown, path: string): LocalePath {
-  if (typeof value === 'string') {
-    if (value.trim().length === 0) {
-      invalidPath('path must be a non-empty string or locale map', path)
-    }
-    return value
-  }
-
-  if (!isPlainObject(value)) {
-    invalidPath('path must be a non-empty string or locale map', path)
-  }
-
-  const entries: [string, string][] = []
-  for (const [locale, localePath] of Object.entries(value)) {
-    try {
-      assertRouteSegment(locale, `path.${locale}`)
-    } catch {
-      invalidPath(`path contains an invalid locale key "${locale}"`, path)
-    }
-
-    if (
-      typeof localePath !== 'string' ||
-      localePath.trim().length === 0
-    ) {
-      invalidPath('path map values must be non-empty strings', path)
-    }
-    entries.push([locale, localePath])
-  }
-
-  return Object.fromEntries(entries)
+function invalidPath(message: string, path: string): never {
+  invalid('INVALID_PATH', message, path)
 }
 
 function parseOptionalPath(
   value: unknown,
   path: string,
-): LocalePath | undefined {
-  return value === undefined ? undefined : parseLocalePath(value, path)
+): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    invalidPath('path must be a non-empty string shared by all locales', path)
+  }
+  return value
 }
 
 function parseTags(value: unknown, path: string): string[] {
@@ -264,6 +290,7 @@ function parseTags(value: unknown, path: string): string[] {
 export function parseContentManifest(
   contentYmlPath: string,
   packageDir: string,
+  mainLocale?: LocaleKey,
 ): ContentManifest {
   const rawValue = loadYamlFile(contentYmlPath)
   if (!isPlainObject(rawValue)) {
@@ -298,16 +325,34 @@ export function parseContentManifest(
   const path = parseOptionalPath(raw.path, contentYmlPath)
 
   if (type === 'release') {
+    try {
+      validatePalette(raw.palette, 'palette')
+    } catch (error) {
+      invalid(
+        'INVALID_PALETTE',
+        error instanceof Error ? error.message : 'invalid palette',
+        contentYmlPath,
+      )
+    }
     const manifest: ReleaseManifest = {
       type,
       slug,
       date: parseDate(raw.date, 'date', contentYmlPath),
       draft,
+      palette: {
+        ...(raw.palette as Record<'base' | 'surface' | 'accent' | 'highlight', string>),
+      } as ReleaseManifest['palette'],
     }
     const cover = parseOptionalAsset(raw.cover, 'cover', contentYmlPath)
     const artwork = parseOptionalAsset(raw.artwork, 'artwork', contentYmlPath)
+    const logo = parseOptionalAsset(raw.logo, 'logo', contentYmlPath)
+    const backdrop = parseOptionalAsset(raw.backdrop, 'backdrop', contentYmlPath)
+    const hint = parseOptionalHint(raw.hint, mainLocale, contentYmlPath)
     if (cover !== undefined) manifest.cover = cover
     if (artwork !== undefined) manifest.artwork = artwork
+    if (logo !== undefined) manifest.logo = logo
+    if (backdrop !== undefined) manifest.backdrop = backdrop
+    if (hint !== undefined) manifest.hint = hint
     if (path !== undefined) manifest.path = path
     return manifest
   }

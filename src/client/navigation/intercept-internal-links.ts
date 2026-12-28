@@ -1,20 +1,7 @@
 import type { Router } from 'vue-router'
-import type { SoundKey } from '../../shared/options.js'
-import { SYNCTROL_DRAWER_REQUEST_CLOSE } from '../components/drawer-events.js'
 
 const INTERNAL_ORIGIN = 'http://internal.local'
 
-/** Optional cue hooks wired to the interaction sound runtime. */
-export interface LinkClickSoundHooks {
-  play(key: SoundKey): void
-  suppressNextNavigation(): void
-}
-
-/**
- * Resolve an `<a href>` value to a vue-router path (base-stripped), or return
- * `null` when the link is not an internal route navigation (external URL,
- * protocol-relative URL, hash-only, query-only, mailto:, relative path, …).
- */
 export function resolveRoutePathFromHref(
   href: string,
   base: string,
@@ -27,7 +14,6 @@ export function resolveRoutePathFromHref(
   } catch {
     return null
   }
-  // Protocol-relative URLs (`//host/path`) resolve to a different origin.
   if (url.origin !== INTERNAL_ORIGIN) return null
 
   let path = url.pathname + url.search + url.hash
@@ -37,7 +23,6 @@ export function resolveRoutePathFromHref(
   return path
 }
 
-/** Pure click predicate: true when the click should become a `router.push`. */
 export function shouldInterceptClick(
   event: {
     defaultPrevented: boolean
@@ -60,23 +45,9 @@ export function shouldInterceptClick(
   return true
 }
 
-/**
- * Install a document-level click listener that turns internal `<a href>`
- * clicks into SPA navigations. Returns a cleanup function.
- *
- * When `sounds` hooks are provided, clicks are classified so each intent
- * keeps its own cue:
- * - a link inside the open mobile drawer asks the drawer to close (its
- *   `menuClose` cue plays once through the drawer, and its navigation cue is
- *   suppressed);
- * - a pagination link (marked `data-syn-sound-kind="paginate"`) plays
- *   `paginate` and suppresses its navigation cue;
- * - any other internal click keeps the route-change `navigate` cue.
- */
 export function installInternalLinkInterception(
   router: Router,
   base: string,
-  sounds?: LinkClickSoundHooks,
 ): () => void {
   const onClick = (event: MouseEvent) => {
     const anchor = (event.target as Element | null)?.closest?.('a[href]')
@@ -87,26 +58,8 @@ export function installInternalLinkInterception(
     const routePath = resolveRoutePathFromHref(href, base)
     if (routePath === null) return
     event.preventDefault()
-    if (sounds) {
-      const drawer = anchor.closest('.syn-nav-drawer')
-      const drawerOpen =
-        drawer !== null && drawer.getAttribute('aria-hidden') === 'false'
-      const paginate =
-        anchor.closest('[data-syn-sound-kind="paginate"]') !== null
-      if (drawerOpen) {
-        sounds.suppressNextNavigation()
-        drawer.dispatchEvent(
-          new CustomEvent(SYNCTROL_DRAWER_REQUEST_CLOSE, { bubbles: true }),
-        )
-      } else if (paginate) {
-        sounds.play('paginate')
-        sounds.suppressNextNavigation()
-      }
-    }
-    void router.push(routePath).catch(() => {})
+    void router.push(routePath)
   }
   document.addEventListener('click', onClick)
-  return () => {
-    document.removeEventListener('click', onClick)
-  }
+  return () => document.removeEventListener('click', onClick)
 }

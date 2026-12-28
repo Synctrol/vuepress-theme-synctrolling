@@ -36,8 +36,12 @@ export function toRoutePackage(
     if (manifest.path !== undefined) routePackage.path = manifest.path
     if (manifest.cover !== undefined) routePackage.cover = manifest.cover
   }
-  if (manifest.type === 'release' && manifest.artwork !== undefined) {
-    routePackage.artwork = manifest.artwork
+  if (manifest.type === 'release') {
+    if (manifest.artwork !== undefined) routePackage.artwork = manifest.artwork
+    if (manifest.hint !== undefined) routePackage.hint = manifest.hint
+    if (manifest.logo !== undefined) routePackage.logo = manifest.logo
+    routePackage.palette = { ...manifest.palette }
+    if (manifest.backdrop !== undefined) routePackage.backdrop = manifest.backdrop
   }
 
   return routePackage

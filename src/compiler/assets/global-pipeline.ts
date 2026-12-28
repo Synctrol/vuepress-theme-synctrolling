@@ -32,6 +32,9 @@ export function collectGlobalOptionRefs(
   push(options.release.artworkPlaceholder)
   push(options.seo.defaultImage)
   push(options.seo.organization.logo)
+  push(options.brand.logo)
+  push(options.brand.textBrand)
+  push(options.background.src)
   return refs
 }
 

@@ -46,7 +46,7 @@ export interface AssetPackageSource {
 
 export type CompileAssetsThemeOptions = Pick<
   ResolvedSynctrolThemeOptions,
-  'siteUrl' | 'socialLinks' | 'release' | 'seo'
+  'siteUrl' | 'socialLinks' | 'release' | 'seo' | 'brand' | 'background'
 >
 
 export interface CompileAssetsOptions {

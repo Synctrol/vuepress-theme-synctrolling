@@ -1,18 +1,8 @@
 ---
-title: Synctrol Smoke
-description: English home SEO
+title: Smoke Home
+description: English home
 ---
 
-::: home-logo
-# SYNCTROL
+English about body.
 
-WE SHAPE WAVE  
-AND DESCRIBE SOUND
-:::
-
-<NewAlbumReleased
-    title="MUSEUM NO.9 OST"
-    text="The No.9 Museum OST is out now." 
-    href="/releases/demo/"
-    background="./assets/new-album.jpg"
-/>
+<Button href="/releases/">Browse releases</Button>

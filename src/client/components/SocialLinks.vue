@@ -1,45 +1,50 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { resolveMultilanguage } from '../../shared/multilanguage.js'
-import { useLocaleShell } from '../composables/useLocaleShell.js'
+import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
+import { useSynctrol } from '../composables/useSynctrol.js'
 
-const { theme, locale } = useLocaleShell()
+const context = useSynctrol()
+
+function resolveIcon(icon: string): string {
+  if (icon.startsWith('/') && !icon.startsWith('//')) {
+    return joinPublicPath(normalizeBase(context.base.value), icon)
+  }
+  return icon
+}
 
 const items = computed(() =>
-  theme.socialLinks.items.map((item) => {
-    const label = resolveMultilanguage(
+  context.theme.socialLinks.items.map((item) => ({
+    href: item.url,
+    icon: resolveIcon(item.icon),
+    label: resolveMultilanguage(
       item.label,
-      locale.value,
-      theme.mainLocale,
-    )
-    return {
-      href: item.url,
-      icon: item.icon,
-      label: label.text,
-      labelLang: label.fellBack ? label.locale : undefined,
-    }
-  }),
+      context.locale.value,
+      context.theme.mainLocale,
+    ).text,
+  })),
 )
 </script>
 
 <template>
-  <ul class="syn-social-links" aria-label="Social links">
-    <li v-for="(item, index) in items" :key="index" class="syn-social-links__item">
+  <ul class="syn-socials" aria-label="Social links">
+    <li v-for="(item, index) in items" :key="index">
       <a
-        class="syn-social-links__link"
+        class="syn-socials__link"
         :href="item.href"
         target="_blank"
         rel="noopener noreferrer"
         :aria-label="item.label"
-        :lang="item.labelLang"
+        :title="item.label"
       >
         <img
-          class="syn-social-links__icon"
+          class="syn-socials__icon"
           :src="item.icon"
           alt=""
           aria-hidden="true"
-          width="40"
-          height="40"
+          width="18"
+          height="18"
+          loading="lazy"
         />
       </a>
     </li>

@@ -1,74 +1,64 @@
-/* src/client/styles/tokens.css */
+/* Design tokens: fixed dark theme, four-color palette, hardcoded typography. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --syn-black: #000;
-  --syn-white: #fff;
-  --syn-fg: var(--syn-black);
-  --syn-bg: var(--syn-white);
-  --syn-border-strong: 3px solid var(--syn-black);
-  --syn-border-subtle: 1px solid var(--syn-black);
+  /* Four palette slots — overridden per page/theme by applyPalette */
+  --palette-base: #001f42;
+  --palette-surface: #00345d;
+  --palette-accent: #79a1c0;
+  --palette-highlight: #d0dee8;
+  --base-rgb: 0, 31, 66;
+  --surface-rgb: 0, 52, 93;
+  --accent-rgb: 121, 161, 192;
+  --highlight-rgb: 208, 222, 232;
+
+  /* Semantic colors derived from the four slots */
+  --blue-950: color-mix(in srgb, var(--palette-base) 54%, #000);
+  --blue-900: var(--palette-base);
+  --blue-800: var(--palette-surface);
+  --blue-400: var(--palette-accent);
+  --blue-100: var(--palette-highlight);
+  --red: var(--palette-accent);
+  --red-bright: var(--palette-highlight);
+  --gold: var(--palette-accent);
+  --ink: var(--palette-base);
+  --line: rgba(var(--highlight-rgb), 0.18);
+  --line-strong: rgba(var(--highlight-rgb), 0.36);
+  --muted: rgba(var(--highlight-rgb), 0.64);
+  --faint: rgba(var(--highlight-rgb), 0.42);
+  --panel: rgba(var(--base-rgb), 0.76);
+
+  /* Geometry (not configurable) */
   --syn-radius: 0;
+  --syn-border-width: 1px;
   --syn-content-width: 760px;
-  --syn-artwork-width: 500px;
+  --syn-rail-width: 240px;
+  --syn-mobile-header-height: 64px;
 
-  --syn-dock-gap: 12px;
-  --syn-dock-control-size: 40px;
-
-  --syn-font-display: 'Archivo Black', 'Arial Black', Arial, 'PingFang SC',
-    'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  --syn-font-body: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei',
-    'Noto Sans CJK SC', sans-serif;
-
-  /* Reference site design system (synctrol.com/style.css) */
-  --syn-gray-300: #ddd;
-  --syn-gray-500: #888;
-  --syn-gray-700: #555;
-  --syn-bar-bg: var(--syn-black);
-  --syn-bar-fg: var(--syn-white);
-  --syn-deco-bg: var(--syn-gray-300);
-  --syn-deco-symbol-bg: var(--syn-black);
-  --syn-deco-label-fg: var(--syn-black);
-  --syn-sub-title-fg: var(--syn-gray-700);
-  --syn-status-sub-fg: var(--syn-gray-500);
+  /* Typography role ratios & weights (not configurable) */
+  --fs-display: 1.19;
+  --fs-heading: 1.2;
+  --fs-body: 1.2;
+  --fs-nav: 1.4;
+  --fs-meta: 1.4;
+  --fw-display: 200;
+  --fw-heading: 300;
+  --fw-body: 400;
+  --fw-nav: 400;
+  --fw-meta: 600;
+  --syn-font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --syn-font-display: var(--syn-font-sans);
+  --syn-font-body: var(--syn-font-sans);
 }
 
+:root,
 :root[data-theme='dark'] {
-  --syn-fg: var(--syn-white);
-  --syn-bg: var(--syn-black);
-
-  --syn-border-strong: 3px solid var(--syn-white);
-  --syn-border-subtle: 1px solid var(--syn-white);
-
-  --syn-gray-300: #1a1a1a;
-  --syn-gray-500: #999;
-  --syn-gray-700: #aaa;
-  --syn-bar-bg: var(--syn-white);
-  --syn-bar-fg: var(--syn-black);
-  --syn-deco-bg: var(--syn-gray-300);
-  --syn-deco-symbol-bg: var(--syn-white);
-  --syn-deco-label-fg: var(--syn-white);
-  --syn-sub-title-fg: var(--syn-gray-700);
-  --syn-status-sub-fg: var(--syn-gray-500);
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --syn-fg: var(--syn-white);
-    --syn-bg: var(--syn-black);
-
-    --syn-border-strong: 3px solid var(--syn-white);
-    --syn-border-subtle: 1px solid var(--syn-white);
-
-    --syn-gray-300: #1a1a1a;
-    --syn-gray-500: #999;
-    --syn-gray-700: #aaa;
-    --syn-bar-bg: var(--syn-white);
-    --syn-bar-fg: var(--syn-black);
-    --syn-deco-bg: var(--syn-gray-300);
-    --syn-deco-symbol-bg: var(--syn-white);
-    --syn-deco-label-fg: var(--syn-white);
-    --syn-sub-title-fg: var(--syn-gray-700);
-    --syn-status-sub-fg: var(--syn-gray-500);
+@media (prefers-color-scheme: light), (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
   }
 }

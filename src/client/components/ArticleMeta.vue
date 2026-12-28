@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NewsTagLink } from '../../shared/types/news.js'
+import type { NewsTagView } from '../../shared/page-data.js'
 
 defineProps<{
   date: string
@@ -7,23 +7,24 @@ defineProps<{
   publishedLabel: string
   updatedLabel: string
   formatDate: (date: string) => string
-  tags: NewsTagLink[]
+  tags: NewsTagView[]
 }>()
 </script>
 
 <template>
   <div class="syn-article-meta" data-testid="article-meta">
     <p class="syn-article-meta__dates">
-      <span>{{ publishedLabel }}</span>
+      <span class="syn-article-meta__label">{{ publishedLabel }}</span>
       <time data-testid="published-date" :datetime="date">{{ formatDate(date) }}</time>
       <template v-if="updated">
-        <span>{{ updatedLabel }}</span>
+        <span class="syn-article-meta__label">{{ updatedLabel }}</span>
         <time data-testid="updated-date" :datetime="updated">{{ formatDate(updated) }}</time>
       </template>
     </p>
     <ul v-if="tags.length > 0" class="syn-article-meta__tags" data-testid="article-tags">
       <li v-for="tag in tags" :key="tag.key">
-        <a :href="tag.publicPath">{{ tag.title }}</a>
+        <a v-if="tag.href" class="syn-badge" :href="tag.href">{{ tag.title }}</a>
+        <span v-else class="syn-badge">{{ tag.title }}</span>
       </li>
     </ul>
   </div>

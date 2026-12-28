@@ -10,324 +10,67 @@
 - 本仓库发布的是主题 npm 包，不是 Synctrol.com。不要把本仓库的构建产物当成官网部署。
 - 这是专用主题：不要新增配色、圆角、断点、壳层几何或展示字体的自由定制项。品牌 token 固定在 `src/client/styles/tokens.css`。
 - 源码使用 TypeScript NodeNext：`src/**` 内部 import 必须带 `.js` 后缀。
-- `npm test` 只跑源码/单元测试。依赖 `dist/`、`npm pack` 或消费端安装的检查走 `npm run build` 之后的 `assert:*` / `test:consumer-smoke`。
-- 已废弃的公开选项：`copyright` 已更名为 `topbarText`；首页 Markdown 底栏 formatter 已由 `footbarText` 取代。文档与示例不得再示范这两项旧契约。
-- 根语言路由器页面不再输出可见语言链接；`/` 只做 `location.replace()` 跳转。Sitemap 不含该根页。
+- `npm test` 只跑源码/单元测试。依赖 `dist/`、`npm pack`、消费端安装或测试站点构建的检查走 `npm run build` 之后的 `assert:*` / `test:consumer-smoke` / `build:showcase` / `test:showcase`。
+- 已移除的公开能力：`defaultColorMode`、`topbarText`、`footbarText`、`featureFont`、`linkCloud`、`sounds`、`music`、`platforms`、背景提供者模块、根语言路由、`/{locale}/` 路由、`home-logo` formatter、YAML 平台契约（`definitions.yml` 的 `platforms`、`book.yml` 的 `links` / `album.covers`）。不得在文档或示例中重新引入。
+- 视觉契约以 `docs/prototypes/index.html`（`prototype.html` 与 `component-library.html`）为准；原型/组件库网页必须随仓库保留。
+- 测试网站位于 `examples/showcase/`；抓取脚本为 `scripts/scrape-cdcat.mjs`。测试专辑统一使用封面作为 `backdrop`，不单独制作专辑 Logo（标题回退）。
 
 ## 主题功能
 
-本包是面向 Synctrol 音乐团队站点的专用 VuePress 2 主题，不是通用文档主题。黑白工业视觉、黄金分割壳层、3px 边框与直角几何固定在主题内。消费站点通过内容包和主题选项运营站点，而不是改主题外观。
+本包是面向 Synctrol 音乐团队站点的专用 VuePress 2 主题，不是通用文档主题。黑白工业视觉已被方案 A「侧幕舞台」取代：
+
+- 桌面右侧固定 `240px` 侧幕（`rgba(base, .6)` + `backdrop-filter: blur(14px)`），左侧全幅舞台；无顶栏/底栏。
+- 固定深色主题，无真实亮暗切换；保留兼容性信号（`color-scheme: dark`、`color-scheme` meta、`@media (prefers-color-scheme)` 同色值、`data-theme="dark"`）。
+- 四色槽 `base / surface / accent / highlight`：全局 `palette`（非专辑页）与每个 `release` 的 `content.yml` 必填 `palette`（专辑页实时切换）。所有非图片 UI 颜色必须通过这 4 个 CSS 变量或其 `color-mix()` / 透明度派生；`tokens.css` 仅保留 4 个默认 hex 与 `color-mix` 里的 `#000`。
+- 固定排版角色（不可配置）：Display 119% / 200，Heading 120% / 300，Body 120% / 400，Nav 140% / 400，Meta 140% / 600；字体 `Plus Jakarta Sans` + `Noto Sans SC`。
 
 主题提供：
 
-1. **四种内容类型**：`home`（语言首页）、`release`（作品）、`news`（新闻）、`page`（团队、成员与普通页）。
-2. **多语言发布**：所有内容路由带 locale 前缀；缺失译文时生成回退页；可用 `showDrafts` 预览草稿。
-3. **根语言路由器**：在站点根 `/index.html` 按「已保存语言 → 浏览器语言 → `mainLocale`」选择语言首页，并以 `location.replace()` 跳转。
-4. **作品系统**：方图索引网格（无边框密排，按容器空间自动 4/3/2 列；悬浮时封面变暗并在左上角显示专辑名）、详情页、可选 `album.yml` 元数据、内置 Player 与 Button 外链。专辑详情页由作者用全局注册的 Markdown 组件（AlbumArtwork / AlbumIdentity / AlbumTracklist / AlbumCredit / AlbumCovers / Player / Button / TabView / TabPanel）手动组装；ReleaseDetail 布局只渲染草稿标记与 Markdown 正文，并提供 `synctrol-release` 上下文；不生成「返回作品列表」链接；frontmatter 的 `title` 只用于 SEO，不自动渲染 h1。
-5. **新闻系统**：按日期倒序的索引、标签归档、分页。
-6. **全局壳层**：顶栏（`topbarText`、主题模式、移动端汉堡菜单）、导航列（含侧栏社交图标与链接云）、底栏（`footbarText` 与语言切换）。
-7. **全局背景提供者**：单一常驻 `IBackgroundHost`，主题在每次导航时推送「页面申请」，提供者自行编排背景切换（动画 / 交叉淡化 / 硬切），背景可以是图片 / SVG / Canvas / WebGL / WebGPU。上下文可选携带 `spectrum` 音乐频谱通道（见 #12）。
-8. **资源管线**：内容包、全局与主题资源输出带内容哈希的 URL，并应用 VuePress `base`。
-9. **SEO 与订阅**：canonical、Open Graph、仅真实译文的 `hreflang`、JSON-LD、各语言 `/{locale}/rss.xml`、站点 `sitemap.xml`。
-10. **平台 CSP 审计产物**：构建写出 `synctrol-csp.json`（`frame-src` / `media-src` / `connect-src`），不注入 CSP meta。
-11. **符号化交互音效**：9 个固定键位（`navigate`、`menuOpen`、`menuClose`、`themeCycle`、`localeChange`、`paginate`、`tabSelect`、`accordionToggle`、`embedActivate`）各映射一个可选音频 URL；未配置或加载失败的键运行时静默（dev/浏览器 console 警告一次）。顶栏 chip 总开关（默认开、localStorage 记忆，键 `synctrol:sounds`），`prefers-reduced-motion: reduce` 时静默并挂起 AudioContext；仅在用户手势后创建/恢复上下文；同键 80ms 防重、异键可重叠；`navigate` 在路由 `afterEach` 成功后播放，分页与打开抽屉内的链接选择播放各自语义键并抑制随后的 navigate。音频按固定名放在消费站 `.vuepress/public/sounds/`，值以 `/` 开头、无 base。
-12. **背景音乐**：可选单曲（`music` 选项，`/` 开头公开 URL，文件放 `.vuepress/public/music/`）。顶栏独立 chip「背景乐开/关」：默认关、不持久化、必须访客手势触发（自动播放策略），循环播放、约 0.7s 淡入/淡出、切页不中断、与交互音效并存不干预；文件缺失/播放失败 console 警告一次。**频谱通道**：当 `music` 与 `background` 同时配置时，媒体元素经 `createMediaElementSource → AnalyserNode` 回传；背景提供者上下文可获得 `spectrum`（`active`/`frame` refs + FFT-1024 的 512 个归一化频点 `data` + `binHz` 频率标尺 + 整体 `rmsDb` 响度（dBFS RMS，静默约 -90），每动画帧原地刷新）。只在播放中且非 `prefers-reduced-motion` 时活跃，停止后数据清零；手势门控：无用户激活时不排队音频 cue。
+1. **四种内容类型**：`home`、`release`、`news`、`page`。
+2. **单 URL 页内多语言**：每个内容包只有一个页面/URL；`locales` 下所有语言正文与视图数据都编译进页面数据（`frontmatter.synctrol`）。缺失非主语言正文时回退 `mainLocale` 并标 `isFallback`。无根语言路由器，无 `/zh/`、`/en/`，无 `?lang=`。
+3. **客户端语言切换**：初始语言优先级「已保存语言 → 浏览器语言匹配 → `mainLocale`」，切换不刷新页面、不改 URL，同步可见内容、`<html lang>`、标题、description、OG/JSON-LD；偏好存 `synctrol:locale`。
+4. **首页四模块**（每块至少 `100dvh`）：欢迎区（背景媒体、右上背景署名、左下 Text Brand 图片蒙版、右下最新作品卡片）；最近作品 7 专辑 + 1「全部作品」入口（4×2，第 8 张封面作底）；最近新闻最多 4 条 + 唯一底部「全部新闻」链接；关于我们（首页 Markdown 正文 + 内容组件）。
+5. **作品系统**：方图索引、专辑详情模板（封面、当前语言标题、`hint`、右上角专辑 Logo 图片或标题回退），背景淡入 `backdrop`、整站 palette 切换、品牌切换；离开恢复。详情页正文由作者用 Markdown 组件组装：`AlbumTracklist`、`AlbumCredit`、`GiftItem`、`TabView` / `TabPanel`、`OnlinePlayer`、`Button` / `ButtonGroup`、`Box`、`Notice`、`Accordion`、`Divider`、`Figure`。
+6. **媒体背景**：全局 `background: { src, credits? }` 与专辑 `backdrop` 均为单一媒体路径，按扩展名自动识别 `.mp4/.webm` 视频、`.gif`、图片；专辑无 `backdrop` 回退 `artwork`。首页滚动遮罩只在首屏内由浅到深（`VEIL_LIGHT` 0.2 → `VEIL_DEEP` 0.86），过首屏固定；其他页恒定深色。
+7. **品牌资产**：`brand.logo`（侧幕顶部）与 `brand.textBrand`（首页左下）为图片资产，CSS mask 用 `highlight` 着色；专辑 `logo` 图片原样显示在右上角，位置固定。
+8. **OnlinePlayer**：内置类型仅 `netease`、`spotify`、`soundcloud`、`youtube`、`bilibili`、`apple_music`、`audio`；普通外链/购买链接用 `Button` / `ButtonGroup`。独立放置需点击激活；`TabView` 活动面板内自动加载；失败 console 警告一次并显示文字/外链回退。构建时扫描 Markdown 中 `OnlinePlayer` 生成 `synctrol-csp.json`（`frame-src`/`media-src`/`connect-src`），不注入 CSP meta。
+9. **SEO 与订阅**：canonical、Open Graph、所有配置语言的 `hreflang` 与 `og:locale:alternate`（同一 URL）、JSON-LD；分语言 sitemap（`sitemap.xml` 索引 + `sitemap.{locale}.xml`，各语言同一批干净 URL，排除草稿）；分语言 RSS（`rss.{locale}.xml`）。
+10. **内容与配置 schema**：
+    - 主题选项：`siteUrl`、`mainLocale`、`locales`（`lang/label/messages?/dateFormat?`）、`palette`、`brand`、`background`、`definitionsPath?`、`showDrafts?`、`feeds?`、`navigation?`、`socialLinks?`、`release?`、`news?`、`seo`。未知/旧字段报错。
+    - `release/content.yml`：`type`、`slug`、`date`、`artwork`、`cover`、可选 `hint`（Multilanguage）、`logo`、`backdrop`、必填 `palette`、`path`（仅单个字符串）。
+    - `book.yml`：`type`、`title`、`copyright`、`credit`（固定键集合，允许字符串或字符串数组）、`album.discs`；`gift.items[]` 保留 `covers`；无 `links` / `album.covers`。
+    - `definitions.yml` 只允许 `tags`。
 
 ## 主题重要概念
 
 ### 内容包
 
-含 `content.yml` 的目录就是一个内容包。同目录下的 `{localeKey}.md` 是该语言正文；release 可放 `album.yml`，由 Markdown 里的专辑组件通过 `src` 引用。扫描递归普通目录，但内容包不能嵌套。源目录层级不决定类型或 URL。
+含 `content.yml` 的目录就是一个内容包；`{localeKey}.md` 为该语言正文；`book.yml` 仅允许出现在 `release` 包中。扫描递归普通目录，但内容包不能嵌套。
 
-### album.yml 与 Player 契约
+### 页面数据
 
-`album.yml` 顶层字段：`title`、`copyright`、`credit`、`covers`、`discs`。不得写 `type`、`links`、`players`、`album`、`gift` 或其他未知字段；`disc.desc`、`track.desc` 仍然有效。专辑组件的 `src` 相对内容包目录解析，禁止逃逸到包外；缺失、路径逃逸或数据非法都会导致构建失败。`book.yml` 与 `type: gift` 已删除，出现即构建失败。
+`buildPageDataForPage`（`src/compiler/content/build-page-data.ts`）生成 `SynctrolPageData` 写入 `frontmatter.synctrol`：`identity`、`routePath`、`contentType`、`mainLocale`、`isDraft`、`palette`、`brand`、`background`、`meta { canonical, locales }`、`locales { [key]: LocalizedPageVariant }`、`contentAssets`、可选 `album`。每个 variant 含 `lang/title/description/isFallback/isDraft/noindex/body(RenderUnit[])/view`。
 
-`credit` 是固定键集合：`catalogNumber`、`illustrator`、`designer`、`mastering`、`mix`、`webDesign`、`producer`、`specialThanks`，值可以是字符串或非空字符串数组（数组每个值独占一行渲染）；未知键是构建错误。顶层 `copyright` 由 `AlbumCredit` 渲染为该区块的最后一行（标签「版权」/「Copyright」）。
-
-播放器直接在 Markdown 中写 `<Player type="...">`。内置类型固定为 `audio_player`、`youtube_player`、`bilibili_player`、`apple_music_player`、`spotify_player`、`soundcloud_player`、`netease_player`，消费站不能注册自定义类型；非法 type 或属性在构建期失败。外部链接统一使用 `<Button href="...">`。`<TabView>` 内嵌 `<TabPanel label="...">` 时默认选中第一个面板，活动面板内的 Player 在激活（含初始默认面板）时自动加载，切走后保留状态；`platforms.loadStrategy` 只作用于标签页之外的 Player。
+`RenderUnit` 由 `compileMarkdownToRenderUnits`（markdown-it token 转换）生成，支持标准 Markdown 块/行内语法与白名单组件标签；未知/已移除组件名、`home-logo` formatter、原始 HTML 标签均报错。客户端 `LocaleContent.vue` 按 `RenderUnit` 渲染组件。
 
 ### 语言键与 `lang`
 
-`locales` 的 key 同时控制源文件名（`zh.md`）、URL 前缀（`/zh/`）以及多语言字段的查找键。`lang`（如 `zh-CN`）只用于 HTML 语言标注和浏览器语言匹配。VuePress `locales` 的 path 应与主题 locale key 对齐，例如 `'/zh/'` 对应 `zh`。
+`locales` 的 key 控制源文件名（`zh.md`）与 `Multilanguage` 查找键；`lang`（如 `zh-CN`）只用于 `<html lang>`、浏览器语言匹配、日期格式与 hreflang。VuePress `locales` 不再要求 `/{locale}/` 路径。
 
-### `Multilanguage`
+### 封面与资源角色
 
-```ts
-type Multilanguage = string | Record<LocaleKey, string>
-```
-
-标量字符串对所有语言生效。对象按当前 locale key 取值，缺失时回退到 `mainLocale`；回退文本会带实际语言的 `lang` 标注。对象必须包含 `mainLocale` 条目。`content.yml` 的 `path` 例外：缺失语言使用该类型的默认路径，绝不复用主语言的自定义 path。
-
-### 身份与 URL
-
-Home 的身份固定为 `home`。其他包的身份是 `{type}:{slug}`；省略 `slug` 时使用包目录名。最终 URL 为 `VuePress base + /{locale} + path suffix`。`siteUrl`（无尾斜杠的 http(s) origin）拼出 canonical、Open Graph、RSS 与 Sitemap 使用的绝对地址。
-
-默认 path suffix：
-
-| 页面 | suffix |
-| --- | --- |
-| Home | `/` |
-| Release 索引 | `/{release.urlSegment}/` |
-| Release 详情 | `/{release.urlSegment}/{slug}/` |
-| News 索引 | `/{news.urlSegment}/` |
-| News 详情 | `/{news.articleUrlSegment}/{slug}/` |
-| News 标签索引 | `/{news.urlSegment}/{news.tags.urlSegment}/` |
-| News 标签归档 | `/{news.urlSegment}/{news.tags.urlSegment}/{tag}/` |
-| Page 详情 | `/{slug}/` |
-
-分页从第 2 页起使用 `/page/{page}/`。第 1 页始终是集合或标签的索引路由。
-
-### 封面角色
-
-- `cover`：文章式引用与社交分享图；不进入作品索引方图。
+- `cover`：新闻/页面列表图与社交分享图（OG）；不进入作品索引方图。
 - `artwork`：作品索引与详情主图。
-- `album.yml → covers`：专辑封面组。
+- `backdrop`：专辑背景媒体，缺省回退 `artwork`。
+- `logo`：专辑 Logo 图片；缺省回退当前语言标题。
+- 资产按声明路径走内容/全局哈希管线，输出带 `base` 的 public URL；客户端页面数据中已重写为最终 URL。
 
-三者互不回退。News / Page 使用 `cover` 作为列表或页头图以及 Open Graph。Home 禁止 `cover`，社交图使用 `seo.defaultImage`。
+### 主题测试与构建
 
-### 背景与播放器
-
-背景由主题配置里的单一背景提供者（`background`）决定，内容包不能选择或覆盖。播放器写在 release Markdown 的 `<Player>` 中；外链写成 `<Button>`。`content.yml` 与 `album.yml` 都没有 `links` 字段。
-
-### 壳层文案
-
-`topbarText` 渲染在顶栏；`footbarText` 渲染在底栏。首页可见标识来自 `::: home-logo` formatter，其 frontmatter `title` 只用于 SEO，不作为首页 Logo。
-
-## 主题配置方法
-
-在 `.vuepress/config.ts` 中调用 `synctrolTheme()`：
-
-```ts
-import { defineUserConfig } from 'vuepress'
-import {
-  enMessages,
-  synctrolTheme,
-  zhMessages,
-} from 'vuepress-theme-synctrolling'
-
-export default defineUserConfig({
-  base: '/',
-  locales: {
-    '/zh/': { lang: 'zh-CN' },
-    '/en/': { lang: 'en-US' },
-  },
-  theme: synctrolTheme({
-    siteUrl: 'https://example.com',
-    mainLocale: 'zh',
-    locales: {
-      zh: { lang: 'zh-CN', label: '中文', messages: zhMessages },
-      en: { lang: 'en-US', label: 'English', messages: enMessages },
-    },
-    tags: {
-      release: {
-        title: { zh: '作品发布', en: 'Releases' },
-      },
-    },
-    topbarText: 'Copyright Your Team',
-    footbarText: '敬请期待 · STAY TUNED',
-    featureFont:
-      "'Archivo Black', 'Arial Black', Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
-    navigation: {
-      items: [
-        { label: { zh: '作品', en: 'Releases' }, href: '/releases/' },
-        { label: { zh: '新闻', en: 'News' }, href: '/news/' },
-      ],
-    },
-    socialLinks: {
-      items: [
-        {
-          label: 'GitHub',
-          icon: './assets/github.svg',
-          url: 'https://github.com/synctrol',
-        },
-      ],
-    },
-    linkCloud: {
-      items: [
-        { label: { zh: '文档', en: 'Docs' }, href: '/docs/' },
-      ],
-    },
-    seo: {
-      name: { zh: 'Example', en: 'Example' },
-      description: { zh: '站点简介', en: 'Site description' },
-      defaultImage: './assets/social-default.svg',
-      organization: { name: 'Example', logo: './assets/logo.svg' },
-      collections: {
-        release: {
-          title: { zh: '作品', en: 'Releases' },
-          description: { zh: '作品列表', en: 'Releases list' },
-        },
-        news: {
-          title: { zh: '新闻', en: 'News' },
-          description: { zh: '新闻列表', en: 'News list' },
-        },
-      },
-    },
-  }),
-})
-```
-
-### 主题选项
-
-必填：`siteUrl`、`mainLocale`、`locales`、`topbarText`、`seo`。
-
-| 选项 | 默认 | 说明 |
-| --- | --- | --- |
-| `tags` | `{}` | 新闻标签词汇；键必须是安全路由段，每项只含 `title: Multilanguage` |
-| `showDrafts` | `false` | 为 `true` 时生成草稿页并在列表中显示草稿标记 |
-| `defaultColorMode` | `'auto'` | `'auto' \| 'light' \| 'dark'`；仅在用户尚未保存选择时生效 |
-| `footbarText` | 未设置 | 底栏文案；未设置则底栏左侧为空 |
-| `featureFont` | token 默认栈 | 应用到 Logo、顶栏/底栏文案与导航链接的 CSS `font-family` |
-| `feeds.rss` / `feeds.sitemap` | `true` | 关闭后仍保留 canonical、Open Graph、JSON-LD、`hreflang` |
-| `navigation.items` | `[]` | 内部 href 以 `/` 开头、相对语言根，例如 `/releases/`；不得携带语言前缀（如 `/zh/releases/`） |
-| `navigation.externalTarget` | `'_blank'` | `'_blank' \| '_self'` |
-| `socialLinks.items` | `[]` | 侧栏图标链接；`icon` 相对 VuePress 配置文件 |
-| `linkCloud.items` | 未设置 | 侧栏文字链接云；内部 href 与 `navigation.items` 一样不得携带语言前缀 |
-| `release.urlSegment` | `'releases'` | 所有语言共用的作品 URL 段 |
-| `release.index.pagination` | `12` | 正整数或 `false`（单页不分页） |
-| `news.urlSegment` | `'news'` | 所有语言共用的新闻 URL 段（新闻索引与标签页） |
-| `news.articleUrlSegment` | `'article'` | 所有语言共用的新闻文章详情 URL 段 |
-| `news.tags.urlSegment` | `'tags'` | 标签 URL 段 |
-| `platforms.loadStrategy` | `'interaction'` | `'interaction' \| 'viewport'`；作用于 `TabView` 之外的 Player；`TabView` 活动面板内的 Player 在激活时自动加载 |
-| `background` | 未设置 | 背景提供者模块路径（相对 VuePress 配置目录），形如 `'./backgrounds/host'`；模块默认导出工厂 `(context) => IBackgroundHost`。未设置则纯色背景 |
-| `sounds.enabled` | `true` | 访客未存偏好时的初始开关值 |
-| `sounds.keys` | `{}` | `SoundKey` 子集 → 站点公开 URL 路径（`'/'` 开头、相对站点根）；键未知或值非法是构建错误；未配键的触发静默。任意键存在时顶栏才渲染音效 chip |
-| `music` | 未设置 | 背景音乐单曲的站点公开 URL 路径（`'/'` 开头、相对站点根）；文件按固定名放消费站 `.vuepress/public/music/`；配置后顶栏渲染「背景乐」chip |
-
-`zh` / `en` 的 `messages` 可部分覆盖主题内置文案；其他 locale key 必须提供完整 `LocaleMessages`。未知选项字段是构建错误。
-
-### 内容目录
-
-默认内容根是 VuePress source 下的 `content/`：
-
-```text
-content/
-├── home/
-│   ├── content.yml
-│   ├── zh.md
-│   └── en.md
-├── releases/
-│   └── my-release/
-│       ├── content.yml
-│       ├── album.yml
-│       ├── zh.md
-│       ├── en.md
-│       └── assets/
-├── news/
-│   └── hello/
-│       ├── content.yml
-│       ├── zh.md
-│       └── en.md
-└── pages/
-    └── about/
-        ├── content.yml
-        ├── zh.md
-        └── en.md
-```
-
-新闻标签在 `synctrolTheme({ tags: { ... } })` 中声明，不再从内容目录加载全局定义文件。
-
-内容包清单示例：
-
-```yaml
-# home/content.yml
-type: home
-draft: false
-```
-
-```yaml
-# releases/my-release/content.yml
-type: release
-slug: my-release
-date: 2026-08-11
-artwork: ./assets/artwork.webp
-cover: ./assets/article-cover.webp
-```
-
-```yaml
-# releases/my-release/album.yml
-title:
-  zh: 我的专辑
-  en: My Album
-copyright: © 2026 Synctrol
-credit:
-  catalogNumber: SYN-001
-  illustrator: 插画师
-covers:
-  - ./assets/cover.webp
-discs:
-  - title:
-      zh: 第一碟
-      en: Disc One
-    tracks:
-      - title:
-          zh: 第一曲
-          en: Track One
-        artists: [Synctrol]
-        duration: 272
-```
-
-```yaml
-# news/hello/content.yml
-type: news
-slug: hello
-date: 2026-08-11
-tags:
-  - release
-```
-
-首页 Markdown 必须包含 `home-logo` formatter：
-
-```md
----
-title: 站点名
-description: 首页 SEO 摘要
----
-
-::: home-logo
-# SYNCTROL
-
-WE SHAPE WAVE
-AND DESCRIBE SOUND
-:::
-```
-
-内置 Player 类型：`audio_player`、`youtube_player`、`bilibili_player`、`apple_music_player`、`spotify_player`、`soundcloud_player`、`netease_player`。消费站不能注册自定义类型；扩展播放器必须修改主题源码。YAML 不得提供播放器、外链、任意 HTML、脚本或 iframe 模板。
-
-### 仅设计令牌的 CSS 导出
-
-```ts
-import 'vuepress-theme-synctrolling/styles.css'
-```
-
-`vuepress-theme-synctrolling/styles.css` 只导出设计令牌，指向 `dist/client/styles/tokens.css`。普通 VuePress 站点应让主题客户端配置加载完整样式，而不是只引入这一文件。
-
-## 主题使用要求
-
-运行时与包契约：
-
-- Node.js `^20.9.0 || >=22.0.0`
-- Vue `^3.5.0`
-- VuePress `^2.0.0-rc.24`
-- 本包是主题；Synctrol.com 是独立的消费站点。不要把本仓库部署为官网。
-
-配置与托管：
-
-1. `siteUrl` 必填，必须是无路径、无查询、无 hash、无尾斜杠的绝对 `http:` / `https:` origin。
-2. 自定义域名使用 VuePress `base: '/'`。项目页托管使用带尾斜杠的子路径，例如 `/repo-name/`。
-3. 主题发出根语言路由器：根 `/index.html` 按已保存语言、浏览器语言、然后 `mainLocale` 选择语言首页，并调用 `location.replace()`。该根页没有可见语言链接，也不进入站点地图。
-4. VuePress `locales` 必须覆盖每一个主题 locale key，path 形如 `'/{localeKey}/'`。
-
-内容与构建：
-
-- 必须恰好有一个可发布的 Home 包；每个语言首页 Markdown 必须包含 `::: home-logo`。
-- 多语言开启时，所有内容页都带 locale 前缀；Home 不能自定义 path。
-- 引用未声明的 tag、非法 Player、未知 YAML 字段、嵌套内容包、同类型重复 slug、最终路由冲突、缺失资源都会导致构建失败。
-- `date` / `updated` 必须是 `YYYY-MM-DD`；`updated` 不得早于 `date`。
-- 平台 embed 只在交互或进入视口后加载；不能配置为立即加载。例外：`TabView` 的活动面板（含初始挂载的默认面板）在激活时自动加载其 embed。
-- 展示字体默认使用 `'Archivo Black', 'Arial Black', Arial, ...`。可用 `featureFont` 覆盖展示字体栈。npm 包不附带 Archivo Black 的 WOFF2 文件，仓库里也没有可分发的授权字体。消费站点如需该字体，应自行托管或通过页面头部引入。
-- `.vuepress/public` 只放固定文件名资源（如 `CNAME`、`robots.txt`、`sounds/` 下的九个交互音效固定名、`music/` 下的一首背景乐固定名）。社交默认图与组织 logo 走全局哈希资源管线。
+- 源码测试：`npm test`（typecheck + vitest；client 项目 happy-dom，node 项目默认 node）。
+- 构建与包检查：`npm run build` 后依次 `assert:build-artifacts`、`assert:pack`、`assert:exports`、`test:consumer-smoke`。
+- 测试站点：`npm run build:showcase`（内部先构建主题再 `vuepress build examples/showcase`）、`npm run test:showcase`（检查构建产物）。`examples/showcase/.vuepress/config.ts` 从仓库根 `dist/index.js` 导入主题。
+- 抓取脚本 `scripts/scrape-cdcat.mjs` 通过 `https://cdcat.net/albums/{id}.md` 抓取 259→250（当前可用 8 张：259、258、257、256、255、254、252、251；253/250 404 跳过），下载封面存入包内 `assets/cover.webp`，用 `sips` 转 BMP 后采样提取四色调色板；封面同时作为 `artwork`/`cover`/`backdrop`。脚本已提交生成结果，可直接审查 `examples/showcase/content/`。
 
 ## 开发
 
@@ -339,15 +82,20 @@ npm run assert:build-artifacts
 npm run assert:pack
 npm run assert:exports
 npm run test:consumer-smoke
+npm run build:showcase
+npm run test:showcase
 ```
 
 主要目录：
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/shared/` | 选项、类型、多语言、消息默认值 |
-| `src/compiler/` | 内容发现、路由、资源、SEO、feeds、根路由器 |
-| `src/client/` | 壳层、布局、背景运行时、平台渲染 |
-| `tests/` | 与源码结构对应的契约测试；`tests/publish/` 锁定包文档 |
+| `src/shared/` | 选项、类型、调色板、媒体类型、页面数据、RenderUnit、消息默认值 |
+| `src/compiler/` | 内容发现/校验、单 URL 路由、页面数据、SEO/feeds、资产管线、Markdown 编译 |
+| `src/client/` | 侧幕壳层、媒体背景、LocaleContent、页面模板与组件、样式 token |
+| `src/platforms/` | `OnlinePlayer` URL 解析、校验、CSP 收集 |
+| `docs/prototypes/` | 最终原型与组件库参考网页（含 assets） |
+| `examples/showcase/` | 测试站点与抓取产物 |
+| `tests/` | 与源码结构对应的单元/契约测试；`tests/publish/` 锁定包文档；`tests/showcase/` 锁定测试站点 |
 
-改主题行为时先补测试。不要为了文档示例重新引入已删除的公开选项或根页语言链接。
+改主题行为时先补测试。不要重新引入已删除的音频、背景提供者、主题切换、链接云、语言路由或 YAML 平台契约。

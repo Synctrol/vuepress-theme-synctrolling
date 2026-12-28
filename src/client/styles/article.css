@@ -1,119 +1,179 @@
-/* Shared article body typography for news, page, and release content. */
-
-.syn-article-meta {
-  text-align: center;
-  border-block-start: var(--syn-border-subtle);
-  border-block-end: var(--syn-border-subtle);
-  padding-block: 1.25rem;
-  margin-block-end: 2rem;
+/* Article/page body typography and shared markdown content. */
+.syn-article {
+  position: relative;
+  z-index: 1;
+  max-width: 1100px;
 }
 
-.syn-article-meta__dates {
+.syn-article__cover {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin-bottom: 32px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+.syn-article__badges {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 0.75rem;
-  letter-spacing: 1px;
-  color: var(--syn-sub-title-fg);
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.syn-article-meta__tags {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1rem;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.syn-article-meta__tags a,
-.syn-news-list-item__tags a {
-  font-size: 0.75rem;
-  letter-spacing: 1px;
-  color: var(--syn-sub-title-fg);
-  text-decoration: none;
-  border: 1px solid currentColor;
-  padding: 0.125rem 0.5rem;
-}
-
-.syn-article-meta__tags a:hover,
-.syn-article-meta__tags a:focus-visible,
-.syn-news-list-item__tags a:hover,
-.syn-news-list-item__tags a:focus-visible {
-  color: var(--syn-fg);
+.syn-article h1 {
+  margin: 0 0 12px;
+  font-size: calc(var(--fs-display) * clamp(42px, 5vw, 72px));
+  font-weight: var(--fw-display);
+  line-height: 1;
+  letter-spacing: 0.02em;
 }
 
 .syn-article-body {
-  line-height: 1.75;
+  max-width: var(--syn-content-width);
 }
 
-/* Body content never uses the display font; it is reserved for the shell
-   bars, the home logo section, and the navigation column. */
-.syn-article-body :is(h2, h3, h4, h5, h6) {
-  font-family: var(--syn-font-body);
+.syn-content {
+  font-size: calc(var(--fs-body) * 13px);
+  font-weight: var(--fw-body);
+  line-height: 2.05;
+  letter-spacing: 0.05em;
+  color: rgba(var(--highlight-rgb), 0.72);
 }
 
-.syn-article-body > div > h2:not([class]) {
-  font-size: 1.3rem;
-  letter-spacing: 1px;
-  margin-block: 2.5rem 1rem;
+.syn-content > *:first-child {
+  margin-top: 0;
 }
 
-.syn-article-body > div > h3:not([class]) {
-  font-size: 1.1rem;
-  margin-block: 1.5rem 0.75rem;
+.syn-content > *:last-child {
+  margin-bottom: 0;
 }
 
-.syn-article-body > div > p:not([class]) {
-  margin-block: 0.75rem;
+.syn-content p {
+  margin: 0 0 14px;
 }
 
-.syn-article-body > div > ul:not([class]),
-.syn-article-body > div > ol:not([class]) {
-  margin-block: 0.75rem;
-  padding-inline-start: 1.5rem;
+.syn-content h1,
+.syn-content h2,
+.syn-content h3,
+.syn-content h4,
+.syn-content h5,
+.syn-content h6 {
+  margin: 34px 0 14px;
+  color: var(--blue-100);
+  font-weight: var(--fw-heading);
+  line-height: 1.2;
+  letter-spacing: 0.04em;
 }
 
-.syn-article-body > div > blockquote:not([class]) {
-  margin: 1rem 0;
-  padding-inline-start: 1rem;
-  border-inline-start: var(--syn-border-strong);
-  color: var(--syn-sub-title-fg);
+.syn-content h1 {
+  font-size: calc(var(--fs-display) * 36px);
+  font-weight: var(--fw-display);
 }
 
-.syn-article-body > div > pre:not([class]) {
-  border: var(--syn-border-subtle);
-  padding: 1rem;
+.syn-content h2 {
+  font-size: calc(var(--fs-display) * 28px);
+  font-weight: var(--fw-display);
+}
+
+.syn-content h3 {
+  font-size: calc(var(--fs-heading) * 20px);
+}
+
+.syn-content h4 {
+  font-size: calc(var(--fs-heading) * 16px);
+}
+
+.syn-content a {
+  color: var(--blue-100);
+  border-bottom: 1px solid var(--blue-400);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.syn-content a:hover {
+  color: var(--blue-400);
+}
+
+.syn-content strong {
+  font-weight: var(--fw-meta);
+  color: var(--blue-100);
+}
+
+.syn-content em {
+  font-style: italic;
+}
+
+.syn-content code {
+  padding: 2px 6px;
+  background: rgba(var(--surface-rgb), 0.6);
+  border: 1px solid var(--line);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--blue-100);
+}
+
+.syn-content pre {
+  margin: 22px 0;
+  padding: 16px 18px;
   overflow-x: auto;
+  border: 1px solid var(--line);
+  background: rgba(var(--base-rgb), 0.7);
 }
 
-.syn-article-body code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.9em;
-}
-
-.syn-article-body > div > hr:not([class]) {
+.syn-content pre code {
+  padding: 0;
   border: 0;
-  border-block-start: var(--syn-border-subtle);
-  margin-block: 2rem;
+  background: transparent;
+  font-size: 0.85em;
+  line-height: 1.7;
 }
 
-.syn-article-body > div > img:not([class]) {
+.syn-content ul,
+.syn-content ol {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+}
+
+.syn-content li {
+  margin: 6px 0;
+}
+
+.syn-content li > p {
+  margin: 0;
+}
+
+.syn-content blockquote {
+  margin: 22px 0;
+  padding: 4px 0 4px 18px;
+  border-left: 2px solid var(--blue-400);
+  color: rgba(var(--highlight-rgb), 0.64);
+}
+
+.syn-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.syn-content hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.syn-content img {
+  display: block;
   max-width: 100%;
   height: auto;
+  margin: 22px 0;
+  border: 1px solid var(--line);
 }
 
-.syn-article-body a:not([class]) {
-  color: var(--syn-fg);
-  text-decoration: underline;
+.syn-content .syn-box > *:last-child,
+.syn-content .syn-notice__body > *:last-child {
+  margin-bottom: 0;
 }
 
-.syn-article-body h2 .header-anchor,
-.syn-article-body h3 .header-anchor {
-  color: inherit;
-  text-decoration: none;
-  pointer-events: none;
+@media (max-width: 900px) {
+  .syn-content {
+    font-size: calc(var(--fs-body) * 12px);
+  }
 }

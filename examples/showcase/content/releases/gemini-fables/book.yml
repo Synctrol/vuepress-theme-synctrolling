@@ -1,0 +1,35 @@
+type: album
+title:
+  zh: 'Gemini Fables'
+  en: 'Gemini Fables'
+copyright: '© RESOLVERS · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'RSV-EP7'
+  illustrator: '黑鹿'
+  designer: '333xd'
+  mastering: 'LelouchSound'
+  mix: 'LelouchSound'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: 'Moonnight (Intro)'
+          artists: ['LelouchSound']
+          duration: 111
+        - title: 'Elegy'
+          artists: ['LelouchSound']
+          duration: 383
+        - title: 'GranCesal'
+          artists: ['LelouchSound']
+          duration: 509
+        - title: 'Endfield'
+          artists: ['LelouchSound']
+          duration: 1176
+        - title: 'Resound'
+          artists: ['LelouchSound']
+          duration: 526
+        - title: 'Phantom (For an Uncompleted Game)'
+          artists: ['LelouchSound']
+          duration: 299

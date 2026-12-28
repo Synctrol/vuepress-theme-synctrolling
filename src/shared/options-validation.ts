@@ -1,7 +1,8 @@
 import { enMessages } from './messages.js'
-import { SOUND_KEYS } from './types.js'
+import { isValidHexColor } from './palette.js'
+import { detectMediaKind } from './media.js'
 import type {
-  LinkCloudItem,
+  MediaBackgroundConfig,
   NavigationItem,
   SeoCollectionCopy,
   SocialLink,
@@ -15,44 +16,37 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor'])
 
 const TOP_LEVEL_FIELDS = [
   'siteUrl',
+  'definitionsPath',
   'mainLocale',
   'locales',
-  'tags',
   'showDrafts',
-  'defaultColorMode',
-  'topbarText',
-  'footbarText',
-  'featureFont',
+  'palette',
+  'brand',
+  'background',
   'feeds',
   'navigation',
   'socialLinks',
-  'linkCloud',
   'release',
   'news',
-  'platforms',
-  'background',
-  'sounds',
-  'music',
   'seo',
 ] as const
 
 const LOCALE_FIELDS = ['lang', 'label', 'dateFormat', 'messages'] as const
-const TAG_FIELDS = ['title'] as const
 const MESSAGE_FIELDS = Object.keys(enMessages)
 const FEED_FIELDS = ['rss', 'sitemap'] as const
 const NAVIGATION_FIELDS = ['items', 'externalTarget'] as const
 const NAVIGATION_ITEM_FIELDS = ['label', 'href', 'icon'] as const
 const SOCIAL_LINKS_FIELDS = ['items'] as const
 const SOCIAL_LINK_FIELDS = ['label', 'icon', 'url'] as const
-const LINK_CLOUD_FIELDS = ['items'] as const
-const LINK_CLOUD_ITEM_FIELDS = ['label', 'href'] as const
 const RELEASE_FIELDS = ['urlSegment', 'index', 'artworkPlaceholder'] as const
 const RELEASE_INDEX_FIELDS = ['enabled', 'pagination'] as const
 const NEWS_FIELDS = ['urlSegment', 'articleUrlSegment', 'index', 'tags'] as const
 const NEWS_INDEX_FIELDS = ['enabled', 'pagination'] as const
 const NEWS_TAG_FIELDS = ['urlSegment', 'index'] as const
 const ENABLED_FIELDS = ['enabled'] as const
-const PLATFORM_FIELDS = ['loadStrategy'] as const
+const PALETTE_FIELDS = ['base', 'surface', 'accent', 'highlight'] as const
+const BRAND_FIELDS = ['logo', 'textBrand'] as const
+const BACKGROUND_FIELDS = ['src', 'credits'] as const
 const SEO_FIELDS = [
   'name',
   'description',
@@ -63,8 +57,6 @@ const SEO_FIELDS = [
 const SEO_ORGANIZATION_FIELDS = ['name', 'logo'] as const
 const SEO_COLLECTION_FIELDS = ['release', 'news'] as const
 const SEO_COLLECTION_COPY_FIELDS = ['title', 'description'] as const
-const SOUND_FIELDS = ['enabled', 'keys'] as const
-const SOUND_KEYS_FIELDS = SOUND_KEYS as readonly string[]
 
 function isPlainObject(value: unknown): value is PlainObject {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -145,7 +137,10 @@ function assertSafeObjectKeys(value: PlainObject, field: string): void {
   }
 }
 
-function assertNonEmptyString(value: unknown, field: string): asserts value is string {
+function assertNonEmptyString(
+  value: unknown,
+  field: string,
+): asserts value is string {
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error(`Invalid ${field}: expected a non-empty string`)
   }
@@ -216,6 +211,43 @@ function validateMultilanguage(
   }
 }
 
+export function validatePalette(value: unknown, field: string): void {
+  assertPlainObject(value, field)
+  assertKnownFields(value, PALETTE_FIELDS, field)
+  for (const key of PALETTE_FIELDS) {
+    if (!Object.hasOwn(value, key)) {
+      throw new Error(`Invalid ${field}.${key}: expected a hex color`)
+    }
+    if (!isValidHexColor(value[key])) {
+      throw new Error(`Invalid ${field}.${key}: expected a hex color`)
+    }
+  }
+}
+
+function validateBrand(value: unknown): void {
+  assertPlainObject(value, 'options.brand')
+  assertKnownFields(value, BRAND_FIELDS, 'options.brand')
+  assertNonEmptyString(value.logo, 'options.brand.logo')
+  assertNonEmptyString(value.textBrand, 'options.brand.textBrand')
+}
+
+function validateBackground(
+  value: unknown,
+  mainLocale: string,
+): asserts value is MediaBackgroundConfig & PlainObject {
+  assertPlainObject(value, 'options.background')
+  assertKnownFields(value, BACKGROUND_FIELDS, 'options.background')
+  assertNonEmptyString(value.src, 'options.background.src')
+  if (detectMediaKind(value.src) === null) {
+    throw new Error(
+      'Invalid options.background.src: expected a video (.mp4/.webm), GIF, or image path',
+    )
+  }
+  if (value.credits !== undefined) {
+    validateMultilanguage(value.credits, 'options.background.credits', mainLocale)
+  }
+}
+
 function validateLocale(
   locale: unknown,
   localeKey: string,
@@ -256,21 +288,6 @@ function validateLocales(input: SynctrolThemeOptions): void {
   }
 }
 
-function validateTags(
-  value: unknown,
-  mainLocale: string,
-): void {
-  if (value === undefined) return
-  assertPlainObject(value, 'options.tags')
-  for (const [key, tag] of Object.entries(value)) {
-    assertRouteSegment(key, `options.tags.${key}`)
-    const field = `options.tags.${key}`
-    assertPlainObject(tag, field)
-    assertKnownFields(tag, TAG_FIELDS, field)
-    validateMultilanguage(tag.title, `${field}.title`, mainLocale)
-  }
-}
-
 function validateFeeds(value: unknown): void {
   if (value === undefined) return
   assertPlainObject(value, 'options.feeds')
@@ -284,7 +301,6 @@ function assertLocaleAgnosticHrefText(
   field: string,
   localeKeys: readonly string[],
 ): void {
-  // Only internal, leading-slash links are locale-prefixed by the theme.
   if (!text.startsWith('/')) return
   const segment = text.split('/')[1] ?? ''
   if (segment && localeKeys.includes(segment)) {
@@ -376,37 +392,6 @@ function validateSocialLinks(value: unknown, mainLocale: string): void {
   }
 }
 
-function validateLinkCloudItem(
-  value: unknown,
-  index: number,
-  mainLocale: string,
-  localeKeys: readonly string[],
-): asserts value is LinkCloudItem {
-  const field = `options.linkCloud.items[${index}]`
-  assertPlainObject(value, field)
-  assertKnownFields(value, LINK_CLOUD_ITEM_FIELDS, field)
-  validateMultilanguage(value.label, `${field}.label`, mainLocale)
-  assertNonEmptyString(value.href, `${field}.href`)
-  assertLocaleAgnosticHref(value.href, `${field}.href`, localeKeys)
-}
-
-function validateLinkCloud(
-  value: unknown,
-  mainLocale: string,
-  localeKeys: readonly string[],
-): void {
-  if (value === undefined) return
-  assertPlainObject(value, 'options.linkCloud')
-  assertKnownFields(value, LINK_CLOUD_FIELDS, 'options.linkCloud')
-
-  if (value.items !== undefined) {
-    assertArray(value.items, 'options.linkCloud.items')
-    value.items.forEach((item, index) =>
-      validateLinkCloudItem(item, index, mainLocale, localeKeys),
-    )
-  }
-}
-
 function validateRelease(value: unknown): void {
   if (value === undefined) return
   assertPlainObject(value, 'options.release')
@@ -486,53 +471,6 @@ function validateNews(value: unknown): void {
   }
 }
 
-function validatePlatforms(value: unknown): void {
-  if (value === undefined) return
-  assertPlainObject(value, 'options.platforms')
-  assertKnownFields(value, PLATFORM_FIELDS, 'options.platforms')
-  assertOptionalEnum(
-    value.loadStrategy,
-    ['interaction', 'viewport'],
-    'options.platforms.loadStrategy',
-  )
-
-}
-
-function validateBackground(value: unknown): void {
-  if (value === undefined) return
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new Error('Invalid options.background: expected a non-empty string')
-  }
-}
-
-function assertSoundUrl(value: unknown, field: string): void {
-  if (
-    typeof value !== 'string' ||
-    !value.startsWith('/') ||
-    value.startsWith('//') ||
-    /[\s\\\u0000-\u001f\u007f-\u009f]/.test(value)
-  ) {
-    throw new Error(
-      `Invalid ${field}: expected a public URL path starting with a single "/"`,
-    )
-  }
-}
-
-function validateSounds(value: unknown): void {
-  if (value === undefined) return
-  assertPlainObject(value, 'options.sounds')
-  assertKnownFields(value, SOUND_FIELDS, 'options.sounds')
-  assertOptionalBoolean(value.enabled, 'options.sounds.enabled')
-
-  if (value.keys === undefined) return
-  assertPlainObject(value.keys, 'options.sounds.keys')
-  assertKnownFields(value.keys, SOUND_KEYS_FIELDS, 'options.sounds.keys')
-  for (const [key, url] of Object.entries(value.keys)) {
-    if (url === undefined) continue
-    assertSoundUrl(url, `options.sounds.keys.${key}`)
-  }
-}
-
 function validateSeoCollectionCopy(
   value: unknown,
   collection: string,
@@ -585,35 +523,19 @@ export function validateThemeOptions(input: SynctrolThemeOptions): void {
   assertPlainObject(input, 'options')
   assertKnownFields(input, TOP_LEVEL_FIELDS, 'options')
   assertNonEmptyString(input.siteUrl, 'options.siteUrl')
+  assertOptionalString(input.definitionsPath, 'options.definitionsPath')
   assertNonEmptyString(input.mainLocale, 'options.mainLocale')
   assertRouteSegment(input.mainLocale, 'options.mainLocale')
   validateLocales(input)
-  validateTags(input.tags, input.mainLocale)
   assertOptionalBoolean(input.showDrafts, 'options.showDrafts')
-  assertOptionalEnum(
-    input.defaultColorMode,
-    ['auto', 'light', 'dark'],
-    'options.defaultColorMode',
-  )
-  validateMultilanguage(input.topbarText, 'options.topbarText', input.mainLocale)
-  if (input.footbarText !== undefined) {
-    validateMultilanguage(input.footbarText, 'options.footbarText', input.mainLocale)
-  }
-  if (input.featureFont !== undefined) {
-    assertNonEmptyString(input.featureFont, 'options.featureFont')
-  }
+  validatePalette(input.palette, 'options.palette')
+  validateBrand(input.brand)
+  validateBackground(input.background, input.mainLocale)
   validateFeeds(input.feeds)
   const localeKeys = Object.keys(input.locales)
   validateNavigation(input.navigation, input.mainLocale, localeKeys)
   validateSocialLinks(input.socialLinks, input.mainLocale)
-  validateLinkCloud(input.linkCloud, input.mainLocale, localeKeys)
   validateRelease(input.release)
   validateNews(input.news)
-  validatePlatforms(input.platforms)
-  validateBackground(input.background)
-  validateSounds(input.sounds)
-  if (input.music !== undefined) {
-    assertSoundUrl(input.music, 'options.music')
-  }
   validateSeo(input.seo, input.mainLocale)
 }

@@ -1,0 +1,40 @@
+/* Typography roles: hardcoded, never configurable. */
+.syn-role-display {
+  font-weight: var(--fw-display);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+
+.syn-role-heading {
+  font-weight: var(--fw-heading);
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+}
+
+.syn-role-body {
+  font-weight: var(--fw-body);
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+}
+
+.syn-role-nav {
+  font-weight: var(--fw-nav);
+  line-height: 1;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.syn-role-meta {
+  font-weight: var(--fw-meta);
+  line-height: 1;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.syn-micro {
+  font-size: calc(var(--fs-meta) * 9px);
+  font-weight: var(--fw-meta);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}

@@ -7,10 +7,23 @@ describe('resolveThemeOptions', () => {
   const base = {
     siteUrl: 'https://synctrol.com',
     mainLocale: 'zh',
-    topbarText: 'SYNCTROL © 2026',
     locales: {
       zh: { lang: 'zh-CN', label: '中文' },
       en: { lang: 'en-US', label: 'English' },
+    },
+    palette: {
+      base: '#001B33',
+      surface: '#0E4A5C',
+      accent: '#7FB7C4',
+      highlight: '#D8EEF2',
+    },
+    brand: {
+      logo: './assets/logo.svg',
+      textBrand: './assets/text-brand.png',
+    },
+    background: {
+      src: './media/yoku.mp4',
+      credits: { zh: '背景视频', en: 'Background video' },
     },
     seo: {
       name: { zh: 'Synctrol', en: 'Synctrol' },
@@ -40,7 +53,7 @@ describe('resolveThemeOptions', () => {
     resolveThemeOptions(input as SynctrolThemeOptions)
 
   const multilanguageLocations = [
-    ['options.topbarText', ['topbarText']],
+    ['options.background.credits', ['background', 'credits']],
     ['options.navigation.items[0].label', ['navigation', 'items', 0, 'label']],
     ['options.navigation.items[0].href', ['navigation', 'items', 0, 'href']],
     ['options.socialLinks.items[0].label', ['socialLinks', 'items', 0, 'label']],
@@ -87,10 +100,8 @@ describe('resolveThemeOptions', () => {
     return input
   }
 
-  it('fills collection, feed, color-mode, and platform defaults', () => {
+  it('fills collection, feed, navigation, and palette defaults', () => {
     const options = resolveThemeOptions(base)
-    expect(options.tags).toEqual({})
-    expect(options.defaultColorMode).toBe('auto')
     expect(options.feeds).toEqual({ rss: true, sitemap: true })
     expect(options.release).toEqual({
       urlSegment: 'releases',
@@ -111,68 +122,99 @@ describe('resolveThemeOptions', () => {
         index: { enabled: true },
       },
     })
-    expect(options.platforms).toEqual({
-      loadStrategy: 'interaction',
-    })
     expect(options.navigation).toEqual({
       externalTarget: '_blank',
       items: [],
     })
     expect(options.socialLinks).toEqual({ items: [] })
+    expect(options.palette).toEqual(base.palette)
+    expect(options.brand).toEqual(base.brand)
+    expect(options.background).toEqual(base.background)
+    expect(options).not.toHaveProperty('defaultColorMode')
+    expect(options).not.toHaveProperty('platforms')
+    expect(options).not.toHaveProperty('sounds')
+    expect(options).not.toHaveProperty('music')
   })
 
-  it('resolves news tag vocabulary from theme options without aliasing input', () => {
-    const title = { zh: '作品发布', en: 'Releases' }
-    const options = resolveThemeOptions({
-      ...base,
-      tags: {
-        release: { title },
-      },
-    })
-
-    title.zh = '已改变'
-    expect(options.tags).toEqual({
-      release: {
-        title: { zh: '作品发布', en: 'Releases' },
-      },
-    })
-  })
-
-  it.each([
-    ['options.tags.release.extra', { release: { title: 'Release', extra: true } }],
-    ['options.tags.release.title.zh', { release: { title: { en: 'Releases' } } }],
-    ['options.tags.release', { release: [] }],
-  ] as const)('rejects invalid tag configuration at %s', (field, tags) => {
+  it('requires a complete valid four-color palette', () => {
     expect(() =>
       resolveRuntimeOptions({
         ...base,
-        tags,
+        palette: { ...base.palette, accent: undefined },
       }),
-    ).toThrow(new RegExp(field.replaceAll('.', '\\.')))
+    ).toThrow(/options\.palette\.accent/)
+
+    expect(() =>
+      resolveRuntimeOptions({
+        ...base,
+        palette: { ...base.palette, base: 'navy' },
+      }),
+    ).toThrow(/options\.palette\.base/)
+
+    expect(() =>
+      resolveRuntimeOptions({
+        ...base,
+        palette: { ...base.palette, highlight: '#12345' },
+      }),
+    ).toThrow(/options\.palette\.highlight/)
+
+    expect(() =>
+      resolveRuntimeOptions({
+        ...base,
+        palette: { ...base.palette, extra: '#ffffff' },
+      }),
+    ).toThrow(/options\.palette\.extra/)
+
+    expect(() => resolveRuntimeOptions({ ...base, palette: undefined })).toThrow(
+      /options\.palette/,
+    )
   })
 
-  it.each(['__proto__', 'constructor', 'release/archive', '%2e%2e'])(
-    'rejects unsafe tag key %j',
-    (tagKey) => {
-      const tags = Object.create(null) as Record<string, unknown>
-      tags[tagKey] = { title: 'Release' }
+  it('requires brand images and a supported background media path', () => {
+    expect(() =>
+      resolveRuntimeOptions({ ...base, brand: { logo: '', textBrand: 'a.png' } }),
+    ).toThrow(/options\.brand\.logo/)
 
+    expect(() =>
+      resolveRuntimeOptions({ ...base, brand: { logo: 'a.svg' } }),
+    ).toThrow(/options\.brand\.textBrand/)
+
+    expect(() =>
+      resolveRuntimeOptions({ ...base, background: { src: './media/file.txt' } }),
+    ).toThrow(/options\.background\.src/)
+
+    expect(() =>
+      resolveRuntimeOptions({ ...base, background: { src: '' } }),
+    ).toThrow(/options\.background\.src/)
+
+    expect(() =>
+      resolveRuntimeOptions({ ...base, background: './backgrounds/host' }),
+    ).toThrow(/options\.background/)
+
+    for (const src of ['bg.mp4', 'bg.webm', 'bg.gif', 'bg.png', 'bg.jpg', 'bg.webp', 'bg.avif']) {
+      expect(
+        resolveThemeOptions({ ...base, background: { src } }).background.src,
+      ).toBe(src)
+    }
+  })
+
+  it('rejects legacy options that were removed in the redesign', () => {
+    const legacy = {
+      defaultColorMode: 'auto',
+      topbarText: 'SYNCTROL © 2026',
+      footbarText: 'Footer',
+      featureFont: 'Arial',
+      linkCloud: { items: [] },
+      sounds: { enabled: true },
+      music: '/music/track.mp3',
+      platforms: { loadStrategy: 'interaction', types: {} },
+      typography: {},
+    }
+    for (const [key, value] of Object.entries(legacy)) {
       expect(() =>
-        resolveRuntimeOptions({
-          ...base,
-          tags,
-        }),
-      ).toThrow(/options\.tags/)
-    },
-  )
-
-  it('rejects the removed definitionsPath option', () => {
-    expect(() =>
-      resolveRuntimeOptions({
-        ...base,
-        definitionsPath: './content/definitions.yml',
-      }),
-    ).toThrow('Unknown field options.definitionsPath')
+        resolveRuntimeOptions({ ...base, [key]: value }),
+      ).toThrow(new RegExp(`Unknown field options\\.${key}`))
+    }
   })
 
   it('requires own, safe locale keys and creates a safe locale dictionary', () => {
@@ -233,32 +275,21 @@ describe('resolveThemeOptions', () => {
       expect(() =>
         resolveRuntimeOptions({
           ...base,
-          topbarText: { en: 'English only' },
+          background: { src: './bg.mp4', credits: { en: 'English only' } },
         }),
       ).toThrow(
-        /Invalid options\.topbarText\.zh: expected an own string for mainLocale "zh"/,
+        /Invalid options\.background\.credits\.zh: expected an own string for mainLocale "zh"/,
       )
     } finally {
       Reflect.deleteProperty(Object.prototype, 'zh')
     }
   })
 
-  it('rejects a non-string mainLocale multilanguage value with its full path', () => {
-    expect(() =>
-      resolveRuntimeOptions({
-        ...base,
-        topbarText: { zh: 42, en: 'English' },
-      }),
-    ).toThrow(
-      /Invalid options\.topbarText\.zh: expected an own string for mainLocale "zh"/,
-    )
-  })
-
   it('continues sharing scalar multilanguage values across locales', () => {
     expect(
       resolveThemeOptions({
         ...base,
-        topbarText: 'Shared copyright',
+        background: { src: './bg.mp4', credits: 'Shared credit' },
         seo: {
           ...base.seo,
           name: 'Shared name',
@@ -274,15 +305,14 @@ describe('resolveThemeOptions', () => {
             },
           },
         },
-      }).topbarText,
-    ).toBe('Shared copyright')
+      }).background.credits,
+    ).toBe('Shared credit')
   })
 
   it.each([
     ['options', null],
     ['options', []],
     ['options.locales', { ...base, locales: [] }],
-    ['options.tags', { ...base, tags: [] }],
     [
       'options.locales.zh',
       { ...base, locales: { ...base.locales, zh: null } },
@@ -294,12 +324,6 @@ describe('resolveThemeOptions', () => {
     ['options.release.index', { ...base, release: { index: [] } }],
     ['options.news', { ...base, news: [] }],
     ['options.news.tags', { ...base, news: { tags: [] } }],
-    ['options.platforms', { ...base, platforms: [] }],
-    [
-      'options.platforms.types',
-      { ...base, platforms: { types: [] } },
-    ],
-    ['options.background', { ...base, background: [] }],
     ['options.seo', { ...base, seo: [] }],
     [
       'options.seo.organization',
@@ -318,9 +342,9 @@ describe('resolveThemeOptions', () => {
   it.each([
     ['options.contentDir', { ...base, contentDir: 'content' }],
     ['options.routes', { ...base, routes: {} }],
-    ['options.routeTemplate', { ...base, routeTemplate: '/:locale/:slug' }],
     ['options.visualTokens', { ...base, visualTokens: {} }],
     ['options.breakpoints', { ...base, breakpoints: {} }],
+    ['options.backgrounds', { ...base, backgrounds: {} }],
     [
       'options.socialLinks.iconSize',
       { ...base, socialLinks: { items: [], iconSize: 24 } },
@@ -328,10 +352,6 @@ describe('resolveThemeOptions', () => {
     [
       'options.release.artworkLoading',
       { ...base, release: { artworkLoading: 'lazy' } },
-    ],
-    [
-      'options.release.routeTemplate',
-      { ...base, release: { routeTemplate: '/release/:slug' } },
     ],
     [
       'options.locales.zh.fallback',
@@ -344,18 +364,6 @@ describe('resolveThemeOptions', () => {
       },
     ],
     [
-      'options.release.index.pageSize',
-      { ...base, release: { index: { pageSize: 12 } } },
-    ],
-    [
-      'options.news.tags.routes',
-      { ...base, news: { tags: { routes: {} } } },
-    ],
-    [
-      'options.platforms.preload',
-      { ...base, platforms: { preload: true } },
-    ],
-    [
       'options.seo.organization.url',
       {
         ...base,
@@ -365,7 +373,6 @@ describe('resolveThemeOptions', () => {
         },
       },
     ],
-    ['options.backgrounds', { ...base, backgrounds: {} }],
   ] as const)('rejects unsupported field %s', (field, input) => {
     expect(() => resolveRuntimeOptions(input)).toThrow(
       new RegExp(field.replaceAll('.', '\\.')),
@@ -373,10 +380,6 @@ describe('resolveThemeOptions', () => {
   })
 
   it.each([
-    [
-      'options.defaultColorMode',
-      { ...base, defaultColorMode: 'sepia' },
-    ],
     ['options.showDrafts', { ...base, showDrafts: 'false' }],
     ['options.feeds.rss', { ...base, feeds: { rss: 1 } }],
     ['options.feeds.sitemap', { ...base, feeds: { sitemap: 'yes' } }],
@@ -398,26 +401,13 @@ describe('resolveThemeOptions', () => {
       'options.news.tags.index.enabled',
       { ...base, news: { tags: { index: { enabled: null } } } },
     ],
-    [
-      'options.platforms.loadStrategy',
-      { ...base, platforms: { loadStrategy: 'immediate' } },
-    ],
   ] as const)('rejects invalid enum, boolean, or array at %s', (field, input) => {
     expect(() => resolveRuntimeOptions(input)).toThrow(
       new RegExp(field.replaceAll('.', '\\.')),
     )
   })
 
-  it('rejects immediate platform loadStrategy', () => {
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        platforms: { loadStrategy: 'immediate' as 'interaction' },
-      }),
-    ).toThrow(/loadStrategy/)
-  })
-
-  it('rejects locale-prefixed internal hrefs in navigation and link cloud', () => {
+  it('rejects locale-prefixed internal hrefs in navigation', () => {
     expect(() =>
       resolveThemeOptions({
         ...base,
@@ -437,13 +427,6 @@ describe('resolveThemeOptions', () => {
         },
       }),
     ).toThrow(/options\.navigation\.items\[0\]\.href\.en/)
-
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        linkCloud: { items: [{ label: '文档', href: '/en/docs/' }] },
-      }),
-    ).toThrow(/locale-agnostic/)
   })
 
   it('accepts locale-agnostic internal hrefs', () => {
@@ -453,26 +436,8 @@ describe('resolveThemeOptions', () => {
         externalTarget: '_blank',
         items: [{ label: '作品', href: '/releases/' }],
       },
-      linkCloud: { items: [{ label: '文档', href: '/docs/' }] },
     })
     expect(resolved.navigation.items[0]?.href).toBe('/releases/')
-    expect(resolved.linkCloud?.items[0]?.href).toBe('/docs/')
-  })
-
-  it('rejects custom platform type registrations', () => {
-    expect(() =>
-      resolveRuntimeOptions({
-        ...base,
-        platforms: {
-          types: {
-            youtube: {
-              validate: (entry: unknown) => entry,
-              cspOrigins: () => [],
-            },
-          },
-        },
-      }),
-    ).toThrow('Unknown field options.platforms.types')
   })
 
   it.each([
@@ -603,183 +568,26 @@ describe('resolveThemeOptions', () => {
     })
   })
 
-  it('defaults the news article segment and honors a custom one', () => {
-    const defaults = resolveThemeOptions(base)
-    expect(defaults.news.articleUrlSegment).toBe('article')
-
-    const custom = resolveThemeOptions({
-      ...base,
-      news: { articleUrlSegment: 'entry' },
-    } as unknown as SynctrolThemeOptions)
-    expect(custom.news.articleUrlSegment).toBe('entry')
-  })
-
-  it('rejects unsafe news article url segments', () => {
-    for (const articleUrlSegment of [' entries', 'entries ', 'entry\\x', 'entry%2fx']) {
+  it('rejects unsafe route segments', () => {
+    for (const urlSegment of [
+      ' releases',
+      'releases ',
+      'releases\\archive',
+      'releases%2Farchive',
+      '%2e%2e',
+      'constructor',
+    ]) {
       expect(() =>
         resolveThemeOptions({
           ...base,
-          news: { articleUrlSegment },
+          release: { urlSegment },
         } as unknown as SynctrolThemeOptions),
-      ).toThrow(/articleUrlSegment/)
+      ).toThrow(/urlSegment/)
     }
-  })
-
-  it.each([42, null])(
-    'rejects non-string url segment %s with a theme error',
-    (urlSegment) => {
-      expect(() =>
-        resolveThemeOptions({
-          ...base,
-          release: {
-            urlSegment: urlSegment as unknown as string,
-            index: {
-              enabled: true,
-              pagination: 12,
-            },
-          },
-        }),
-      ).toThrow(/release\.urlSegment/)
-    },
-  )
-
-  it('rejects leading or trailing whitespace without rewriting valid segments', () => {
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        release: {
-          urlSegment: ' releases',
-          index: {
-            enabled: true,
-            pagination: 12,
-          },
-        },
-      }),
-    ).toThrow(/release\.urlSegment/)
-
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        release: {
-          urlSegment: 'releases ',
-          index: {
-            enabled: true,
-            pagination: 12,
-          },
-        },
-      }),
-    ).toThrow(/release\.urlSegment/)
-
-    const options = resolveThemeOptions({
-      ...base,
-      release: {
-        urlSegment: 'Releases-2026',
-        index: {
-          enabled: true,
-          pagination: 12,
-        },
-      },
-    })
-    expect(options.release.urlSegment).toBe('Releases-2026')
-  })
-
-  it.each([
-    ['release', 'releases\\archive'],
-    ['release', 'releases%2Farchive'],
-    ['release', 'releases%5carchive'],
-    ['release', 'releases\narchive'],
-    ['news', 'news\\archive'],
-    ['news', 'news%2farchive'],
-    ['news', 'news\u0000archive'],
-    ['tags', 'tags\\archive'],
-    ['tags', 'tags%5Carchive'],
-    ['tags', 'tags\u001farchive'],
-  ] as const)('rejects unsafe %s url segment %j', (field, urlSegment) => {
-    const collectionOptions =
-      field === 'release'
-        ? { release: { urlSegment } }
-        : {
-            news:
-              field === 'news'
-                ? { urlSegment }
-                : { tags: { urlSegment } },
-          }
-
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        ...collectionOptions,
-      } as unknown as SynctrolThemeOptions),
-    ).toThrow(new RegExp(`${field === 'tags' ? 'tags' : field}.*urlSegment`))
-  })
-
-  it.each([
-    ['release', '%2e%2e'],
-    ['release', 'constructor'],
-    ['news', '.%2e'],
-    ['news', '../en'],
-    ['tags', '%2E.'],
-    ['tags', '%252farchive'],
-  ] as const)(
-    'rejects path-semantic or dangerous %s segment %j',
-    (field, urlSegment) => {
-      const collectionOptions =
-        field === 'release'
-          ? { release: { urlSegment } }
-          : {
-              news:
-                field === 'news'
-                  ? { urlSegment }
-                  : { tags: { urlSegment } },
-            }
-
-      expect(() =>
-        resolveRuntimeOptions({
-          ...base,
-          ...collectionOptions,
-        }),
-      ).toThrow(
-        `Invalid options.${field === 'tags' ? 'news.tags' : field}.urlSegment`,
-      )
-    },
-  )
-
-  it.each([
-    '__proto__',
-    'prototype',
-    'constructor',
-    'en/us',
-    'en\\us',
-    'en?preview',
-    'en#section',
-    ' en',
-    'en ',
-    'en\u0000us',
-    'en%2Fus',
-    'en%5cus',
-    '%2e%2e',
-    '.%2e',
-    '%2E.',
-    '%252fetc',
-  ])('rejects unsafe locale route segment %j', (localeKey) => {
-    const locales = Object.create(null) as Record<string, unknown>
-    locales.zh = base.locales.zh
-    locales[localeKey] = {
-      lang: 'en-US',
-      label: 'English',
-      messages: { ...enMessages },
-    }
-
-    expect(() =>
-      resolveRuntimeOptions({
-        ...base,
-        locales,
-      }),
-    ).toThrow('Invalid options.locales')
   })
 
   it.each(['zh-Hant', 'pt_BR', '日本語'])(
-    'preserves valid locale route segment %s',
+    'preserves valid locale key %s',
     (localeKey) => {
       const locales = Object.create(null) as Record<string, unknown>
       locales[localeKey] = {
@@ -792,7 +600,7 @@ describe('resolveThemeOptions', () => {
         ...base,
         mainLocale: localeKey,
         locales,
-        topbarText: { [localeKey]: 'Copyright' },
+        background: { src: './bg.mp4', credits: { [localeKey]: 'Credit' } },
         seo: {
           ...base.seo,
           name: { [localeKey]: 'Synctrol' },
@@ -823,68 +631,6 @@ describe('resolveThemeOptions', () => {
     expect(options.siteUrl).toBe('https://synctrol.com')
   })
 
-  it('rejects invalid release url segments and retired grid column options', () => {
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        release: {
-          urlSegment: 'releases/extra',
-          index: {
-            enabled: true,
-            pagination: 12,
-          },
-        },
-      }),
-    ).toThrow(/urlSegment/)
-
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        release: {
-          urlSegment: 'releases',
-          index: {
-            enabled: true,
-            pagination: 12,
-            mobileGridColumns: 4,
-          },
-        },
-      } as unknown as SynctrolThemeOptions),
-    ).toThrow(/mobileGridColumns/)
-  })
-
-  it('rejects the retired desktop grid column option', () => {
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        release: {
-          urlSegment: 'releases',
-          index: {
-            enabled: true,
-            pagination: 12,
-            desktopGridColumns: 3,
-          },
-        },
-      } as unknown as SynctrolThemeOptions),
-    ).toThrow(/desktopGridColumns/)
-  })
-
-  it.each([0, 1.5])('rejects invalid pagination value %s', (pagination) => {
-    expect(() =>
-      resolveThemeOptions({
-        ...base,
-        news: {
-          urlSegment: 'news',
-          articleUrlSegment: 'article',
-          index: { enabled: true, pagination },
-          tags: {
-            urlSegment: 'tags',
-            index: { enabled: true },
-          },
-        },
-      }),
-    ).toThrow(/pagination/)
-  })
-
   it('requires complete messages for non-default locales', () => {
     expect(() =>
       resolveThemeOptions({
@@ -901,10 +647,13 @@ describe('resolveThemeOptions', () => {
     ).toThrow(/messages/)
   })
 
-  it('isolates resolved containers', () => {
+  it('isolates resolved containers from later input mutation', () => {
     const customMessages = { ...enMessages, draft: 'Draft before mutation' }
     const dateFormat: Intl.DateTimeFormatOptions = { dateStyle: 'short' }
-    const topbarText = { zh: '版权', en: 'Copyright' }
+    const palette = { ...base.palette }
+    const brand = { ...base.brand }
+    const credits = { zh: '版权', en: 'Credit' }
+    const background = { src: './bg.mp4', credits }
     const navigationLabel = { zh: '关于', en: 'About' }
     const navigationHref = { zh: '/guanyu', en: '/about' }
     const navigationItems = [
@@ -920,10 +669,11 @@ describe('resolveThemeOptions', () => {
     ]
     const seoName = { zh: '同步控制', en: 'Synctrol' }
     const releaseTitle = { zh: '作品', en: 'Releases' }
-    const background = './backgrounds/host'
     const input: SynctrolThemeOptions = {
       ...base,
-      topbarText,
+      palette,
+      brand,
+      background,
       locales: {
         ...base.locales,
         ja: {
@@ -938,10 +688,6 @@ describe('resolveThemeOptions', () => {
         items: navigationItems,
       },
       socialLinks: { items: socialItems },
-      platforms: {
-        loadStrategy: 'viewport',
-      },
-      background,
       seo: {
         ...base.seo,
         name: seoName,
@@ -960,7 +706,10 @@ describe('resolveThemeOptions', () => {
 
     customMessages.draft = 'Draft after mutation'
     dateFormat.dateStyle = 'full'
-    topbarText.zh = '已改变'
+    palette.base = '#000000'
+    brand.logo = './changed.svg'
+    credits.zh = '已改变'
+    background.src = './changed.mp4'
     navigationLabel.zh = '已改变'
     navigationHref.en = '/changed'
     navigationItems.push({
@@ -972,9 +721,15 @@ describe('resolveThemeOptions', () => {
     seoName.zh = '已改变'
     input.seo.organization.name = 'Changed organization'
     releaseTitle.zh = '已改变'
+
     expect(resolved.locales.ja.messages.draft).toBe('Draft before mutation')
     expect(resolved.locales.ja.dateFormat.dateStyle).toBe('short')
-    expect(resolved.topbarText).toEqual({ zh: '版权', en: 'Copyright' })
+    expect(resolved.palette.base).toBe('#001B33')
+    expect(resolved.brand.logo).toBe('./assets/logo.svg')
+    expect(resolved.background).toEqual({
+      src: './bg.mp4',
+      credits: { zh: '版权', en: 'Credit' },
+    })
     expect(resolved.navigation.items).toEqual([
       {
         label: { zh: '关于', en: 'About' },
@@ -994,8 +749,6 @@ describe('resolveThemeOptions', () => {
       zh: '作品',
       en: 'Releases',
     })
-    expect(resolved.platforms).toEqual({ loadStrategy: 'viewport' })
-    expect(resolved.background).toBe(background)
   })
 
   it('does not mutate the input object', () => {

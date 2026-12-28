@@ -19,7 +19,20 @@ export function themeOptions(
       zh: { lang: 'zh-CN', label: '中文' },
       en: { lang: 'en-US', label: 'English' },
     },
-    topbarText: '© Synctrol',
+    palette: {
+      base: '#001B33',
+      surface: '#0E4A5C',
+      accent: '#7FB7C4',
+      highlight: '#D8EEF2',
+    },
+    brand: {
+      logo: './assets/logo.svg',
+      textBrand: './assets/text-brand.png',
+    },
+    background: {
+      src: './media/yoku.mp4',
+      credits: { zh: '背景视频', en: 'Background video' },
+    },
     seo: {
       name: { zh: 'Synctrol', en: 'Synctrol' },
       description: {

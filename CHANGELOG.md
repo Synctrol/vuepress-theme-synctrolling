@@ -6,16 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-
-- 新增作品旁路元数据文件 `album.yml`；`AlbumIdentity`、`AlbumTracklist`、`AlbumCredit`、`AlbumCovers` 通过 `src` 引用。
-- 新增 Markdown `<Player>` 组件，直接使用主题内置播放器类型；外部收听与购买链接使用 `<Button>`。
-
 ### Changed
 
-- **Breaking:** 新闻标签词汇迁移到 `synctrolTheme({ tags })`；删除 `definitionsPath`，构建不再读取 `content/definitions.yml`。
-- **Breaking:** 删除 `book.yml`、Gift 内容线、`definitions.yml` 的 `platforms`、`platforms.types` 自定义播放器注册、`AlbumPlatform` 与 `GiftItem`。旧内容必须迁移到 `album.yml`、`<Player>` 和 `<Button>`。
-- `synctrol-csp.json` 改为按页面实际使用的 Player 汇总来源。
+- 整体重设计为方案 A「侧幕舞台」：固定 `240px` 右侧侧幕、全幅舞台、固定深色、硬编码排版角色与四色调色板；定稿原型与组件库保存在 `docs/prototypes/`。
+- 所有内容包改为单 URL 页面实体：取消 `/{locale}/` 路由与根语言路由器，语言切换在客户端页内完成；页面数据携带全部语言正文/视图与 meta；Sitemap 改为 `sitemap.xml` 索引 + `sitemap.{locale}.xml`，RSS 改为 `rss.{locale}.xml`。
+- `release` 的展示字段移至 `content.yml`：`hint`、`logo`、必填 `palette`、`backdrop`；`book.yml` 只保留 `album.discs`、`gift.items[].covers` 等内容字段。
+- 平台体系改为 Markdown `<OnlinePlayer>`（仅 `netease`/`spotify`/`soundcloud`/`youtube`/`bilibili`/`apple_music`/`audio`），CSP 从 Markdown 扫描生成；普通外链用 `<Button>` / `<ButtonGroup>`。
+- 背景提供者架构替换为主题内置媒体背景层（单一媒体路径，自动识别视频/GIF/图片），首页滚动遮罩仅在首屏内加深。
+- 新增测试站点 `examples/showcase/` 与 CDCat 抓取脚本 `scripts/scrape-cdcat.mjs`。
+
+### Removed
+
+- 移除交互音效（`sounds`、`SoundToggle` 等）、背景音乐与频谱（`music`、`MusicToggle` 等）。
+- 移除主题亮暗切换（`defaultColorMode`、`ThemeMode`）与兼容假支持之外的旧模式逻辑。
+- 移除 `topbarText`、`footbarText`、`featureFont`、`linkCloud`、`platforms` 选项、背景提供者虚拟模块、`home-logo` formatter。
+- 移除 `AlbumArtwork`、`AlbumIdentity`、`AlbumCovers`、`AlbumPlatform`、`NewAlbumReleased`、`LinkCloud`、`ThemeMode` 等旧组件与旧 YAML 平台契约。
 
 ## [0.2.0] - 2026-08-15
 

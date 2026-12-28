@@ -1,0 +1,193 @@
+type: album
+title:
+  zh: 'CLANNAD ORIGINAL SOUNDTRACK'
+  en: 'CLANNAD ORIGINAL SOUNDTRACK'
+copyright: '© Key Sounds Label · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'KSLA-0012~4'
+  illustrator: 'ごとP, 樋上いたる'
+  mastering: 'ビジュアルアーツ (東京スタジオ), 戸越まごめ'
+  mix: '折戸伸治, 戸越まごめ, 大久保将 (Strip), 菊地創 (Strip)'
+  producer: 'Key Sounds Label'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: '汐'
+          artists: ['戸越まごめ']
+          duration: 68
+        - title: '幻想'
+          artists: ['戸越まごめ']
+          duration: 202
+        - title: 'メグメル'
+          artists: ['eufonius']
+          duration: 292
+        - title: '町、時の流れ、人'
+          artists: ['折戸伸治']
+          duration: 268
+        - title: '渚'
+          artists: ['麻枝准']
+          duration: 250
+        - title: 'それは風のように'
+          artists: ['折戸伸治']
+          duration: 242
+        - title: 'Étude pour les petites supercordes'
+          artists: ['戸越まごめ']
+          duration: 290
+        - title: 'は～りぃすたーふぃっしゅ'
+          artists: ['戸越まごめ']
+          duration: 258
+        - title: '彼女の本気'
+          artists: ['戸越まごめ']
+          duration: 246
+        - title: '資料室のお茶会'
+          artists: ['折戸伸治']
+          duration: 238
+        - title: '東風'
+          artists: ['折戸伸治']
+          duration: 212
+        - title: '田舎小径'
+          artists: ['戸越まごめ']
+          duration: 196
+        - title: '有意義な時間の過ごし方'
+          artists: ['戸越まごめ']
+          duration: 200
+        - title: '日々の遑'
+          artists: ['折戸伸治']
+          duration: 111
+        - title: 'ダム'
+          artists: ['折戸伸治']
+          duration: 296
+        - title: '馬鹿ふたり'
+          artists: ['折戸伸治']
+          duration: 148
+        - title: '灰燼に帰す'
+          artists: ['折戸伸治']
+          duration: 220
+        - title: '存在'
+          artists: ['戸越まごめ']
+          duration: 145
+        - title: '月の位相'
+          artists: ['折戸伸治']
+          duration: 232
+        - title: '無間'
+          artists: ['折戸伸治']
+          duration: 233
+    - title:
+        zh: 'Disc 2'
+        en: 'Disc 2'
+      tracks:
+        - title: '雪野原'
+          artists: ['折戸伸治']
+          duration: 311
+        - title: '潮鳴り'
+          artists: ['折戸伸治']
+          duration: 157
+        - title: '潮鳴りⅡ'
+          artists: ['折戸伸治']
+          duration: 255
+        - title: 'TOE'
+          artists: ['戸越まごめ']
+          duration: 164
+        - title: '同じ高みへ'
+          artists: ['麻枝准']
+          duration: 119
+        - title: '願いが叶う場所'
+          artists: ['麻枝准']
+          duration: 169
+        - title: '空に光る'
+          artists: ['戸越まごめ']
+          duration: 308
+        - title: '－影二つ－'
+          artists: ['戸越まごめ']
+          duration: 337
+        - title: '白詰草'
+          artists: ['折戸伸治']
+          duration: 224
+        - title: '遙かな年月 -piano-'
+          artists: ['麻枝准']
+          duration: 116
+        - title: '夏時間'
+          artists: ['戸越まごめ']
+          duration: 164
+        - title: '遙かな年月'
+          artists: ['麻枝准']
+          duration: 274
+        - title: 'カントリートレイン'
+          artists: ['麻枝准']
+          duration: 234
+        - title: '願いが叶う場所Ⅱ'
+          artists: ['麻枝准']
+          duration: 248
+        - title: 'Ana'
+          artists: ['traditional']
+          duration: 346
+        - title: '渚～坂の下の別れ'
+          artists: ['麻枝准']
+          duration: 234
+        - title: '小さなてのひら'
+          artists: ['麻枝准']
+          duration: 285
+    - title:
+        zh: 'Disc 3'
+        en: 'Disc 3'
+      tracks:
+        - title: '幻想Ⅱ'
+          artists: ['戸越まごめ']
+          duration: 114
+        - title: '東風 -afternoon-'
+          artists: ['折戸伸治']
+          duration: 213
+        - title: '東風 -tempo up-'
+          artists: ['折戸伸治']
+          duration: 184
+        - title: '東風 -piano-'
+          artists: ['折戸伸治']
+          duration: 105
+        - title: '有意義な時間の過ごし方 -guitar-'
+          artists: ['戸越まごめ']
+          duration: 201
+        - title: '有意義な時間の過ごし方 -sax-'
+          artists: ['戸越まごめ']
+          duration: 202
+        - title: '存在 -e.piano-'
+          artists: ['戸越まごめ']
+          duration: 144
+        - title: '存在 -piano-'
+          artists: ['戸越まごめ']
+          duration: 147
+        - title: 'メグメル -cockool mix- (full ver.)'
+          artists: ['eufonius']
+          duration: 268
+        - title: 'メグメル (short ver.)'
+          artists: ['eufonius']
+          duration: 160
+        - title: 'メグメル -cockool mix- (short ver.)'
+          artists: ['eufonius']
+          duration: 159
+        - title: '－影二つ－ (short ver.)'
+          artists: ['戸越まごめ']
+          duration: 154
+        - title: 'Ana (short ver.)'
+          artists: ['traditional']
+          duration: 325
+        - title: 'Ana (full ver.)'
+          artists: ['traditional']
+          duration: 504
+        - title: 'メグメル (off vocal ver.)'
+          artists: ['eufonius']
+          duration: 291
+        - title: '小さな手のひら (off vocal ver.)'
+          artists: ['麻枝准']
+          duration: 280
+        - title: '－影二つ－ (off vocal ver.)'
+          artists: ['戸越まごめ']
+          duration: 336
+        - title: '未使用曲 1'
+          artists: ['折戸伸治']
+          duration: 211
+        - title: '未使用曲 2'
+          artists: ['戸越まごめ']
+          duration: 142

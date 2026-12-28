@@ -2,11 +2,7 @@ import { encodePathSegment } from '../shared/encode-path-segment.js'
 import type { ResolvedSynctrolThemeOptions } from '../shared/options.js'
 import { assertRouteSegment } from '../shared/options-validation.js'
 import { normalizePathSuffix } from '../shared/route-path.js'
-import type {
-  LocaleKey,
-  LocalePath,
-  RouteContentPackage,
-} from '../shared/types.js'
+import type { RouteContentPackage } from '../shared/types.js'
 import { fail, type SynctrolDiagnostic } from './diagnostics.js'
 
 export { encodePathSegment }
@@ -16,18 +12,9 @@ export type PathSuffixOptions = Pick<
   'release' | 'news'
 >
 
-/**
- * Characters where strict RFC 3986 encoding disagrees with the path VuePress
- * produces via `encodeURI(segment.map(sanitizeFileName))`. Swept against every
- * ASCII code point in vuepress@2.0.0-rc.24; Task 12 re-checks the equivalence.
- */
 const UNROUTABLE_SEGMENT_CHAR =
   /[\u0000-\u001F\u007F!"#$%&'()*+,:;<=>?@[\]^`{|}]/
 
-/**
- * Rejects segments VuePress would rewrite, so `routePath` always equals the
- * route VuePress finally serves.
- */
 export function assertRoutableSegment(
   value: string,
   field: string,
@@ -59,10 +46,7 @@ function invalidPath(message: string, dir: string): never {
 
 function encodePageSpecificPath(value: string, dir: string): string {
   if (!value.startsWith('/') || !value.endsWith('/')) {
-    invalidPath(
-      `Page-specific paths must begin and end with /: ${value}`,
-      dir,
-    )
+    invalidPath(`Page-specific paths must begin and end with /: ${value}`, dir)
   }
   if (value.includes('?') || value.includes('#')) {
     invalidPath(
@@ -73,7 +57,7 @@ function encodePageSpecificPath(value: string, dir: string): string {
 
   const inner = value.slice(1, -1)
   if (inner.length === 0) {
-    invalidPath('Page-specific paths cannot target the locale root', dir)
+    invalidPath('Page-specific paths cannot target the site root', dir)
   }
 
   const encoded = inner.split('/').map((segment) => {
@@ -91,14 +75,6 @@ function encodePageSpecificPath(value: string, dir: string): string {
   return `/${encoded.join('/')}/`
 }
 
-function localePathEntry(
-  path: LocalePath,
-  locale: LocaleKey,
-): string | undefined {
-  if (typeof path === 'string') return path
-  return Object.hasOwn(path, locale) ? path[locale] : undefined
-}
-
 function typeDefaultSuffix(
   pkg: RouteContentPackage,
   options: PathSuffixOptions,
@@ -114,8 +90,6 @@ function typeDefaultSuffix(
     })
   }
 
-  // Plan 01 validated these with assertRouteSegment only; re-gate + encode
-  // so VuePress cannot rewrite them under our feet.
   const slug = encodeRouteSegment(pkg.slug, 'slug', pkg.dir)
   if (pkg.type === 'release') {
     const segment = encodeRouteSegment(
@@ -136,7 +110,6 @@ function typeDefaultSuffix(
 
 export function resolveDetailPathSuffix(
   pkg: RouteContentPackage,
-  locale: LocaleKey,
   options: PathSuffixOptions,
 ): string {
   if (pkg.type === 'home') {
@@ -152,10 +125,7 @@ export function resolveDetailPathSuffix(
   }
 
   if (pkg.path !== undefined) {
-    const entry = localePathEntry(pkg.path, locale)
-    if (entry !== undefined) {
-      return normalizePathSuffix(encodePageSpecificPath(entry, pkg.dir))
-    }
+    return normalizePathSuffix(encodePageSpecificPath(pkg.path, pkg.dir))
   }
 
   return normalizePathSuffix(typeDefaultSuffix(pkg, options))

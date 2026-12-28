@@ -1,13 +1,8 @@
 ---
-title: Synctrol Smoke
-description: 中文首页 SEO
+title: 冒烟首页
+description: 中文首页
 ---
 
-::: home-logo
-# SYNCTROL
+中文关于正文。
 
-WE SHAPE WAVE  
-AND DESCRIBE SOUND
-:::
-
-<NewAlbumReleased title="NO.9 MUSEUM" text="九号博物馆原声带，现已发行。" href="/releases/demo/" background="./assets/new-album.jpg" />
+<Button href="/releases/">查看作品</Button>

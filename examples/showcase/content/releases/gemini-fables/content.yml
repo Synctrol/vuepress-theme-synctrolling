@@ -1,0 +1,14 @@
+type: release
+slug: gemini-fables
+date: 2026-06-19
+artwork: ./assets/cover.webp
+cover: ./assets/cover.webp
+backdrop: ./assets/cover.webp
+hint:
+  zh: '2026.06.19 · 专辑'
+  en: '2026.06.19 · Album'
+palette:
+  base: '#141E29'
+  surface: '#2B3D50'
+  accent: '#8EADCC'
+  highlight: '#DDE5EE'

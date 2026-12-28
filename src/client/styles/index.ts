@@ -1,5 +1,8 @@
 import './tokens.css'
+import './typography.css'
+import './background.css'
 import './shell.css'
+import './components.css'
 import './release.css'
 import './news.css'
 import './article.css'

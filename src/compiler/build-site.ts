@@ -19,6 +19,7 @@ export interface BuildSiteInput {
   configDir: string
   options: ResolvedSynctrolThemeOptions
   base: string
+  definitionsPath?: string
 }
 
 export interface BuiltSite {
@@ -38,13 +39,14 @@ export function mergeSiteDiagnostics(
 
 export function buildSite(input: BuildSiteInput): BuiltSite {
   const localeKeys = Object.keys(input.options.locales) as LocaleKey[]
-
   const compiled = compileContent({
     contentRoot: join(input.sourceDir, SYNCTROL_CONTENT_DIR),
     sourceDir: input.sourceDir,
     configDir: input.configDir,
     mainLocale: input.options.mainLocale,
-    definitions: { tags: input.options.tags },
+    ...(input.definitionsPath === undefined
+      ? {}
+      : { definitionsPath: input.definitionsPath }),
   })
 
   const packages = buildRoutePackages({
@@ -55,8 +57,8 @@ export function buildSite(input: BuildSiteInput): BuiltSite {
   const site = compileSiteRoutes({
     packages,
     options: input.options,
+    definitions: compiled.definitions,
     base: input.base,
-    declaredTags: Object.keys(compiled.definitions.tags),
   })
 
   return {

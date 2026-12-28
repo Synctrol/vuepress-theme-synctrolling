@@ -1,0 +1,174 @@
+<script setup lang="ts">
+import { h, type VNode } from 'vue'
+import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
+import type {
+  ComponentProps,
+  InlineUnit,
+  RenderUnit,
+} from '../../shared/render-unit.js'
+import { useSynctrol } from '../composables/useSynctrol.js'
+import Accordion from './Accordion.vue'
+import AlbumCredit from './release/AlbumCredit.vue'
+import AlbumTracklist from './release/AlbumTracklist.vue'
+import Box from './Box.vue'
+import Button from './Button.vue'
+import ButtonGroup from './ButtonGroup.vue'
+import Divider from './Divider.vue'
+import Figure from './Figure.vue'
+import GiftItem from './release/GiftItem.vue'
+import Notice from './Notice.vue'
+import OnlinePlayer from './OnlinePlayer.vue'
+import TabPanel from './release/TabPanel.vue'
+import TabView from './release/TabView.vue'
+
+const props = defineProps<{ units: RenderUnit[] }>()
+
+const context = useSynctrol()
+
+const componentMap = {
+  Button,
+  ButtonGroup,
+  Box,
+  Notice,
+  Accordion,
+  Divider,
+  Figure,
+  TabView,
+  TabPanel,
+  AlbumTracklist,
+  AlbumCredit,
+  GiftItem,
+  OnlinePlayer,
+} as const
+
+type ComponentName = keyof typeof componentMap
+
+function resolveHref(href: string): string {
+  if (!href.startsWith('/') || href.startsWith('//')) return href
+  return joinPublicPath(normalizeBase(context.base.value), href)
+}
+
+function renderInline(units: InlineUnit[]): Array<VNode | string> {
+  return units.map((unit) => {
+    switch (unit.type) {
+      case 'text':
+        return unit.text
+      case 'emphasis':
+        return h('em', renderInline(unit.children))
+      case 'strong':
+        return h('strong', renderInline(unit.children))
+      case 'code':
+        return h('code', unit.text)
+      case 'link':
+        return h(
+          'a',
+          {
+            href: resolveHref(unit.href),
+            ...(unit.title === undefined ? {} : { title: unit.title }),
+          },
+          renderInline(unit.children),
+        )
+      case 'image':
+        return h('img', {
+          src: unit.src,
+          alt: unit.alt,
+          ...(unit.title === undefined ? {} : { title: unit.title }),
+          loading: 'lazy',
+        })
+      case 'break':
+        return h('br')
+      case 'component':
+        return renderComponent(
+          unit.name,
+          unit.props,
+          undefined,
+          unit.inlineChildren,
+        )
+    }
+  })
+}
+
+function unwrapForButton(children: RenderUnit[]): Array<VNode | string> {
+  if (children.length === 1 && children[0]!.type === 'paragraph') {
+    return renderInline(children[0]!.children) as Array<VNode | string>
+  }
+  return renderBlocks(children)
+}
+
+function renderComponent(
+  name: string,
+  componentProps: ComponentProps,
+  children?: RenderUnit[],
+  inlineChildren?: InlineUnit[],
+): VNode {
+  const component = componentMap[name as ComponentName]
+  if (component === undefined) {
+    return h('span', { class: 'syn-unknown-component' }, name)
+  }
+  const normalized: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(componentProps)) {
+    normalized[key] = value
+  }
+  if (children !== undefined) {
+    return h(
+      component as never,
+      normalized,
+      name === 'Button' || name === 'ButtonGroup'
+        ? { default: () => unwrapForButton(children) }
+        : { default: () => renderBlocks(children) },
+    )
+  }
+  if (inlineChildren !== undefined) {
+    return h(component as never, normalized, {
+      default: () =>
+        inlineChildren.length === 1 &&
+        inlineChildren[0]!.type === 'text'
+          ? inlineChildren[0]!.text
+          : renderInline(inlineChildren),
+    })
+  }
+  return h(component as never, normalized)
+}
+
+function renderBlocks(units: RenderUnit[]): Array<VNode | string> {
+  return units.map((unit) => {
+    switch (unit.type) {
+      case 'paragraph':
+        return h('p', renderInline(unit.children))
+      case 'heading':
+        return h(`h${unit.level}`, renderInline(unit.children))
+      case 'list':
+        return h(
+          unit.ordered ? 'ol' : 'ul',
+          unit.items.map((item) => h('li', renderBlocks(item))),
+        )
+      case 'blockquote':
+        return h('blockquote', renderBlocks(unit.children))
+      case 'code':
+        return h(
+          'pre',
+          h(
+            'code',
+            {
+              ...(unit.language === undefined
+                ? {}
+                : { class: `language-${unit.language}` }),
+            },
+            unit.content,
+          ),
+        )
+      case 'hr':
+        return h('hr')
+      case 'component':
+        return renderComponent(unit.name, unit.props, unit.children, undefined)
+    }
+  })
+}
+
+const RenderContent = () =>
+  h('div', { class: 'syn-content' }, renderBlocks(props.units))
+</script>
+
+<template>
+  <component :is="RenderContent" />
+</template>

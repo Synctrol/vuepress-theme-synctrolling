@@ -4,14 +4,21 @@ export * from './shared/types.js'
 export * from './shared/messages.js'
 export * from './shared/multilanguage.js'
 export * from './shared/options.js'
-export type {
-  BackgroundReactiveContext,
-  BackgroundRequest,
-  IBackgroundHost,
-  BackgroundLoader,
-  BackgroundModule,
-  PageContentType,
-} from './shared/background.js'
+export * from './shared/page-data.js'
+export * from './shared/render-unit.js'
+export * from './shared/palette.js'
+export * from './shared/media.js'
+export {
+  ONLINE_PLAYER_TYPES,
+  isOnlinePlayerType,
+  resolveOnlinePlayer,
+  scanOnlinePlayers,
+  collectCspFromOnlinePlayers,
+  type OnlinePlayerType,
+  type ResolvedOnlinePlayer,
+  type OnlinePlayerUsage,
+} from './platforms/online-player.js'
+export { mergeCspDirectives } from './platforms/csp.js'
 export * from './compiler/index.js'
 export * from './compiler/assets/index.js'
 export * from './compiler/seo/index.js'
@@ -25,25 +32,4 @@ export type {
   SeoAssetContext,
   SeoContentContext,
 } from './shared/seo/types.js'
-
-export { resolvePlatformTypes } from './platforms/registry.js'
-export { formatMessage } from './platforms/format-message.js'
-export {
-  writeSynctrolCspJson,
-  assertNoCspMetaInjection,
-} from './compiler/platforms/write-csp-artifact.js'
-export type {
-  PlatformTypeRegistration,
-  PlatformsOptions,
-} from './shared/options.js'
-export type {
-  NewsCollectionPageData,
-  NewsDetailPageData,
-  NewsListItem,
-  NewsTagCount,
-  NewsTagLink,
-  PageDetailPageData,
-  SynctrolHomeFrontmatter,
-  SynctrolNewsFrontmatter,
-  SynctrolPageFrontmatter,
-} from './shared/types/news.js'
+export { writeSynctrolCspJson, assertNoCspMetaInjection } from './compiler/platforms/write-csp-artifact.js'

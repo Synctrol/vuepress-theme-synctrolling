@@ -1,0 +1,168 @@
+type: album
+title:
+  zh: 'Summer Pockets Original SoundTrack'
+  en: 'Summer Pockets Original SoundTrack'
+copyright: '© Key Sounds Label · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'KSLA-0149~51'
+  illustrator: 'Na-Ga'
+  mastering: '山崎翼'
+  producer: '丘野塔也'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: 'アルカテイル Game Size Ver'
+          artists: ['折戸伸治']
+          duration: 133
+        - title: 'Summer Pockets'
+          artists: ['水月陵']
+          duration: 240
+        - title: 'Sea,You & Me'
+          artists: ['麻枝准']
+          duration: 310
+        - title: '蝉声とともに'
+          artists: ['水月陵']
+          duration: 280
+        - title: '夏休みの過ごし方'
+          artists: ['折戸伸治']
+          duration: 182
+        - title: '坂の上の陽炎'
+          artists: ['どんまる']
+          duration: 193
+        - title: 'White Loneliness'
+          artists: ['水月陵']
+          duration: 169
+        - title: 'Other side Blue'
+          artists: ['折戸伸治']
+          duration: 214
+        - title: 'Adventure for Black'
+          artists: ['折戸伸治']
+          duration: 188
+        - title: 'Golden Hours'
+          artists: ['竹下智博']
+          duration: 178
+        - title: '宿題は8月32日に'
+          artists: ['どんまる']
+          duration: 234
+        - title: '日射しの暇'
+          artists: ['どんまる']
+          duration: 225
+        - title: '振り返らなくてもヤツはいる'
+          artists: ['折戸伸治']
+          duration: 240
+        - title: 'ひと夏のたわむれ'
+          artists: ['どんまる']
+          duration: 179
+        - title: 'さま～あばんちゅ～る'
+          artists: ['どんまる']
+          duration: 210
+        - title: '夏の子守歌'
+          artists: ['折戸伸治']
+          duration: 227
+        - title: 'Lasting Moment Game Size Ver'
+          artists: ['どんまる']
+          duration: 242
+    - title:
+        zh: 'Disc 2'
+        en: 'Disc 2'
+      tracks:
+        - title: 'White with You'
+          artists: ['水月陵']
+          duration: 251
+        - title: '木陰の憩'
+          artists: ['水月陵']
+          duration: 118
+        - title: '手の平の向こうの太陽'
+          artists: ['どんまる']
+          duration: 297
+        - title: '今だけは暑さを忘れ'
+          artists: ['竹下智博']
+          duration: 221
+        - title: '虹の蝶'
+          artists: ['折戸伸治']
+          duration: 208
+        - title: '影は色濃くて'
+          artists: ['どんまる']
+          duration: 223
+        - title: 'かの記憶、あの記憶'
+          artists: ['折戸伸治']
+          duration: 223
+        - title: '眼差しの後ろ'
+          artists: ['竹下智博']
+          duration: 168
+        - title: '夜迷い'
+          artists: ['折戸伸治']
+          duration: 166
+        - title: 'Deep Blue Blue'
+          artists: ['折戸伸治']
+          duration: 421
+        - title: '二人の冒険'
+          artists: ['どんまる']
+          duration: 275
+        - title: '髭猫団の冒険'
+          artists: ['どんまる']
+          duration: 271
+        - title: 'Wing of Glass'
+          artists: ['竹下智博']
+          duration: 258
+        - title: '蝉時雨の隙間に…'
+          artists: ['折戸伸治']
+          duration: 174
+        - title: '夏を刻んだ、波の音は…'
+          artists: ['竹下智博']
+          duration: 166
+        - title: '紬の夏休み'
+          artists: ['折戸伸治']
+          duration: 300
+        - title: '夜は短く、空は遠くて…'
+          artists: ['水月陵']
+          duration: 247
+        - title: 'アルカテイル -recall-'
+          artists: ['折戸伸治']
+          duration: 152
+    - title:
+        zh: 'Disc 3'
+        en: 'Disc 3'
+      tracks:
+        - title: 'Sea,You Next'
+          artists: ['麻枝准']
+          duration: 155
+        - title: 'Twinkle of Alcor'
+          artists: ['どんまる']
+          duration: 294
+        - title: 'Childish White'
+          artists: ['折戸伸治']
+          duration: 266
+        - title: '時編み'
+          artists: ['水月陵']
+          duration: 127
+        - title: '眩しさの中'
+          artists: ['水月陵']
+          duration: 260
+        - title: '夜奏花'
+          artists: ['竹下智博']
+          duration: 353
+        - title: 'Sea,Your Memory'
+          artists: ['麻枝准']
+          duration: 193
+        - title: '羽のゆりかご'
+          artists: ['折戸伸治']
+          duration: 337
+        - title: 'アルカテイル -story-'
+          artists: ['折戸伸治']
+          duration: 282
+        - title: 'ポケットをふくらませて'
+          artists: ['麻枝准']
+          duration: 411
+        - title: 'アルカテイル'
+          artists: ['折戸伸治']
+          duration: 290
+        - title: 'Lasting Moment'
+          artists: ['どんまる']
+          duration: 335
+        - title: 'アルカテイル Instrumental Game Size Ver'
+          artists: ['折戸伸治']
+          duration: 133

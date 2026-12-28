@@ -1,20 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { resolveMultilanguage } from '../../../shared/multilanguage.js'
-import {
-  formatMessage,
-  numberDiscs,
-} from '../../../shared/release/numbering.js'
-import {
-  normalizeAlbumSrc,
-  useReleasePage,
-} from './release-context.js'
-import type { NumberedTrack } from '../../../shared/release/numbering.js'
-import type { Multilanguage } from '../../../shared/types.js'
+import { formatMessage } from '../../../shared/format-message.js'
+import { useSynctrol } from '../../composables/useSynctrol.js'
 
 const props = withDefaults(
   defineProps<{
-    src: string
     showArtist?: boolean
     showDesc?: boolean
   }>(),
@@ -24,41 +14,31 @@ const props = withDefaults(
   },
 )
 
-const context = useReleasePage()
-const album = computed(() =>
-  context?.albumBySrc[normalizeAlbumSrc(props.src)],
-)
-const discs = computed(() => numberDiscs(album.value?.discs ?? []))
-
-if (context && !album.value) {
-  console.warn(`AlbumTracklist: no album metadata for src "${props.src}"`)
-}
-
-function resolved(value: Multilanguage) {
-  const r = resolveMultilanguage(value, context!.locale, context!.mainLocale)
-  return { text: r.text, lang: r.fellBack ? r.locale : undefined }
-}
-
-function trackTitle(track: NumberedTrack) {
-  return resolved(track.title)
-}
+const context = useSynctrol()
+const album = computed(() => {
+  const view = context.variant.value?.view
+  if (view?.kind !== 'release-detail') return undefined
+  return view.book?.type === 'album' ? view.book : undefined
+})
 </script>
 
 <template>
   <section
-    v-if="album && discs.length"
+    v-if="album && album.discs.length"
     class="syn-album-section syn-album-tracklist"
     data-testid="album-tracklist"
   >
     <article
-      v-for="disc in discs"
+      v-for="disc in album.discs"
       :id="disc.anchor"
       :key="disc.anchor"
       class="syn-album-disc"
     >
-      <h3 v-if="discs.length > 1">
-        {{ formatMessage(context!.messages.disc, { number: disc.number }) }}
+      <h3 v-if="album.discs.length > 1" class="syn-album-disc__title">
+        {{ formatMessage(context.messages.value.disc, { number: disc.number }) }}
+        <span v-if="disc.title" class="syn-album-disc__sub">{{ disc.title }}</span>
       </h3>
+      <p v-if="disc.desc" class="syn-album-disc__desc">{{ disc.desc }}</p>
       <ol class="syn-album-tracks">
         <li
           v-for="track in disc.tracks"
@@ -67,26 +47,22 @@ function trackTitle(track: NumberedTrack) {
           data-testid="track-row"
           class="syn-album-track"
         >
-          <span class="syn-album-track__label">
-            {{ formatMessage(context!.messages.track, { number: track.number }) }}
+          <span class="syn-album-track__number" aria-hidden="true">
+            {{ String(track.number).padStart(2, '0') }}
           </span>
           <span class="syn-album-track__main">
-            <span class="syn-album-track__title" :lang="trackTitle(track).lang">
-              {{ trackTitle(track).text }}
-            </span>
+            <span class="syn-album-track__title">{{ track.title }}</span>
             <span
-              v-if="props.showArtist"
+              v-if="props.showArtist && track.artists.length"
               class="syn-album-track__artists"
-              >{{ track.artists.join(' / ') }}</span
-            >
+            >{{ track.artists.join(' / ') }}</span>
             <span
               v-if="props.showDesc && track.desc"
               class="syn-album-track__desc"
-              :lang="resolved(track.desc).lang"
               data-testid="track-desc"
-              >{{ resolved(track.desc).text }}</span
-            >
+            >{{ track.desc }}</span>
           </span>
+          <span class="syn-album-track__duration">{{ track.durationLabel }}</span>
         </li>
       </ol>
     </article>

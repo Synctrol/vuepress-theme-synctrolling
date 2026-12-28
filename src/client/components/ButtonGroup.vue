@@ -3,9 +3,7 @@ withDefaults(
   defineProps<{
     align?: 'left' | 'center' | 'right' | 'stretch'
   }>(),
-  {
-    align: 'stretch',
-  },
+  { align: 'stretch' },
 )
 </script>
 

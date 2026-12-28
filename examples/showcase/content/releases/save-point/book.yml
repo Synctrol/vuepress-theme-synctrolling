@@ -1,0 +1,37 @@
+type: album
+title:
+  zh: 'SAVE POINT'
+  en: 'SAVE POINT'
+copyright: '© 感情市街記録 · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'K6-001'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: 'フラッシュラヴ'
+          artists: ['吐息.']
+          duration: 175
+        - title: '騒々事変'
+          artists: ['イマニシ']
+          duration: 178
+        - title: 'さよならエリクサー'
+          artists: ['灰色ねむり']
+          duration: 149
+        - title: 'わたしたちの都市計画'
+          artists: ['式浦躁吾']
+          duration: 170
+        - title: 'アンテナ'
+          artists: ['KAIRUI']
+          duration: 162
+        - title: 'Higher Higher'
+          artists: ['RED']
+          duration: 166
+        - title: 'Mirror'
+          artists: ['sabio']
+          duration: 141
+        - title: 'ティーンエイジ・ブルース'
+          artists: ['Hitoka hitomoku']
+          duration: 245

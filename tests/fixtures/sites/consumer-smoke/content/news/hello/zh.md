@@ -1,6 +1,6 @@
 ---
 title: 你好
-description: 新闻冒烟
+description: 中文文章
 ---
 
-中文新闻。
+中文文章正文。

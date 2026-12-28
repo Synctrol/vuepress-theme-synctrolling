@@ -1,3 +1,8 @@
 type: release
 slug: first-release
 date: 2026-08-11
+palette:
+  base: '#001B33'
+  surface: '#0E4A5C'
+  accent: '#7FB7C4'
+  highlight: '#D8EEF2'

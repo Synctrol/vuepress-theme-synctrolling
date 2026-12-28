@@ -1,35 +1,25 @@
-import type { Component } from 'vue'
 import { enMessages, zhMessages } from './messages.js'
 import {
   assertRouteSegment,
   validateThemeOptions,
 } from './options-validation.js'
+import type { Palette4 } from './palette.js'
 import type {
   LocaleKey,
   LocaleMessages,
   LocaleOptions,
   Multilanguage,
-  PlatformEntryBase,
-  SoundKey,
-  TagDefinition,
 } from './types.js'
 
-export { SOUND_KEYS } from './types.js'
-export type { SoundKey } from './types.js'
+export type { Palette4, PaletteKey } from './palette.js'
+export { PALETTE_KEYS } from './palette.js'
+export type { MediaKind } from './media.js'
 
 export type UrlSegment = string
-
-export interface SoundsOptions {
-  /** Initial state when the visitor has no stored preference (default true). */
-  enabled?: boolean
-  /** Public URL paths (leading '/') of the per-key audio files. */
-  keys?: Partial<Record<SoundKey, string>>
-}
 
 export interface NavigationItem {
   label: Multilanguage
   href: Multilanguage
-  /** SVG resource URL rendered as the panel mark (like reference link-panels). */
   icon?: string
 }
 
@@ -46,15 +36,6 @@ export interface SocialLink {
 
 export interface SocialLinksOptions {
   items: SocialLink[]
-}
-
-export interface LinkCloudItem {
-  label: Multilanguage
-  href: string
-}
-
-export interface LinkCloudOptions {
-  items: LinkCloudItem[]
 }
 
 export interface ReleaseOptions {
@@ -81,19 +62,17 @@ export interface NewsOptions {
   }
 }
 
-export interface PlatformTypeRegistration<
-  T extends PlatformEntryBase = PlatformEntryBase,
-> {
-  /** True when entries of this type are preview/demo links rendered in the preview section. */
-  preview?: true
-  validate(entry: unknown): T
-  component: Component
-  cspOrigins(entry: T): string[]
-  fallbackUrl?(entry: T): string | undefined
+export interface BrandOptions {
+  /** Full site logo lockup image (masked with the highlight color). */
+  logo: string
+  /** Homepage bottom-left text brand image (masked with highlight). */
+  textBrand: string
 }
 
-export interface PlatformsOptions {
-  loadStrategy?: 'interaction' | 'viewport'
+export interface MediaBackgroundConfig {
+  /** Single media path; kind is inferred from the extension. */
+  src: string
+  credits?: Multilanguage
 }
 
 export interface SeoCollectionCopy {
@@ -117,34 +96,22 @@ export interface SeoOptions {
 
 export interface SynctrolThemeOptions {
   siteUrl: string
+  definitionsPath?: string
   mainLocale: LocaleKey
   locales: Record<LocaleKey, LocaleOptions>
-  /** News tag vocabulary keyed by route-safe tag identifiers. */
-  tags?: Record<string, TagDefinition>
   showDrafts?: boolean
-  defaultColorMode?: 'auto' | 'light' | 'dark'
-  /** Text rendered in the top bar (replaces the old `copyright` option). */
-  topbarText: Multilanguage
-  /** Optional text rendered in the bottom bar (replaces home-footer markdown). */
-  footbarText?: Multilanguage
-  /** Display font family applied to logo, bar texts and nav links. */
-  featureFont?: string
+  /** Site-wide (non-album) four-color palette. Required. */
+  palette: Palette4
+  brand: BrandOptions
+  background: MediaBackgroundConfig
   feeds?: {
     rss: boolean
     sitemap: boolean
   }
   navigation?: NavigationOptions
   socialLinks?: SocialLinksOptions
-  linkCloud?: LinkCloudOptions
   release?: ReleaseOptions
   news?: NewsOptions
-  platforms?: PlatformsOptions
-  /** Path (relative to the VuePress config dir) to the background provider module. */
-  background?: string
-  /** Interaction sound effects: per-key public audio URLs (see SoundsOptions). */
-  sounds?: SoundsOptions
-  /** Optional background music track: public URL path (leading '/'). */
-  music?: string
   seo: SeoOptions
 }
 
@@ -157,29 +124,18 @@ export interface ResolvedLocaleOptions {
 
 export interface ResolvedSynctrolThemeOptions {
   siteUrl: string
+  definitionsPath?: string
   mainLocale: LocaleKey
   locales: Record<LocaleKey, ResolvedLocaleOptions>
-  tags: Record<string, TagDefinition>
   showDrafts: boolean
-  defaultColorMode: 'auto' | 'light' | 'dark'
-  topbarText: Multilanguage
-  footbarText?: Multilanguage
-  featureFont?: string
+  palette: Palette4
+  brand: BrandOptions
+  background: MediaBackgroundConfig
   feeds: { rss: boolean; sitemap: boolean }
   navigation: NavigationOptions
   socialLinks: SocialLinksOptions
-  linkCloud?: LinkCloudOptions
   release: ReleaseOptions
   news: NewsOptions
-  platforms: {
-    loadStrategy: 'interaction' | 'viewport'
-  }
-  background?: string
-  sounds: {
-    enabled: boolean
-    keys: Partial<Record<SoundKey, string>>
-  }
-  music?: string
   seo: SeoOptions
 }
 
@@ -253,15 +209,19 @@ function copySeo(value: SeoOptions): SeoOptions {
   }
 }
 
-function copyTags(
-  tags: Record<string, TagDefinition> | undefined,
-): Record<string, TagDefinition> {
-  return Object.fromEntries(
-    Object.entries(tags ?? {}).map(([key, tag]) => [
-      key,
-      { title: copyMultilanguage(tag.title) },
-    ]),
-  )
+function copyBrand(value: BrandOptions): BrandOptions {
+  return { logo: value.logo, textBrand: value.textBrand }
+}
+
+function copyBackground(
+  value: MediaBackgroundConfig,
+): MediaBackgroundConfig {
+  return {
+    src: value.src,
+    ...(value.credits === undefined
+      ? {}
+      : { credits: copyMultilanguage(value.credits) }),
+  }
 }
 
 export function resolveThemeOptions(
@@ -332,18 +292,18 @@ export function resolveThemeOptions(
 
   return {
     siteUrl: input.siteUrl.replace(/\/+$/, ''),
+    definitionsPath: input.definitionsPath,
     mainLocale: input.mainLocale,
     locales,
-    tags: copyTags(input.tags),
     showDrafts: input.showDrafts ?? false,
-    defaultColorMode: input.defaultColorMode ?? 'auto',
-    topbarText: copyMultilanguage(input.topbarText),
-    ...(input.footbarText === undefined
-      ? {}
-      : { footbarText: copyMultilanguage(input.footbarText) }),
-    ...(input.featureFont === undefined
-      ? {}
-      : { featureFont: input.featureFont }),
+    palette: {
+      base: input.palette.base,
+      surface: input.palette.surface,
+      accent: input.palette.accent,
+      highlight: input.palette.highlight,
+    },
+    brand: copyBrand(input.brand),
+    background: copyBackground(input.background),
     feeds: {
       rss: input.feeds?.rss ?? true,
       sitemap: input.feeds?.sitemap ?? true,
@@ -363,26 +323,8 @@ export function resolveThemeOptions(
         url: item.url,
       })),
     },
-    linkCloud:
-      input.linkCloud === undefined
-        ? undefined
-        : {
-            items: input.linkCloud.items.map((item) => ({
-              label: copyMultilanguage(item.label),
-              href: item.href,
-            })),
-          },
     release,
     news,
-    platforms: {
-      loadStrategy: input.platforms?.loadStrategy ?? 'interaction',
-    },
-    background: input.background,
-    sounds: {
-      enabled: input.sounds?.enabled ?? true,
-      keys: { ...(input.sounds?.keys ?? {}) },
-    },
-    music: input.music,
     seo: copySeo(input.seo),
   }
 }

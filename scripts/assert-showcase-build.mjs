@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const root = process.cwd()
+const dist = resolve(root, 'examples/showcase/.vuepress/dist')
+
+for (const path of [
+  'index.html',
+  '404.html',
+  'releases/index.html',
+  'releases/masterpiece/index.html',
+  'article/masterpiece-added/index.html',
+  'news/index.html',
+  'news/tags/index.html',
+  'news/tags/release/index.html',
+  'about/index.html',
+  'sitemap.xml',
+  'sitemap.zh.xml',
+  'sitemap.en.xml',
+  'rss.zh.xml',
+  'rss.en.xml',
+  'synctrol-csp.json',
+]) {
+  assert.ok(existsSync(resolve(dist, path)), `missing showcase output ${path}`)
+}
+assert.ok(
+  readdirSync(resolve(dist, 'assets/global')).some((name) => name.startsWith('yoku.')),
+  'missing hashed background video',
+)
+assert.ok(!existsSync(resolve(dist, 'zh/index.html')), 'legacy locale route present')
+assert.ok(!existsSync(resolve(dist, 'en/index.html')), 'legacy locale route present')
+
+const home = readFileSync(resolve(dist, 'index.html'), 'utf8')
+assert.match(home, /<html[^>]+lang="zh-CN"/)
+for (const id of ['home-hero', 'home-releases', 'home-news', 'home-about', 'latest-release']) {
+  assert.match(home, new RegExp(`data-testid="${id}"`))
+}
+assert.equal((home.match(/data-testid="home-release-tile"/g) ?? []).length, 8)
+assert.equal((home.match(/data-testid="home-news-row"/g) ?? []).length, 4)
+assert.match(home, /--palette-base:#001F42/)
+assert.match(home, /syn-hero__text-brand/)
+assert.doesNotMatch(home, /href="\/(zh|en)\//)
+
+const album = readFileSync(resolve(dist, 'releases/masterpiece/index.html'), 'utf8')
+assert.match(album, /data-testid="release-detail-root"/)
+assert.match(album, /data-testid="album-tracklist"/)
+assert.match(album, /data-testid="album-credit"/)
+assert.match(album, /data-testid="tabview"/)
+assert.match(album, /Masterpiece/)
+assert.match(album, /--palette-base:#291424/)
+assert.match(album, /syn-album-brand/)
+
+const index = readFileSync(resolve(dist, 'releases/index.html'), 'utf8')
+assert.equal((index.match(/data-testid="release-index-tile"/g) ?? []).length, 8)
+
+const sitemapIndex = readFileSync(resolve(dist, 'sitemap.xml'), 'utf8')
+assert.match(sitemapIndex, /<sitemapindex/)
+assert.match(sitemapIndex, /sitemap\.zh\.xml/)
+assert.match(sitemapIndex, /sitemap\.en\.xml/)
+const zhSitemap = readFileSync(resolve(dist, 'sitemap.zh.xml'), 'utf8')
+assert.equal(zhSitemap, readFileSync(resolve(dist, 'sitemap.en.xml'), 'utf8'))
+assert.doesNotMatch(zhSitemap, /\/(zh|en)\//)
+
+const csp = JSON.parse(readFileSync(resolve(dist, 'synctrol-csp.json'), 'utf8'))
+assert.ok(Array.isArray(csp['frame-src']))
+assert.ok(csp['frame-src'].includes('https://www.youtube.com'))
+
+console.log('assert-showcase-build: ok')

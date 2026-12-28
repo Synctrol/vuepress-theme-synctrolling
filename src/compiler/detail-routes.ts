@@ -8,7 +8,7 @@ import {
   decidePackageAvailability,
   type LocaleAvailability,
 } from './package-availability.js'
-import { encodeRouteSegment, resolveDetailPathSuffix } from './path-suffix.js'
+import { resolveDetailPathSuffix } from './path-suffix.js'
 import { buildUrlLayers } from './url-layers.js'
 
 export interface DetailCompileContext {
@@ -32,35 +32,47 @@ export function contentIdentity(pkg: RouteContentPackage): ContentIdentity {
 
 function toPage(
   pkg: RouteContentPackage,
-  locale: LocaleKey,
-  availability: LocaleAvailability,
+  locales: Partial<Record<LocaleKey, LocaleAvailability>>,
   ctx: DetailCompileContext,
 ): CompiledPage {
-  const isFallback = availability.kind === 'fallback'
+  const main = locales[ctx.options.mainLocale]
+  if (main === undefined) {
+    throw new Error(`Missing main-locale availability for ${pkg.identity}`)
+  }
+
+  const pageLocales: CompiledPage['locales'] = {}
+  for (const locale of ctx.localeKeys) {
+    const availability = locales[locale]
+    if (availability === undefined) continue
+    pageLocales[locale] = {
+      title: availability.title,
+      ...(availability.description === undefined
+        ? {}
+        : { description: availability.description }),
+      isFallback: availability.isFallback,
+      isDraft: availability.isDraft,
+      noindex: availability.noindex,
+      bodyLocale: availability.bodyLocale,
+    }
+  }
+
   const page: CompiledPage = {
     identity: contentIdentity(pkg),
-    locale,
     contentType: pkg.type,
     url: buildUrlLayers({
-      locale: encodeRouteSegment(locale, 'locale'),
-      pathSuffix: resolveDetailPathSuffix(pkg, locale, ctx.options),
+      pathSuffix: resolveDetailPathSuffix(pkg, ctx.options),
       base: ctx.base,
       siteUrl: ctx.options.siteUrl,
     }),
-    isFallback,
-    isDraft: availability.isDraft,
-    noindex: isFallback || availability.isDraft,
-    bodyLocale: availability.bodyLocale,
-    canonicalLocale: isFallback ? ctx.options.mainLocale : locale,
+    isDraft: main.isDraft,
+    noindex: main.noindex,
     packagePath: pkg.dir,
     slug: pkg.slug,
-    title: availability.title,
+    title: main.title,
+    locales: pageLocales,
   }
 
-  if (availability.description !== undefined) {
-    page.description = availability.description
-  }
-
+  if (main.description !== undefined) page.description = main.description
   return page
 }
 
@@ -84,12 +96,7 @@ export function compileDetailRoutes(
 
     diagnostics.push(...result.diagnostics)
     if (result.packageDecision !== 'publish') continue
-
-    for (const locale of ctx.localeKeys) {
-      const availability = result.locales[locale]
-      if (availability === undefined) continue
-      pages.push(toPage(pkg, locale, availability, ctx))
-    }
+    pages.push(toPage(pkg, result.locales, ctx))
   }
 
   return { pages, diagnostics }

@@ -10,7 +10,6 @@ import type {
   LocaleMarkdown,
   LocaleOptions,
   RouteContentPackage,
-  TagDefinition,
 } from '../../src/shared/types'
 
 export interface ThemeOptionOverrides {
@@ -18,7 +17,6 @@ export interface ThemeOptionOverrides {
   mainLocale?: LocaleKey
   locales?: Record<LocaleKey, LocaleOptions>
   showDrafts?: boolean
-  tags?: Record<string, TagDefinition>
   release?: {
     urlSegment?: string
     index?: Partial<ReleaseOptions['index']>
@@ -50,9 +48,19 @@ export function themeOptions(
     mainLocale: overrides.mainLocale ?? 'zh',
     locales: overrides.locales ?? baseLocales(),
     showDrafts: overrides.showDrafts ?? false,
-    topbarText: '© Synctrol',
-    tags: overrides.tags ?? {
-      release: { title: 'Releases' },
+    palette: {
+      base: '#001B33',
+      surface: '#0E4A5C',
+      accent: '#7FB7C4',
+      highlight: '#D8EEF2',
+    },
+    brand: {
+      logo: './assets/logo.svg',
+      textBrand: './assets/text-brand.png',
+    },
+    background: {
+      src: './media/yoku.mp4',
+      credits: { zh: '背景视频', en: 'Background video' },
     },
     seo: {
       name: 'Synctrol',

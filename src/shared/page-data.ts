@@ -1,0 +1,246 @@
+import type { MediaKind } from './media.js'
+import type { Palette4 } from './palette.js'
+import type { RenderUnit } from './render-unit.js'
+import type {
+  BookCredit,
+  ContentType,
+  LocaleKey,
+  Multilanguage,
+} from './types.js'
+
+export interface LocaleMeta {
+  locale: LocaleKey
+  lang: string
+  title: string
+  description: string
+  isFallback: boolean
+  isDraft: boolean
+  noindex: boolean
+  ogImage?: string
+}
+
+export interface PageMeta {
+  canonical: string
+  locales: Record<LocaleKey, LocaleMeta>
+}
+
+export interface MediaRef {
+  src: string
+  kind: MediaKind
+}
+
+export interface PageBackground extends MediaRef {
+  credits?: Multilanguage
+}
+
+export interface PageBrand {
+  logo: string
+  textBrand: string
+}
+
+export interface ReleaseTileView {
+  identity: string
+  title: string
+  href: string
+  artwork?: string
+  isDraft: boolean
+  showDraftBadge: boolean
+  isAllReleasesEntry?: boolean
+}
+
+export interface LatestReleaseView {
+  title: string
+  href: string
+  date: string
+  hint?: string
+  artwork?: string
+}
+
+export interface NewsTagView {
+  key: string
+  title: string
+  href?: string
+}
+
+export interface NewsItemView {
+  identity: string
+  slug: string
+  title: string
+  href: string
+  date: string
+  updated?: string
+  description?: string
+  cover?: string
+  tags: NewsTagView[]
+  isDraft: boolean
+  isFallback: boolean
+}
+
+export interface HomeView {
+  kind: 'home'
+  latestRelease?: LatestReleaseView
+  releases: ReleaseTileView[]
+  allReleasesHref?: string
+  news: NewsItemView[]
+  allNewsHref?: string
+}
+
+export interface ReleaseIndexView {
+  kind: 'release-index'
+  collectionTitle: string
+  page: number
+  pageCount: number
+  tiles: ReleaseTileView[]
+  empty: boolean
+  prevHref: string | null
+  nextHref: string | null
+}
+
+export interface TrackView {
+  number: number
+  anchor: string
+  title: string
+  artists: string[]
+  duration: number
+  durationLabel: string
+  desc?: string
+  copyright?: string
+}
+
+export interface DiscView {
+  number: number
+  anchor: string
+  title: string
+  desc?: string
+  tracks: TrackView[]
+}
+
+export interface AlbumBookView {
+  type: 'album'
+  title: string
+  copyright?: string
+  credit?: BookCredit
+  discs: DiscView[]
+}
+
+export interface GiftItemView {
+  id: string
+  title: string
+  desc?: string
+  covers: string[]
+  copyright?: string
+}
+
+export interface GiftBookView {
+  type: 'gift'
+  title: string
+  copyright?: string
+  credit?: BookCredit
+  items: GiftItemView[]
+}
+
+export interface ReleaseDetailView {
+  kind: 'release-detail'
+  date: string
+  displayTitle: string
+  hint?: string
+  logo?: string
+  artwork?: string
+  cover?: string
+  backdrop?: MediaRef
+  book?: AlbumBookView | GiftBookView
+  showDraftBadge: boolean
+  draftLabel: string
+}
+
+export interface NewsPaginationView {
+  page: number
+  pageCount: number
+  prevHref?: string
+  nextHref?: string
+}
+
+export interface NewsTagCountView {
+  key: string
+  title: string
+  count: number
+  href?: string
+}
+
+export interface NewsCollectionView {
+  kind: 'news-index' | 'news-tags-index' | 'news-tag'
+  heading: string
+  description: string
+  items: NewsItemView[]
+  tags?: NewsTagCountView[]
+  tagKey?: string
+  pagination: NewsPaginationView | null
+}
+
+export interface NewsDetailView {
+  kind: 'news-detail'
+  slug: string
+  title: string
+  date: string
+  updated?: string
+  cover?: string
+  tags: NewsTagView[]
+  isFallback: boolean
+  isDraft: boolean
+  translationUnavailableMessage?: string
+}
+
+export interface PageDetailView {
+  kind: 'page-detail'
+  slug: string
+  title: string
+  cover?: string
+  isFallback: boolean
+  isDraft: boolean
+  translationUnavailableMessage?: string
+}
+
+export type LocalizedPageViewModel =
+  | HomeView
+  | ReleaseIndexView
+  | ReleaseDetailView
+  | NewsCollectionView
+  | NewsDetailView
+  | PageDetailView
+
+export interface LocalizedPageVariant {
+  lang: string
+  title: string
+  description: string
+  isFallback: boolean
+  isDraft: boolean
+  noindex: boolean
+  body: RenderUnit[]
+  view: LocalizedPageViewModel
+}
+
+export interface AlbumPageData {
+  date: string
+  palette: Palette4
+  artwork?: string
+  cover?: string
+  backdrop?: MediaRef
+  logo?: string
+  hint?: Multilanguage
+  bookType?: 'album' | 'gift'
+}
+
+export interface SynctrolPageData {
+  identity: string
+  routePath: string
+  contentType: ContentType | 'release-collection' | 'news-collection'
+  mainLocale: LocaleKey
+  isDraft: boolean
+  palette: Palette4
+  brand: PageBrand
+  background: PageBackground
+  meta: PageMeta
+  locales: Record<LocaleKey, LocalizedPageVariant>
+  contentAssets: Record<string, string>
+  album?: AlbumPageData
+}

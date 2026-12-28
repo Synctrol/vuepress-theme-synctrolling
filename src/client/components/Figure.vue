@@ -9,6 +9,7 @@ const props = defineProps<{
 }>()
 
 const imageSrc = computed(() => {
+  if (!props.src.startsWith('./')) return props.src
   try {
     return resolveContentAsset(props.src)
   } catch {
@@ -20,11 +21,7 @@ const imageSrc = computed(() => {
 
 <template>
   <figure class="syn-figure">
-    <img
-      v-if="imageSrc"
-      :src="imageSrc"
-      :alt="alt ?? caption ?? ''"
-    />
+    <img v-if="imageSrc" :src="imageSrc" :alt="alt ?? caption ?? ''" loading="lazy" />
     <figcaption v-if="caption" class="syn-figure__caption">{{ caption }}</figcaption>
   </figure>
 </template>

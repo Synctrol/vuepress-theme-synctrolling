@@ -3,7 +3,6 @@ import { computed, provide, reactive, ref, useSlots } from 'vue'
 import type { VNode } from 'vue'
 import { SYNCTROL_TABS_CONTEXT_KEY } from './tabs-context.js'
 import type { SynctrolTabPanelRegistration } from './tabs-context.js'
-import { playSound } from '../../sounds/runtime.js'
 
 const slots = useSlots()
 const panels = reactive<SynctrolTabPanelRegistration[]>([])
@@ -25,9 +24,7 @@ function unregister(id: number): void {
 }
 
 function select(id: number): void {
-  if (activeId.value === id) return
   activeId.value = id
-  playSound('tabSelect')
 }
 
 provide(SYNCTROL_TABS_CONTEXT_KEY, {
@@ -39,10 +36,18 @@ provide(SYNCTROL_TABS_CONTEXT_KEY, {
 
 const tabs = computed<Array<{ id: number; label: string }>>(() => {
   const vnodes = (slots.default?.() ?? []) as VNode[]
-  return vnodes.map((vnode, index) => ({
-    id: index + 1,
-    label: (vnode.props?.label as string | undefined) ?? '',
-  }))
+  return vnodes
+    .filter(
+      (vnode) =>
+        typeof vnode.type === 'object' &&
+        vnode.type !== null &&
+        'name' in vnode.type &&
+        (vnode.type as { name?: string }).name === 'TabPanel',
+    )
+    .map((vnode, index) => ({
+      id: index + 1,
+      label: String(vnode.props?.label ?? ''),
+    }))
 })
 </script>
 
@@ -58,6 +63,7 @@ const tabs = computed<Array<{ id: number; label: string }>>(() => {
         :aria-controls="`syn-tab-panel-${tab.id}`"
         :aria-selected="activeId === tab.id"
         class="syn-tabview__tab"
+        :class="{ 'is-active': activeId === tab.id }"
         @click="select(tab.id)"
       >
         {{ tab.label }}

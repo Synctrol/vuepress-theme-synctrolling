@@ -1,42 +1,28 @@
 import type {
-  LinkCloudOptions,
+  BrandOptions,
+  MediaBackgroundConfig,
   NavigationOptions,
   NewsOptions,
-  PlatformsOptions,
   ReleaseOptions,
   ResolvedLocaleOptions,
   ResolvedSynctrolThemeOptions,
   SocialLinksOptions,
-  SoundKey,
 } from './options.js'
+import type { Palette4 } from './palette.js'
 import type { LocaleKey, Multilanguage } from './types.js'
-
-export interface ClientPlatformsOptions {
-  loadStrategy: PlatformsOptions['loadStrategy']
-}
-
-export interface ClientSoundsOptions {
-  enabled: boolean
-  keys: Partial<Record<SoundKey, string>>
-}
 
 export interface ClientSynctrolThemeOptions {
   siteUrl: string
   mainLocale: LocaleKey
   locales: Record<LocaleKey, ResolvedLocaleOptions>
   showDrafts: boolean
-  defaultColorMode: ResolvedSynctrolThemeOptions['defaultColorMode']
-  topbarText: Multilanguage
-  footbarText?: Multilanguage
-  featureFont?: string
+  palette: Palette4
+  brand: BrandOptions
+  background: MediaBackgroundConfig
   navigation: NavigationOptions
   socialLinks: SocialLinksOptions
-  linkCloud?: LinkCloudOptions
   release: ReleaseOptions
   news: NewsOptions
-  platforms: ClientPlatformsOptions
-  sounds: ClientSoundsOptions
-  music?: string
 }
 
 function copyMultilanguage(value: Multilanguage): Multilanguage {
@@ -88,15 +74,6 @@ function copySocialLinks(
   }
 }
 
-function copyLinkCloud(linkCloud: LinkCloudOptions): LinkCloudOptions {
-  return {
-    items: linkCloud.items.map((item) => ({
-      label: copyMultilanguage(item.label),
-      href: item.href,
-    })),
-  }
-}
-
 function copyRelease(release: ReleaseOptions): ReleaseOptions {
   return {
     urlSegment: release.urlSegment,
@@ -116,6 +93,17 @@ function copyNews(news: NewsOptions): NewsOptions {
       urlSegment: news.tags.urlSegment,
       index: { ...news.tags.index },
     },
+  }
+}
+
+function copyBackground(
+  background: MediaBackgroundConfig,
+): MediaBackgroundConfig {
+  return {
+    src: background.src,
+    ...(background.credits === undefined
+      ? {}
+      : { credits: copyMultilanguage(background.credits) }),
   }
 }
 
@@ -183,29 +171,21 @@ export function toClientThemeOptions(
     mainLocale: resolved.mainLocale,
     locales: copyLocales(resolved.locales),
     showDrafts: resolved.showDrafts,
-    defaultColorMode: resolved.defaultColorMode,
-    topbarText: copyMultilanguage(resolved.topbarText),
-    ...(resolved.footbarText === undefined
-      ? {}
-      : { footbarText: copyMultilanguage(resolved.footbarText) }),
-    ...(resolved.featureFont === undefined
-      ? {}
-      : { featureFont: resolved.featureFont }),
+    palette: {
+      base: resolved.palette.base,
+      surface: resolved.palette.surface,
+      accent: resolved.palette.accent,
+      highlight: resolved.palette.highlight,
+    },
+    brand: {
+      logo: resolved.brand.logo,
+      textBrand: resolved.brand.textBrand,
+    },
+    background: copyBackground(resolved.background),
     navigation: copyNavigation(resolved.navigation),
     socialLinks: copySocialLinks(resolved.socialLinks),
-    ...(resolved.linkCloud === undefined
-      ? {}
-      : { linkCloud: copyLinkCloud(resolved.linkCloud) }),
     release: copyRelease(resolved.release),
     news: copyNews(resolved.news),
-    platforms: {
-      loadStrategy: resolved.platforms.loadStrategy,
-    },
-    sounds: {
-      enabled: resolved.sounds.enabled,
-      keys: { ...resolved.sounds.keys },
-    },
-    ...(resolved.music === undefined ? {} : { music: resolved.music }),
   }
 
   assertJsonSafe(clientOptions, 'clientOptions', new Set())

@@ -15,6 +15,9 @@ export function serializeHeadTags(seo: PageSeo): HeadTag[] {
   ]
   for (const alt of seo.hreflang) {
     tags.push({ tag: 'link', attrs: { rel: 'alternate', hreflang: alt.hreflang, href: alt.href } })
+    if (alt.hreflang !== seo.lang) {
+      tags.push({ tag: 'meta', attrs: { property: 'og:locale:alternate', content: alt.hreflang } })
+    }
   }
   for (const node of seo.jsonLd) {
     tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: JSON.stringify(node) })

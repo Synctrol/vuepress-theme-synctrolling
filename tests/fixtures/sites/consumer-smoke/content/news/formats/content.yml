@@ -1,6 +1,5 @@
 type: news
 slug: formats
-date: 2026-08-13
-draft: false
-tags:
-  - release
+date: 2026-08-10
+tags: [release]
+cover: ./assets/cover.svg

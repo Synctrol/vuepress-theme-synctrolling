@@ -1,6 +1,6 @@
 {
   "name": "vuepress-theme-synctrolling",
-  "version": "0.3.0",
+  "version": "0.2.0",
   "description": "Synctrol-specific VuePress 2 theme for releases, news, pages, SEO, feeds, and multilingual static sites.",
   "license": "MIT",
   "type": "module",
@@ -22,7 +22,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-client-assets.mjs",
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.json && node scripts/copy-client-assets.mjs",
     "build:assets": "node scripts/copy-client-assets.mjs",
     "test:typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test:build-smoke": "npm run build && node scripts/smoke-built-exports.mjs",
@@ -33,7 +33,9 @@
     "assert:exports": "node scripts/smoke-built-exports.mjs && node scripts/assert-exports-resolve.mjs",
     "test:consumer-smoke": "node scripts/run-consumer-smoke.mjs",
     "verify:release": "node scripts/verify-release.mjs",
-    "prepublishOnly": "node scripts/prepublish-check.mjs"
+    "prepublishOnly": "node scripts/prepublish-check.mjs",
+    "build:showcase": "npm run build && vuepress build examples/showcase",
+    "test:showcase": "node scripts/assert-showcase-build.mjs"
   },
   "repository": {
     "type": "git",
@@ -59,6 +61,7 @@
     "@types/node": "^20.19.43",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.4.11",
+    "@vuepress/bundler-vite": "^2.0.0-rc.24",
     "happy-dom": "^17.6.3",
     "typescript": "^5.7.0",
     "vite": "^6.4.3",

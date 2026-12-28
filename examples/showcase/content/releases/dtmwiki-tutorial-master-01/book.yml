@@ -1,0 +1,45 @@
+type: album
+title:
+  zh: 'DTMwiki Tutorial Master Vol.01'
+  en: 'DTMwiki Tutorial Master Vol.01'
+copyright: '© CASTA Industries · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'SP-TUTO1'
+  designer: 'Aethernite'
+  mastering: 'Iridia'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: 'ミミクリー'
+          artists: ['Atara']
+          duration: 216
+        - title: '蜃気楼 feat.初音ミク'
+          artists: ['CASTA Industries']
+          duration: 248
+        - title: '弗洛伊维奇 feat.星尘'
+          artists: ['CASTA Industries']
+          duration: 150
+        - title: 'Blue Love feat.Smile Killer'
+          artists: ['CASTA Industries']
+          duration: 199
+        - title: 'Oceanic Aether'
+          artists: ['CASTA Industries']
+          duration: 314
+        - title: '声音炼金术'
+          artists: ['CASTA Industries']
+          duration: 186
+        - title: 'The Prologue'
+          artists: ['CASTA Industries']
+          duration: 261
+        - title: 'Future Tech'
+          artists: ['CASTA Industries']
+          duration: 154
+        - title: 'Ready To Fly'
+          artists: ['CASTA Industries']
+          duration: 392
+        - title: 'Create With You feat. 花隈千冬'
+          artists: ['CASTA Industries']
+          duration: 235

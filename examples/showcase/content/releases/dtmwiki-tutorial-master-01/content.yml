@@ -1,0 +1,14 @@
+type: release
+slug: dtmwiki-tutorial-master-01
+date: 2026-08-01
+artwork: ./assets/cover.webp
+cover: ./assets/cover.webp
+backdrop: ./assets/cover.webp
+hint:
+  zh: '2026.08.01 · 专辑'
+  en: '2026.08.01 · Album'
+palette:
+  base: '#141C29'
+  surface: '#2B3950'
+  accent: '#65ABC7'
+  highlight: '#DDE9EE'

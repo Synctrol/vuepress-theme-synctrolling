@@ -4,8 +4,6 @@ coverage/
 *.tgz
 .DS_Store
 .idea/
-.worktrees/
-.superpowers/
 
 # VuePress runtime artifacts (site source + consumer fixture)
 **/.vuepress/.temp/
@@ -19,3 +17,6 @@ coverage/
 
 # Consumer fixture transient install lockfile
 tests/fixtures/sites/*/package-lock.json
+
+# Built showcase/site output
+**/.vuepress/dist/

@@ -8,12 +8,25 @@ import { resolveThemeOptions } from '../../src/shared/options'
 
 const base = {
   siteUrl: 'https://synctrol.com',
+  definitionsPath: './content/definitions.yml',
   mainLocale: 'zh',
-  tags: { release: { title: { zh: '作品发布', en: 'Releases' } } },
-  topbarText: 'SYNCTROL © 2026',
   locales: {
     zh: { lang: 'zh-CN', label: '中文' },
     en: { lang: 'en-US', label: 'English' },
+  },
+  palette: {
+    base: '#001B33',
+    surface: '#0E4A5C',
+    accent: '#7FB7C4',
+    highlight: '#D8EEF2',
+  },
+  brand: {
+    logo: './assets/logo.svg',
+    textBrand: './assets/text-brand.png',
+  },
+  background: {
+    src: './media/yoku.mp4',
+    credits: { zh: '背景视频', en: 'Background video' },
   },
   feeds: { rss: true, sitemap: true },
   seo: {
@@ -34,70 +47,38 @@ const base = {
   },
 }
 
-const background = './backgrounds/host'
-
 describe('client theme options', () => {
-  it('projects a complete JSON-safe payload', () => {
+  it('projects a complete JSON-safe payload without server-only fields', () => {
     const resolved = resolveThemeOptions({
       ...base,
-      platforms: {
-        loadStrategy: 'viewport',
-      },
-      background,
+      release: { urlSegment: 'releases', index: { enabled: true, pagination: 6 } },
     })
 
     const clientOptions: ClientSynctrolThemeOptions =
       toClientThemeOptions(resolved)
 
-    expect(resolved.background).toBe(background)
-    expect(clientOptions).not.toHaveProperty('background')
-    expect(clientOptions).not.toHaveProperty('tags')
+    expect(clientOptions).not.toHaveProperty('definitionsPath')
     expect(clientOptions).not.toHaveProperty('feeds')
     expect(clientOptions).not.toHaveProperty('seo')
-    expect(clientOptions.platforms).toEqual({ loadStrategy: 'viewport' })
-    expect(clientOptions.platforms).not.toHaveProperty('types')
+    expect(clientOptions).not.toHaveProperty('platforms')
+    expect(clientOptions).not.toHaveProperty('sounds')
+    expect(clientOptions).not.toHaveProperty('music')
+    expect(clientOptions.palette).toEqual(base.palette)
+    expect(clientOptions.brand).toEqual(base.brand)
+    expect(clientOptions.background).toEqual(base.background)
+    expect(clientOptions.release.index.pagination).toBe(6)
     expect(JSON.parse(JSON.stringify(clientOptions))).toEqual(clientOptions)
   })
 
   it('defines only the serializable client projection on the theme', () => {
-    const theme = synctrolTheme({
-      ...base,
-      platforms: {
-        loadStrategy: 'interaction',
-      },
-      background,
-    })
+    const theme = synctrolTheme(base)
 
     const clientOptions = theme.define.__SYNCTROL_THEME_OPTIONS__
-    expect(clientOptions).not.toHaveProperty('background')
-    expect(clientOptions.platforms).toEqual({ loadStrategy: 'interaction' })
+    expect(clientOptions).not.toHaveProperty('seo')
+    expect(clientOptions.palette).toEqual(base.palette)
+    expect(clientOptions.brand).toEqual(base.brand)
+    expect(clientOptions.background).toEqual(base.background)
     expect(JSON.parse(JSON.stringify(clientOptions))).toEqual(clientOptions)
-  })
-
-  it('registers backgrounds via Vite plugin, not define JSON', async () => {
-    const theme = synctrolTheme({
-      ...base,
-      background,
-    })
-
-    expect(theme.define.__SYNCTROL_THEME_OPTIONS__).not.toHaveProperty(
-      'background',
-    )
-    expect(theme.extendsBundlerOptions).toBeTypeOf('function')
-
-    const bundlerOptions: { viteOptions?: { plugins?: unknown[] } } = {}
-    await theme.extendsBundlerOptions!(bundlerOptions, {
-      dir: {
-        source: (sub?: string) =>
-          sub === undefined ? '/site' : `/site/${sub}`,
-      },
-    } as never)
-
-    expect(bundlerOptions.viteOptions?.plugins).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'synctrol-backgrounds' }),
-      ]),
-    )
   })
 
   it('rejects retained nested functions instead of dropping them during serialization', () => {

@@ -1,47 +1,42 @@
 <script setup lang="ts">
-defineProps<{
-  prevHref?: string
-  nextHref?: string
-  prevLabel: string
-  nextLabel: string
+import { computed } from 'vue'
+
+const props = defineProps<{
+  prevHref?: string | null
+  nextHref?: string | null
+  prevLabel?: string
+  nextLabel?: string
   page: number
   pageCount: number
+  title?: string
 }>()
+
+const pad = (value: number) => String(value).padStart(2, '0')
+const status = computed(
+  () => `PAGE ${pad(props.page)} / ${pad(props.pageCount)}`,
+)
 </script>
 
 <template>
-  <nav
-    v-if="prevHref || nextHref"
-    class="syn-pagination"
-    aria-label="Pagination"
-    data-testid="pagination"
-  >
+  <nav class="syn-pagination" aria-label="Pagination" data-testid="pagination">
     <a
       v-if="prevHref"
       class="syn-pagination__link"
       data-testid="pagination-prev"
-      data-syn-sound-kind="paginate"
       :href="prevHref"
-    >
-      <span class="syn-pagination__arrow" aria-hidden="true">←</span>
-      <span>{{ prevLabel }}</span>
-    </a>
-    <span v-else class="syn-pagination__slot" aria-hidden="true" />
+    >{{ prevLabel ?? 'PREV' }}</a>
+    <span v-else class="syn-pagination__slot" aria-hidden="true">{{ prevLabel ?? 'PREV' }}</span>
 
     <span class="syn-pagination__status" data-testid="pagination-status">
-      {{ page }} <span aria-hidden="true">/</span> {{ pageCount }}
+      {{ title ? `${title} · ` : '' }}{{ status }}
     </span>
 
     <a
       v-if="nextHref"
       class="syn-pagination__link"
       data-testid="pagination-next"
-      data-syn-sound-kind="paginate"
       :href="nextHref"
-    >
-      <span>{{ nextLabel }}</span>
-      <span class="syn-pagination__arrow" aria-hidden="true">→</span>
-    </a>
-    <span v-else class="syn-pagination__slot" aria-hidden="true" />
+    >{{ nextLabel ?? 'NEXT' }}</a>
+    <span v-else class="syn-pagination__slot" aria-hidden="true">{{ nextLabel ?? 'NEXT' }}</span>
   </nav>
 </template>

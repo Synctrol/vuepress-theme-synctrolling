@@ -1,0 +1,374 @@
+/* Shared components: buttons, badges, boxes, notices, tabs, players. */
+.syn-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 11px 18px;
+  border: 1px solid rgba(var(--highlight-rgb), 0.42);
+  border-radius: 0;
+  background: transparent;
+  color: var(--blue-100);
+  font-family: var(--syn-font-sans);
+  font-size: calc(var(--fs-nav) * 10px);
+  font-weight: var(--fw-nav);
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.22s, color 0.22s, border-color 0.22s;
+}
+
+.syn-button:hover {
+  background: var(--blue-400);
+  border-color: var(--blue-400);
+  color: var(--blue-950);
+}
+
+.syn-button__arrow {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+.syn-content .syn-button {
+  margin-top: 22px;
+  margin-right: 10px;
+}
+
+.syn-button-group {
+  display: inline-flex;
+  margin-top: 22px;
+  border: 1px solid var(--line-strong);
+  flex-wrap: wrap;
+}
+
+.syn-button-group .syn-button {
+  margin: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+
+.syn-button-group .syn-button:first-child {
+  border-inline-start: 0;
+}
+
+.syn-button-group[data-align='left'] {
+  justify-content: flex-start;
+}
+.syn-button-group[data-align='center'] {
+  justify-content: center;
+  width: 100%;
+}
+.syn-button-group[data-align='right'] {
+  justify-content: flex-end;
+  width: 100%;
+}
+.syn-button-group[data-align='stretch'] {
+  display: flex;
+  width: 100%;
+}
+.syn-button-group[data-align='stretch'] .syn-button {
+  flex: 1;
+}
+
+/* badges — shared geometry/typography; color only differs by variant */
+.syn-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--syn-font-sans);
+  font-size: calc(var(--fs-meta) * 8px);
+  font-weight: var(--fw-meta);
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.syn-badge--draft {
+  border-color: var(--blue-100);
+  color: var(--blue-100);
+}
+
+.syn-badge--warn {
+  border-color: color-mix(in srgb, var(--palette-accent) 50%, var(--palette-highlight));
+  color: color-mix(in srgb, var(--palette-accent) 50%, var(--palette-highlight));
+}
+
+.syn-content .syn-badge {
+  margin: 0;
+}
+
+.syn-box {
+  margin: 28px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  background: rgba(var(--base-rgb), 0.6);
+}
+
+.syn-box h4 {
+  margin: 0 0 8px;
+  font-size: calc(var(--fs-heading) * 14px);
+  font-weight: var(--fw-heading);
+  letter-spacing: 0.04em;
+}
+
+.syn-box p {
+  margin: 0;
+  font-size: calc(var(--fs-body) * 12px);
+  line-height: 1.9;
+  color: rgba(var(--highlight-rgb), 0.68);
+}
+
+.syn-notice {
+  margin: 28px 0;
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--notice-color, var(--blue-400));
+  background: var(--notice-bg, rgba(var(--accent-rgb), 0.12));
+}
+
+.syn-notice--info {
+  --notice-color: var(--blue-400);
+  --notice-bg: rgba(var(--accent-rgb), 0.12);
+}
+
+.syn-notice--warning {
+  --notice-color: color-mix(in srgb, var(--palette-accent) 50%, var(--palette-highlight));
+  --notice-bg: color-mix(in srgb, var(--palette-accent) 12%, transparent);
+}
+
+.syn-notice--success {
+  --notice-color: var(--blue-100);
+  --notice-bg: color-mix(in srgb, var(--palette-highlight) 10%, transparent);
+}
+
+.syn-notice__title {
+  display: block;
+  margin: 0 0 4px;
+  font-size: calc(var(--fs-meta) * 8px);
+  font-weight: var(--fw-meta);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--notice-color);
+}
+
+.syn-notice__body p {
+  margin: 0;
+  font-size: calc(var(--fs-body) * 11px);
+  line-height: 1.8;
+  color: rgba(var(--highlight-rgb), 0.72);
+}
+
+.syn-accordion {
+  margin: 20px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.syn-accordion__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: calc(var(--fs-nav) * 10px);
+  font-weight: var(--fw-nav);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--blue-100);
+}
+
+.syn-accordion__header::-webkit-details-marker {
+  display: none;
+}
+
+.syn-accordion__indicator {
+  font-size: calc(var(--fs-nav) * 12px);
+  line-height: 1;
+}
+
+.syn-accordion__indicator::before {
+  content: '+';
+}
+
+.syn-accordion[open] .syn-accordion__indicator::before {
+  content: '−';
+}
+
+.syn-accordion__body {
+  padding: 0 0 16px;
+  color: rgba(var(--highlight-rgb), 0.72);
+  font-size: calc(var(--fs-body) * 12px);
+  line-height: 1.9;
+}
+
+.syn-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 28px 0;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.syn-divider__label {
+  padding-right: 14px;
+  background: var(--blue-950);
+  font-size: calc(var(--fs-meta) * 9px);
+  font-weight: var(--fw-meta);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.syn-figure {
+  margin: 28px 0;
+}
+
+.syn-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+.syn-figure__caption {
+  margin-top: 10px;
+  font-size: calc(var(--fs-meta) * 8px);
+  font-weight: var(--fw-meta);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* tabs */
+.syn-tabview {
+  margin: 28px 0;
+}
+
+.syn-tabview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.syn-tabview__tab {
+  position: relative;
+  padding: 0 0 11px;
+  border: 0;
+  background: none;
+  font-family: var(--syn-font-sans);
+  font-size: calc(var(--fs-nav) * 10px);
+  font-weight: var(--fw-nav);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.syn-tabview__tab:hover,
+.syn-tabview__tab.is-active {
+  color: var(--blue-100);
+}
+
+.syn-tabview__tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--blue-100);
+}
+
+.syn-tabview__panel {
+  padding-top: 24px;
+}
+
+/* online players */
+.syn-online-player {
+  margin: 22px 0;
+  border: 1px solid var(--line);
+  background: rgba(var(--base-rgb), 0.55);
+}
+
+.syn-online-player__activate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 88px;
+  border: 0;
+  background: transparent;
+  color: var(--blue-100);
+  font-size: calc(var(--fs-nav) * 10px);
+  font-weight: var(--fw-nav);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.syn-online-player__activate:hover {
+  background: var(--blue-400);
+  color: var(--blue-950);
+}
+
+.syn-online-player__frame {
+  display: block;
+  width: 100%;
+  min-height: 360px;
+  border: 0;
+  background: var(--blue-950);
+}
+
+.syn-online-player[data-type='spotify'] .syn-online-player__frame,
+.syn-online-player[data-type='soundcloud'] .syn-online-player__frame {
+  min-height: 352px;
+}
+
+.syn-online-player[data-type='netease'] .syn-online-player__frame {
+  min-height: 420px;
+}
+
+.syn-online-player__audio {
+  display: block;
+  width: 100%;
+  padding: 18px;
+}
+
+.syn-online-player__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 18px;
+  font-size: calc(var(--fs-meta) * 9px);
+  font-weight: var(--fw-meta);
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.syn-online-player__failed a {
+  color: var(--blue-100);
+  border-bottom: 1px solid var(--blue-400);
+  padding-bottom: 2px;
+}
+
+.syn-unknown-component {
+  color: var(--muted);
+  font-style: italic;
+}

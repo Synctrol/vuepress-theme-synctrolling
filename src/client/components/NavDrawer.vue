@@ -1,137 +1,106 @@
 <script setup lang="ts">
-import { inject, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { createFocusTrap, type FocusTrap } from '../a11y/focus-trap.js'
-import { SYNCTROL_DRAWER_OPEN_KEY } from '../composables/keys.js'
-import { useLocaleShell } from '../composables/useLocaleShell.js'
-import { playSound } from '../sounds/runtime.js'
-import { SYNCTROL_DRAWER_REQUEST_CLOSE } from './drawer-events.js'
-import Navigation from './Navigation.vue'
+import { useSynctrol } from '../composables/useSynctrol.js'
+import LanguageTag from './LanguageTag.vue'
+import SiteBrand from './SiteBrand.vue'
+import SiteNav from './SiteNav.vue'
+import SocialLinks from './SocialLinks.vue'
 
-const drawerOpen = inject(SYNCTROL_DRAWER_OPEN_KEY) as Ref<boolean>
-const { messages } = useLocaleShell()
-const drawerRef = ref<HTMLElement | null>(null)
-let trap: FocusTrap | null = null
-let opener: HTMLElement | null = null
-let activateRaf = 0
-let mobileMedia: MediaQueryList | null = null
-let resizeObserver: ResizeObserver | null = null
-
-function cancelActivateRaf(): void {
-  if (activateRaf) {
-    cancelAnimationFrame(activateRaf)
-    activateRaf = 0
-  }
-}
+const context = useSynctrol()
+const panel = ref<HTMLElement | null>(null)
+let trap: FocusTrap | undefined
+let restoreFocus: HTMLElement | null = null
 
 function close(): void {
-  if (!drawerOpen.value) return
-  drawerOpen.value = false
-  playSound('menuClose')
-}
-
-function onDrawerRequestClose(): void {
-  close()
+  context.setDrawerOpen(false)
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && drawerOpen.value) {
+  if (event.key === 'Escape') {
     event.preventDefault()
     close()
   }
 }
 
-// Crossing back to desktop hides the menu button and the drawer, so
-// close the drawer to avoid a stuck open state.
-function onViewportChange(event: MediaQueryListEvent): void {
-  if (!event.matches && drawerOpen.value) {
+function onPanelClick(event: MouseEvent): void {
+  const target = event.target as Element | null
+  if (target?.closest?.('a[href]')) {
     close()
   }
 }
 
 watch(
-  drawerOpen,
+  () => context.drawerOpen.value,
   async (open) => {
     if (open) {
-      opener = document.activeElement as HTMLElement | null
-      cancelActivateRaf()
-      activateRaf = requestAnimationFrame(() => {
-        activateRaf = 0
-        if (!drawerOpen.value || !drawerRef.value) return
-        trap = createFocusTrap(drawerRef.value, { restoreFocus: opener })
+      restoreFocus =
+        typeof document !== 'undefined'
+          ? (document.activeElement as HTMLElement | null)
+          : null
+      await nextTick()
+      if (panel.value !== null) {
+        panel.value.addEventListener('keydown', onKeydown)
+        trap = createFocusTrap(panel.value, { restoreFocus })
         trap.activate()
-      })
+      }
     } else {
-      cancelActivateRaf()
+      panel.value?.removeEventListener('keydown', onKeydown)
       trap?.deactivate()
-      trap = null
+      trap = undefined
+      restoreFocus = null
     }
   },
-  { immediate: true },
 )
 
-// The drawer is fixed to the viewport between the bars, so its height is
-// never driven by the (possibly very long) main content.
-function syncDrawerBounds(): void {
-  const root = document.documentElement
-  const header = document.querySelector('.syn-header')
-  const footer = document.querySelector('.syn-site-footer')
-  if (header) {
-    root.style.setProperty(
-      '--syn-drawer-top',
-      `${header.getBoundingClientRect().height}px`,
-    )
-  }
-  if (footer) {
-    root.style.setProperty(
-      '--syn-drawer-bottom',
-      `${footer.getBoundingClientRect().height}px`,
-    )
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-  drawerRef.value?.addEventListener(
-    SYNCTROL_DRAWER_REQUEST_CLOSE,
-    onDrawerRequestClose,
-  )
-  mobileMedia = window.matchMedia('(max-width: 768px)')
-  mobileMedia.addEventListener('change', onViewportChange)
-
-  syncDrawerBounds()
-  window.addEventListener('resize', syncDrawerBounds)
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(syncDrawerBounds)
-    const header = document.querySelector('.syn-header')
-    const footer = document.querySelector('.syn-site-footer')
-    if (header) resizeObserver.observe(header)
-    if (footer) resizeObserver.observe(footer)
-  }
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  drawerRef.value?.removeEventListener(
-    SYNCTROL_DRAWER_REQUEST_CLOSE,
-    onDrawerRequestClose,
-  )
-  mobileMedia?.removeEventListener('change', onViewportChange)
-  window.removeEventListener('resize', syncDrawerBounds)
-  resizeObserver?.disconnect()
-  cancelActivateRaf()
+onBeforeUnmount(() => {
+  panel.value?.removeEventListener('keydown', onKeydown)
   trap?.deactivate()
 })
 </script>
 
 <template>
   <div
-    ref="drawerRef"
-    class="syn-nav-drawer"
+    v-if="context.drawerOpen.value"
+    class="syn-drawer"
     role="dialog"
     aria-modal="true"
-    :aria-label="messages.menu"
-    :aria-hidden="drawerOpen ? 'false' : 'true'"
+    :aria-label="context.messages.value.menu"
+    @click.self="close"
   >
-    <Navigation />
+    <div
+      id="syn-nav-drawer"
+      ref="panel"
+      class="syn-drawer__panel"
+      @click="onPanelClick"
+    >
+      <div class="syn-drawer__head">
+        <SiteBrand compact />
+        <button
+          type="button"
+          class="syn-drawer__close"
+          :aria-label="context.messages.value.close"
+          @click="close"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            aria-hidden="true"
+          >
+            <path d="M5 5l14 14M19 5L5 19" />
+          </svg>
+        </button>
+      </div>
+      <SiteNav variant="drawer" />
+      <div class="syn-drawer__bottom">
+        <SocialLinks />
+        <span class="syn-rail__sep" aria-hidden="true" />
+        <LanguageTag />
+      </div>
+    </div>
   </div>
 </template>

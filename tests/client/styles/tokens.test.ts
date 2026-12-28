@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const readStyle = (name: string) =>
+  readFileSync(resolve('src/client/styles', name), 'utf8')
+
+describe('design tokens and CSS contracts', () => {
+  it('locks fixed dark mode and hardcoded typography roles', () => {
+    const tokens = readStyle('tokens.css')
+    expect(tokens).toContain('color-scheme: dark')
+    expect(tokens).not.toMatch(/data-theme=['"]light['"]/)
+    expect(tokens).toContain('--fs-display: 1.19')
+    expect(tokens).toContain('--fs-heading: 1.2')
+    expect(tokens).toContain('--fs-body: 1.2')
+    expect(tokens).toContain('--fs-nav: 1.4')
+    expect(tokens).toContain('--fs-meta: 1.4')
+    expect(tokens).toContain('--fw-display: 200')
+    expect(tokens).toContain('--fw-heading: 300')
+    expect(tokens).toContain('--fw-body: 400')
+    expect(tokens).toContain('--fw-nav: 400')
+    expect(tokens).toContain('--fw-meta: 600')
+    expect(tokens).toContain("'Plus Jakarta Sans'")
+    expect(tokens).toContain("'Noto Sans SC'")
+    expect(tokens).not.toContain('Archivo Black')
+  })
+
+  it('derives all non-token UI colors from the four palette slots', () => {
+    for (const file of [
+      'background.css',
+      'components.css',
+      'shell.css',
+      'release.css',
+      'news.css',
+      'article.css',
+      'typography.css',
+    ]) {
+      const css = readStyle(file)
+      expect(css, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    }
+    const tokens = readStyle('tokens.css')
+    expect(tokens).toContain('--palette-base')
+    expect(tokens).toContain('--base-rgb')
+    expect(tokens).toContain('color-mix(in srgb')
+  })
+
+  it('implements the fixed right rail and shared component specs', () => {
+    const tokens = readStyle('tokens.css')
+    expect(tokens).toContain('--syn-rail-width: 240px')
+    const shell = readStyle('shell.css')
+    expect(shell).toContain('width: var(--syn-rail-width)')
+    expect(shell).toContain('rgba(var(--base-rgb), 0.6)')
+    expect(shell).toContain('backdrop-filter: blur(14px)')
+    expect(shell).toContain('left: 0')
+    expect(shell).toMatch(/\.syn-nav--rail a\.is-active\s*\{[^}]*text-shadow: none/)
+
+    const components = readStyle('components.css')
+    expect(components).toContain('.syn-button__arrow')
+    expect(components).toContain('.syn-button-group')
+    expect(components).toContain('.syn-badge')
+    expect(components).toMatch(/\.syn-tabview__tab\.is-active::after/)
+    expect(components).toMatch(/\.syn-online-player__activate/)
+
+    const news = readStyle('news.css')
+    expect(news).toMatch(/\.syn-news-row:hover\s*\{[^}]*padding-left: 14px/)
+    expect(news).toMatch(/\.syn-pagination/)
+  })
+
+  it('defines fixed card and media background transitions with reduced-motion support', () => {
+    const background = readStyle('background.css')
+    expect(background).toContain('.syn-bg-veil')
+    expect(background).toContain('prefers-reduced-motion: reduce')
+    const shell = readStyle('shell.css')
+    expect(shell).toContain('.syn-latest-box')
+    expect(shell).toContain('.syn-home-releases')
+    expect(shell).toContain('prefers-reduced-motion: reduce')
+  })
+})

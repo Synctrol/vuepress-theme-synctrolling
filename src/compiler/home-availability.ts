@@ -19,7 +19,11 @@ function unpublishable(
     message,
     path: dir,
   }
-  return { packageDecision: 'skip-package', locales: {}, diagnostics: [diagnostic] }
+  return {
+    packageDecision: 'skip-package',
+    locales: {},
+    diagnostics: [diagnostic],
+  }
 }
 
 export function decideHomeAvailability(
@@ -76,7 +80,7 @@ export function decideHomeAvailability(
     diagnostics.push({
       severity: 'warning',
       code: 'LOCALE_FALLBACK',
-      message: `Generating fallback Home for locale "${locale}" from "${ctx.mainLocale}"`,
+      message: `Using fallback content for locale "${locale}" from "${ctx.mainLocale}"`,
       path: pkg.dir,
     })
     locales[locale] = fallbackAvailability(

@@ -2,7 +2,7 @@ import { formatMessage } from '../../shared/format-message.js'
 import { resolveMultilanguage } from '../../shared/multilanguage.js'
 import type { ResolvedSynctrolThemeOptions } from '../../shared/options.js'
 import type { CompiledPage } from '../../shared/route-types.js'
-import type { ContentDefinitions, LocaleKey } from '../../shared/types.js'
+import type { ContentDefinitions } from '../../shared/types.js'
 
 export interface CollectionCopy {
   title: string
@@ -12,7 +12,7 @@ export interface CollectionCopy {
 function siteCollection(
   options: ResolvedSynctrolThemeOptions,
   kind: 'release' | 'news',
-  locale: LocaleKey,
+  locale: string,
 ): CollectionCopy {
   const block = options.seo.collections[kind]
   return {
@@ -41,14 +41,15 @@ export function resolveCollectionCopy(
   const kind = collectionKind(identity)
   if (kind === null) return null
 
-  const base = siteCollection(options, kind, page.locale)
-  const messages = options.locales[page.locale]!.messages
+  const locale = options.mainLocale
+  const base = siteCollection(options, kind, locale)
+  const messages = options.locales[locale]!.messages
   const pageNumber = page.collection?.page ?? 1
 
   if (identity.startsWith('news-tag:') && page.collection?.tag) {
     const tagDef = definitions.tags[page.collection.tag]
     if (!tagDef) throw new Error(`Unknown tag in collection page: ${page.collection.tag}`)
-    const tagTitle = resolveMultilanguage(tagDef.title, page.locale, options.mainLocale).text
+    const tagTitle = resolveMultilanguage(tagDef.title, locale, options.mainLocale).text
     const archiveTitle = formatMessage(messages.tagArchiveTitle, { tag: tagTitle, title: base.title })
     return {
       title: pageNumber <= 1 ? archiveTitle : formatMessage(messages.paginatedTitle, { title: archiveTitle, page: pageNumber }),

@@ -1,0 +1,19 @@
+type: album
+title:
+  zh: 演示专辑
+  en: Demo Release
+copyright: © 2026 Example
+credit:
+  catalogNumber: SYN-001
+  illustrator: Artist
+album:
+  discs:
+    - title:
+        zh: 第一碟
+        en: Disc One
+      tracks:
+        - title:
+            zh: 第一曲
+            en: Track One
+          artists: [Synctrol]
+          duration: 125

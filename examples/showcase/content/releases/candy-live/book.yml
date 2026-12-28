@@ -1,0 +1,110 @@
+type: album
+title:
+  zh: 'CANDY LIVE'
+  en: 'CANDY LIVE'
+copyright: '© ヰ世界情緒 · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'KTR-024'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: 'MC1'
+          artists: ['ヰ世界情緒']
+          duration: 127
+        - title: '蜜月アン・ドゥ・トロワ'
+          artists: ['DATEKEN']
+          duration: 243
+        - title: 'マカロン'
+          artists: ['ATOLS']
+          duration: 203
+        - title: 'MC2'
+          artists: ['ヰ世界情緒']
+          duration: 119
+        - title: '共感覚おばけ'
+          artists: ['ササノマリイ']
+          duration: 198
+        - title: 'Chaining Intention'
+          artists: ['ヰ世界情緒']
+          duration: 275
+        - title: 'MC3'
+          artists: ['ヰ世界情緒']
+          duration: 154
+        - title: 'レプリカ'
+          artists: ['sasakure.UK']
+          duration: 225
+        - title: '垂直落下'
+          artists: ['傘村トータ']
+          duration: 270
+        - title: 'MC4'
+          artists: ['ヰ世界情緒']
+          duration: 113
+        - title: 'flos'
+          artists: ['R Sound Design']
+          duration: 277
+        - title: '白い春'
+          artists: ['ヰ世界情緒']
+          duration: 182
+        - title: '彗星になれたなら'
+          artists: ['はるまきごはん']
+          duration: 234
+        - title: 'MC5'
+          artists: ['ヰ世界情緒']
+          duration: 254
+    - title:
+        zh: 'Disc 2'
+        en: 'Disc 2'
+      tracks:
+        - title: 'MC6'
+          artists: ['ヰ世界情緒']
+          duration: 27
+        - title: '回らないトゥシューズ'
+          artists: ['透']
+          duration: 197
+        - title: 'Starduster'
+          artists: ['ジミーサムP']
+          duration: 317
+        - title: 'MC7'
+          artists: ['ヰ世界情緒']
+          duration: 135
+        - title: 'FREELY TOMORROW'
+          artists: ['Mitchie M']
+          duration: 245
+        - title: 'VALON-1'
+          artists: ['小林武史']
+          duration: 321
+        - title: 'MC8'
+          artists: ['ヰ世界情緒']
+          duration: 146
+        - title: 'あなただけ'
+          artists: ['長谷川白紙']
+          duration: 241
+        - title: 'ヴィーナスとジーザス'
+          artists: ['ティカ・α']
+          duration: 192
+        - title: 'MC9'
+          artists: ['ヰ世界情緒']
+          duration: 117
+        - title: 'HEART STATION'
+          artists: ['宇多田ヒカル']
+          duration: 266
+        - title: 'MC10'
+          artists: ['ヰ世界情緒']
+          duration: 134
+        - title: 'シリウスの心臓'
+          artists: ['傘村トータ']
+          duration: 300
+        - title: 'MC11'
+          artists: ['ヰ世界情緒']
+          duration: 274
+        - title: 'ワールド・コーリング feat.春猿火'
+          artists: ['じん']
+          duration: 209
+        - title: 'MC12'
+          artists: ['ヰ世界情緒']
+          duration: 292
+        - title: '鳥の詩'
+          artists: ['折戸伸治']
+          duration: 374

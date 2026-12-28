@@ -1,0 +1,92 @@
+import { h, nextTick } from 'vue'
+import { describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import LanguageTag from '../../../src/client/components/LanguageTag.vue'
+import SiteNav from '../../../src/client/components/SiteNav.vue'
+import SideRail from '../../../src/client/components/SideRail.vue'
+import LocaleContent from '../../../src/client/components/LocaleContent.vue'
+import { compileMarkdownToRenderUnits } from '../../../src/compiler/content/markdown-to-render-units'
+import {
+  makeContext,
+  makeTheme,
+  provideContext,
+} from '../helpers/context'
+
+describe('shell navigation and language tag', () => {
+  it('renders rail structure without number hints or legacy controls', () => {
+    const wrapper = mount(SideRail, provideContext(makeContext()))
+    expect(wrapper.find('.syn-rail').exists()).toBe(true)
+    expect(wrapper.find('.syn-rail__brand .syn-brand-mark').exists()).toBe(true)
+    expect(wrapper.find('.syn-language-tag').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('音效')
+    expect(wrapper.text()).not.toContain('背景乐')
+    expect(wrapper.text()).not.toContain('主题')
+    expect(wrapper.find('.syn-rail__sep').exists()).toBe(true)
+  })
+
+  it('uses the same nav style for external links and appends an arrow', () => {
+    const wrapper = mount(SiteNav, provideContext(makeContext()))
+    const links = wrapper.findAll('a')
+    expect(links).toHaveLength(4)
+    const external = links.find((link) => link.attributes('href') === 'https://cdcat.net/')!
+    expect(external.classes()).not.toContain('nav-external')
+    expect(external.classes()).toContain('is-external')
+    expect(external.text()).toBe('CDCat ↗')
+    expect(external.attributes('target')).toBe('_blank')
+    expect(links[0]!.classes()).toContain('is-active')
+    expect(links[0]!.attributes('aria-current')).toBe('page')
+    expect(wrapper.text()).not.toMatch(/\d/)
+  })
+
+  it('cycles configured locales when the language tag is clicked', async () => {
+    const context = makeContext()
+    const wrapper = mount(LanguageTag, provideContext(context))
+    expect(wrapper.text()).toContain('中文')
+    await wrapper.trigger('click')
+    expect(context.locale.value).toBe('en')
+    expect(wrapper.text()).toContain('English')
+    await wrapper.trigger('click')
+    expect(context.locale.value).toBe('zh')
+  })
+})
+
+describe('LocaleContent', () => {
+  it('renders markdown units and interactive components', () => {
+    const units = compileMarkdownToRenderUnits(`
+# Heading
+
+Paragraph with **bold** and [link](/about/).
+
+- one
+- two
+
+<Button href="/releases/">Browse</Button>
+
+<OnlinePlayer type="youtube" link="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />
+`)
+    const wrapper = mount(
+      { render: () => h(LocaleContent, { units }) },
+      provideContext(makeContext()),
+    )
+    expect(wrapper.find('h1').text()).toBe('Heading')
+    expect(wrapper.find('strong').text()).toBe('bold')
+    expect(wrapper.find('a[href="/about/"]').exists()).toBe(true)
+    expect(wrapper.findAll('li')).toHaveLength(2)
+    expect(wrapper.find('.syn-button').attributes('href')).toBe('/releases/')
+    expect(wrapper.find('.syn-button__arrow').exists()).toBe(true)
+    expect(wrapper.find('.syn-online-player__activate').exists()).toBe(true)
+  })
+
+  it('updates rendered content when the variant changes', async () => {
+    const context = makeContext()
+    const theme = makeTheme()
+    const wrapper = mount(
+      { render: () => h(LocaleContent, { units: context.variant.value?.body ?? [] }) },
+      provideContext(context),
+    )
+    expect(wrapper.text()).toContain('关于正文')
+    context.locale.value = 'en'
+    await nextTick()
+    expect(wrapper.find('.syn-content').exists()).toBe(true)
+  })
+})

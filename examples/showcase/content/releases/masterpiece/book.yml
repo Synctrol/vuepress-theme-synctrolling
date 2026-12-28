@@ -1,0 +1,54 @@
+type: album
+title:
+  zh: 'Masterpiece'
+  en: 'Masterpiece'
+copyright: '© La prière · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  illustrator: '成海七海'
+  designer: 'Hiroto Sugawara'
+  mastering: 'Kay Kamio'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: '私たちのMasterpiece'
+          artists: ['かそかそ']
+          duration: 0
+        - title: 'SPLASH the TONE'
+          artists: ['宮田''レフティ''リョウ(REVEL MUSIC)']
+          duration: 0
+        - title: 'richromatic-prayer'
+          artists: ['草野華余子']
+          duration: 0
+        - title: 'ハルイロ＊センセーション'
+          artists: ['如月結愛']
+          duration: 0
+        - title: 'Nautical Star'
+          artists: ['かそかそ']
+          duration: 0
+        - title: 'バッドビートベイビー'
+          artists: ['夏山よつぎ']
+          duration: 0
+        - title: 'Ritus Inanis'
+          artists: ['satella']
+          duration: 0
+        - title: 'Aftertide'
+          artists: ['夢見クジラ']
+          duration: 0
+        - title: 'ECHO,'
+          artists: ['櫻澤ヒカル']
+          duration: 0
+        - title: 'Phase: Theatre'
+          artists: ['櫻澤ヒカル']
+          duration: 0
+        - title: 'スローグロー'
+          artists: ['櫻澤ヒカル']
+          duration: 0
+        - title: 'Sky Trails'
+          artists: ['RD-Sounds']
+          duration: 0
+        - title: '爆走!疾走!たむたむレンタカー☆'
+          artists: ['立秋']
+          duration: 0

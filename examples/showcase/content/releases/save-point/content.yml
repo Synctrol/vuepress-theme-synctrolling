@@ -1,0 +1,14 @@
+type: release
+slug: save-point
+date: 2026-10-25
+artwork: ./assets/cover.webp
+cover: ./assets/cover.webp
+backdrop: ./assets/cover.webp
+hint:
+  zh: '2026.10.25 · 专辑'
+  en: '2026.10.25 · Album'
+palette:
+  base: '#292314'
+  surface: '#50452B'
+  accent: '#82B2D9'
+  highlight: '#DDE6EE'

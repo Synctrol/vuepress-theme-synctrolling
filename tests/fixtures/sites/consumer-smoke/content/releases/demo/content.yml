@@ -1,5 +1,14 @@
 type: release
 slug: demo
 date: 2026-08-11
-draft: false
-artwork: ./assets/artwork-ost.png
+artwork: ./assets/artwork.svg
+cover: ./assets/cover.svg
+backdrop: ./assets/cover.svg
+hint:
+  zh: 2026.08.11 · 专辑
+  en: 2026.08.11 · Album
+palette:
+  base: '#102030'
+  surface: '#24364A'
+  accent: '#8FB0C8'
+  highlight: '#E0EBF2'

@@ -1,228 +1,208 @@
 <script setup lang="ts">
-import { computed, provide, reactive, ref, watch } from 'vue'
-import { Content, useData } from 'vuepress/client'
-import { setContentAssetMap } from '../assets/resolve-content-asset.js'
-import BackgroundSurface from '../background/BackgroundSurface.vue'
-import { useBackgroundRuntime } from '../background/use-background-runtime.js'
-import {
-  SYNCTROL_DRAWER_OPEN_KEY,
-  SYNCTROL_SHELL_CONTEXT_KEY,
-  SYNCTROL_THEME_OPTIONS_KEY,
-  type SynctrolShellContext,
-} from '../composables/keys.js'
-import ShellLayout from '../components/ShellLayout.vue'
-import HomeLogoSlot from '../components/home/HomeLogoSlot.vue'
-import { useThemeOptions } from '../composables/useThemeOptions.js'
-import { resolveMultilanguage } from '../../shared/multilanguage.js'
-import { buildLocaleAlternates } from '../i18n/locale-alternates.js'
-import { encodePathSegment } from '../../shared/encode-path-segment.js'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { useData } from 'vuepress/client'
 import { formatCalendarDate } from '../../shared/format-calendar-date.js'
-import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
-import type { SynctrolReleaseFrontmatter } from '../../shared/release/types.js'
+import { detectMediaKind } from '../../shared/media.js'
 import type {
-  SynctrolHomeFrontmatter,
-  SynctrolNewsFrontmatter,
-  SynctrolPageFrontmatter,
-} from '../../shared/types/news.js'
-import NewsDetailLayout from './NewsDetailLayout.vue'
-import NewsIndexLayout from './NewsIndexLayout.vue'
-import NewsTagArchiveLayout from './NewsTagArchiveLayout.vue'
-import NewsTagsIndexLayout from './NewsTagsIndexLayout.vue'
-import PageDetailLayout from './PageDetailLayout.vue'
+  LocalizedPageVariant,
+  PageBackground,
+  SynctrolPageData,
+} from '../../shared/page-data.js'
+import type { LocaleKey, LocaleMessages } from '../../shared/types.js'
+import AlbumBrandSlot from '../components/AlbumBrandSlot.vue'
+import HomePage from '../components/home/HomePage.vue'
+import MediaBackground from '../components/MediaBackground.vue'
+import MobileHeader from '../components/MobileHeader.vue'
+import NavDrawer from '../components/NavDrawer.vue'
+import NewsCollectionPage from '../components/NewsCollectionPage.vue'
+import NewsDetailPage from '../components/NewsDetailPage.vue'
 import NotFoundView from '../components/NotFoundView.vue'
-import ReleaseIndex from './ReleaseIndex.vue'
-import ReleaseDetail from './ReleaseDetail.vue'
-
-interface SynctrolFrontmatter {
-  identity?: string
-  locale?: string
-  contentType?: string
-  contentAssets?: Record<string, string>
-  alternates?: Array<{ locale: string; publicPath: string }>
-  release?: SynctrolReleaseFrontmatter
-  news?: SynctrolNewsFrontmatter
-  page?: SynctrolPageFrontmatter
-  home?: SynctrolHomeFrontmatter
-}
+import PageDetailPage from '../components/PageDetailPage.vue'
+import ReleaseDetailPage from '../components/ReleaseDetailPage.vue'
+import ReleaseIndexPage from '../components/ReleaseIndexPage.vue'
+import SideRail from '../components/SideRail.vue'
+import {
+  SYNCTROL_CONTEXT_KEY,
+  SYNCTROL_THEME_OPTIONS_KEY,
+  type SynctrolClientContext,
+} from '../composables/keys.js'
+import { useThemeOptions } from '../composables/useThemeOptions.js'
+import {
+  applyDocumentLocale,
+} from '../i18n/document-meta.js'
+import {
+  persistLocalePreference,
+  pickInitialLocale,
+  readBrowserLanguages,
+  readSavedLocale,
+} from '../i18n/locale-state.js'
+import { applyPaletteVars } from '../media/palette.js'
 
 const theme = useThemeOptions()
+provide(SYNCTROL_THEME_OPTIONS_KEY, theme)
+
 const { page, siteData } = useData()
-const drawerOpen = ref(false)
-const { runtime, requestInput } = useBackgroundRuntime()
 
-const synctrol = computed(
-  () => (page.value.frontmatter.synctrol as SynctrolFrontmatter | undefined) ?? {},
+const data = computed(
+  () => page.value.frontmatter.synctrol as SynctrolPageData | undefined,
 )
+const isNotFound = computed(
+  () =>
+    page.value.frontmatter.layout === 'NotFound' ||
+    data.value === undefined,
+)
+const base = computed(() => siteData.value.base ?? '/')
+const routePath = computed(() => page.value.path ?? '/')
+const localeKeys = Object.keys(theme.locales)
+const locale = ref<LocaleKey>(theme.mainLocale)
+const drawerOpen = ref(false)
 
-const identity = computed(() => synctrol.value.identity ?? 'home')
-const locale = computed(() => synctrol.value.locale ?? theme.mainLocale)
-
-const localeAlternates = computed(() => {
-  const injected = synctrol.value.alternates ?? []
-  const pages = injected.length
-    ? injected.map((entry) => ({
-        identity: identity.value,
-        locale: entry.locale,
-        publicPath: entry.publicPath,
-      }))
-    : Object.keys(theme.locales).map((key) => ({
-        identity: identity.value,
-        locale: key,
-        // Encoded locale home — never raw `/${key}/` for non-ASCII keys
-        publicPath: joinPublicPath(
-          normalizeBase(siteData.value.base),
-          `/${encodePathSegment(key)}/`,
-        ),
-      }))
-  return buildLocaleAlternates({
-    identity: identity.value,
-    localeOptions: Object.fromEntries(
-      Object.entries(theme.locales).map(([key, value]) => [
-        key,
-        { label: value.label },
-      ]),
-    ),
-    pages,
-  })
+const messages = computed<LocaleMessages>(
+  () =>
+    theme.locales[locale.value]?.messages ??
+    theme.locales[theme.mainLocale]!.messages,
+)
+const lang = computed(
+  () =>
+    theme.locales[locale.value]?.lang ??
+    theme.locales[theme.mainLocale]!.lang,
+)
+const variant = computed<LocalizedPageVariant | undefined>(() => {
+  const pageData = data.value
+  if (pageData === undefined) return undefined
+  return (
+    pageData.locales[locale.value] ??
+    pageData.locales[theme.mainLocale] ??
+    Object.values(pageData.locales)[0]
+  )
 })
 
+function setLocale(next: LocaleKey): void {
+  if (!Object.hasOwn(theme.locales, next)) return
+  locale.value = next
+  if (typeof window !== 'undefined') {
+    persistLocalePreference(window.localStorage, next)
+  }
+}
+
+function setDrawerOpen(open: boolean): void {
+  drawerOpen.value = open
+}
+
+function formatDate(date: string): string {
+  const localeOption =
+    theme.locales[locale.value] ?? theme.locales[theme.mainLocale]!
+  return formatCalendarDate(date, localeOption.lang, localeOption.dateFormat)
+}
+
+const activePalette = computed(() => data.value?.palette ?? theme.palette)
+const fallbackBackground = computed<PageBackground>(() => ({
+  src: theme.background.src,
+  kind: detectMediaKind(theme.background.src) ?? 'image',
+  ...(theme.background.credits === undefined
+    ? {}
+    : { credits: theme.background.credits }),
+}))
+const activeBackground = computed<PageBackground>(
+  () => data.value?.background ?? fallbackBackground.value,
+)
+const isHome = computed(() => data.value?.contentType === 'home')
+const isAlbum = computed(
+  () =>
+    data.value?.contentType === 'release' && data.value.album !== undefined,
+)
+
+const context: SynctrolClientContext = {
+  theme,
+  locale,
+  localeKeys,
+  setLocale,
+  messages,
+  lang,
+  data,
+  variant,
+  isNotFound,
+  base,
+  routePath,
+  drawerOpen,
+  setDrawerOpen,
+  formatDate,
+}
+provide(SYNCTROL_CONTEXT_KEY, context)
+
+function syncDocument(): void {
+  if (typeof document === 'undefined') return
+  applyPaletteVars(document.documentElement, activePalette.value)
+  document.documentElement.dataset.theme = 'dark'
+  applyDocumentLocale({
+    theme,
+    data: data.value,
+    locale: locale.value,
+    titleFallback: String(page.value.frontmatter.title ?? ''),
+  })
+}
+
 watch(
-  () => synctrol.value.contentAssets,
-  (map) => {
-    setContentAssetMap(map ?? {})
+  [activePalette, data, locale],
+  () => {
+    syncDocument()
   },
   { immediate: true },
 )
 
-const shell = reactive<SynctrolShellContext>({
-  locale: locale.value,
-  identity: identity.value,
-  publicPath: page.value.path,
-  base: siteData.value.base,
-  drawerOpen: false,
-  setDrawerOpen: (open: boolean) => {
-    drawerOpen.value = open
-  },
-  localeAlternates: localeAlternates.value,
+watch(drawerOpen, (open) => {
+  if (typeof document === 'undefined') return
+  document.body.style.overflow = open ? 'hidden' : ''
 })
 
-watch(
-  [locale, identity, localeAlternates, page, siteData, drawerOpen],
-  () => {
-    shell.locale = locale.value
-    shell.identity = identity.value
-    shell.publicPath = page.value.path
-    shell.base = siteData.value.base
-    shell.localeAlternates = localeAlternates.value
-    shell.drawerOpen = drawerOpen.value
-  },
-  { immediate: true, deep: true },
-)
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    locale.value = pickInitialLocale(
+      theme,
+      readSavedLocale(window.localStorage),
+      readBrowserLanguages(),
+    )
+  }
+  syncDocument()
+})
 
-provide(SYNCTROL_THEME_OPTIONS_KEY, theme)
-provide(SYNCTROL_SHELL_CONTEXT_KEY, shell)
-provide(SYNCTROL_DRAWER_OPEN_KEY, drawerOpen)
-
-// Layout owns the shell context, so resolve the footbar text locally
-// (a component cannot inject its own provide).
-const footbarText = computed(() =>
-  theme.footbarText === undefined
-    ? undefined
-    : resolveMultilanguage(theme.footbarText, locale.value, theme.mainLocale),
-)
-
-const release = computed(() => synctrol.value.release)
-const news = computed(() => synctrol.value.news)
-const pageFrontmatter = computed(() => synctrol.value.page)
-const home = computed(() => synctrol.value.home)
-const isNotFound = computed(
-  () => page.value.frontmatter.layout === 'NotFound',
-)
-const localeMessages = computed(
-  () =>
-    theme.locales[locale.value]?.messages ??
-    theme.locales[theme.mainLocale].messages,
-)
-const localeOption = computed(
-  () => theme.locales[locale.value] ?? theme.locales[theme.mainLocale],
-)
-const formatDate = (date: string) =>
-  formatCalendarDate(date, localeOption.value.lang, localeOption.value.dateFormat)
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.body.style.overflow = ''
+  }
+})
 </script>
 
 <template>
-  <BackgroundSurface :runtime="runtime" :request-input="requestInput" />
-  <ShellLayout>
-    <ReleaseIndex
-      v-if="release?.kind === 'index'"
-      :model="release.model"
-      :messages="localeMessages"
-      :collection-title="release.collectionTitle"
-      :prev-href="release.prevHref"
-      :next-href="release.nextHref"
+  <div
+    class="syn-app"
+    :data-album="isAlbum ? 'true' : 'false'"
+    :data-content="data?.contentType ?? 'not-found'"
+    :lang="lang"
+  >
+    <MediaBackground
+      :background="activeBackground"
+      :is-home="isHome"
+      :page-key="routePath"
     />
-    <ReleaseDetail
-      v-else-if="release?.kind === 'detail'"
-      :model="release.model"
-    />
-    <NewsIndexLayout
-      v-else-if="news?.kind === 'index'"
-      :data="news.data"
-      :empty-label="localeMessages.emptyNews"
-      :draft-label="localeMessages.draft"
-      :translation-unavailable-label="localeMessages.translationUnavailable"
-      :previous-page-label="localeMessages.previousPage"
-      :next-page-label="localeMessages.nextPage"
-      :format-date="formatDate"
-    />
-    <NewsTagsIndexLayout
-      v-else-if="news?.kind === 'tags-index'"
-      :data="news.data"
-    />
-    <NewsTagArchiveLayout
-      v-else-if="news?.kind === 'tag'"
-      :data="news.data"
-      :empty-label="localeMessages.emptyNews"
-      :draft-label="localeMessages.draft"
-      :translation-unavailable-label="localeMessages.translationUnavailable"
-      :previous-page-label="localeMessages.previousPage"
-      :next-page-label="localeMessages.nextPage"
-      :format-date="formatDate"
-    />
-    <NewsDetailLayout
-      v-else-if="news?.kind === 'detail'"
-      :data="news.data"
-      :published-label="localeMessages.published"
-      :updated-label="localeMessages.updated"
-      :draft-label="localeMessages.draft"
-      :format-date="formatDate"
-    >
-      <Content />
-    </NewsDetailLayout>
-    <PageDetailLayout
-      v-else-if="pageFrontmatter?.kind === 'detail'"
-      :data="pageFrontmatter.data"
-      :draft-label="localeMessages.draft"
-    >
-      <Content />
-    </PageDetailLayout>
-    <template v-else-if="home?.kind === 'home'">
-      <HomeLogoSlot
-        :html="home.logoHtml"
-        :seo-title="String(page.frontmatter.title ?? '')"
+    <SideRail />
+    <AlbumBrandSlot v-if="isAlbum" />
+    <MobileHeader />
+    <NavDrawer />
+    <main id="syn-main" class="syn-stage">
+      <HomePage v-if="variant?.view.kind === 'home'" />
+      <ReleaseIndexPage v-else-if="variant?.view.kind === 'release-index'" />
+      <ReleaseDetailPage v-else-if="variant?.view.kind === 'release-detail'" />
+      <NewsCollectionPage
+        v-else-if="
+          variant?.view.kind === 'news-index' ||
+          variant?.view.kind === 'news-tag' ||
+          variant?.view.kind === 'news-tags-index'
+        "
       />
-      <Content />
-    </template>
-    <NotFoundView v-else-if="isNotFound" />
-    <Content v-else />
-    <template #footer>
-      <p
-        v-if="footbarText !== undefined"
-        class="syn-footbar-text"
-        :lang="footbarText.fellBack ? footbarText.locale : undefined"
-      >
-        {{ footbarText.text }}
-      </p>
-    </template>
-  </ShellLayout>
+      <NewsDetailPage v-else-if="variant?.view.kind === 'news-detail'" />
+      <PageDetailPage v-else-if="variant?.view.kind === 'page-detail'" />
+      <NotFoundView v-else />
+    </main>
+  </div>
 </template>

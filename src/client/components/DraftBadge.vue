@@ -3,5 +3,5 @@ defineProps<{ label: string }>()
 </script>
 
 <template>
-  <span class="syn-badge syn-draft-badge" data-testid="draft-badge">{{ label }}</span>
+  <span class="syn-badge syn-badge--draft" data-testid="draft-badge">{{ label }}</span>
 </template>

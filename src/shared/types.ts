@@ -1,22 +1,8 @@
-import type { CompiledAlbumMetadata } from './release/types.js'
+import type { Palette4 } from './palette.js'
 
 export const CONTENT_TYPES = ['home', 'release', 'news', 'page'] as const
 export type ContentType = (typeof CONTENT_TYPES)[number]
 export type LocaleKey = string
-
-export const SOUND_KEYS = [
-  'navigate',
-  'menuOpen',
-  'menuClose',
-  'themeCycle',
-  'localeChange',
-  'paginate',
-  'tabSelect',
-  'accordionToggle',
-  'embedActivate',
-] as const
-
-export type SoundKey = (typeof SOUND_KEYS)[number]
 
 export type Multilanguage =
   | string
@@ -42,18 +28,10 @@ export function isMultilanguageMap(
 export interface LocaleMessages {
   draft: string
   translationUnavailable: string
-  light: string
-  dark: string
-  auto: string
   menu: string
   close: string
   home: string
   language: string
-  themeModeAnnouncement: string
-  soundOn: string
-  soundOff: string
-  musicOn: string
-  musicOff: string
   published: string
   previousPage: string
   nextPage: string
@@ -62,8 +40,13 @@ export interface LocaleMessages {
   disc: string
   track: string
   covers: string
-  platformLinks: string
+  gifts: string
+  giftItems: string
   readMore: string
+  allReleases: string
+  allNews: string
+  latestRelease: string
+  listenAndGet: string
   activateEmbed: string
   embedFailed: string
   openExternal: string
@@ -74,7 +57,6 @@ export interface LocaleMessages {
   notFoundBackHome: string
   paginatedTitle: string
   tagArchiveTitle: string
-  previewSectionTitle: string
   credits: string
   creditCopyright: string
   creditReleaseDate: string
@@ -95,15 +77,6 @@ export interface LocaleOptions {
   messages?: Partial<LocaleMessages>
 }
 
-export type BuiltInPlatformType =
-  | 'audio_player'
-  | 'youtube_player'
-  | 'bilibili_player'
-  | 'apple_music_player'
-  | 'spotify_player'
-  | 'soundcloud_player'
-  | 'netease_player'
-
 export interface TagDefinition {
   title: Multilanguage
 }
@@ -123,12 +96,13 @@ export interface DiscoveredPackage {
   bookYmlPath?: string
 }
 
-export type LocalePath = string | Partial<Record<LocaleKey, string>>
+export type LocalePath = string
 
 export interface ContentManifestBase {
   type: ContentType
   draft: boolean
-  path?: LocalePath
+  /** Shared path override for every locale (single URL). */
+  path?: string
 }
 
 export interface HomeManifest extends ContentManifestBase {
@@ -141,6 +115,14 @@ export interface ReleaseManifest extends ContentManifestBase {
   date: string
   cover?: string
   artwork?: string
+  /** Optional release-page hint (does not repeat the title). */
+  hint?: Multilanguage
+  /** Optional album logo image; falls back to the localized title. */
+  logo?: string
+  /** Required album four-color palette. */
+  palette: Palette4
+  /** Optional album backdrop media; falls back to artwork. */
+  backdrop?: string
 }
 
 export interface NewsManifest extends ContentManifestBase {
@@ -163,58 +145,6 @@ export type ContentManifest =
   | ReleaseManifest
   | NewsManifest
   | PageManifest
-
-export interface PlatformEntryBase {
-  platform: string
-  label?: Multilanguage
-}
-
-export type NormalizedPlatformEntry = PlatformEntryBase &
-  Record<string, unknown>
-
-export type AudioPlayerEntry = PlatformEntryBase & {
-  src: string
-  mime?: string
-  autoplay?: boolean
-}
-
-export type YouTubePlayerEntry = PlatformEntryBase & {
-  videoId: string
-  start?: number
-  autoplay?: boolean
-}
-
-export type BilibiliPlayerEntry = PlatformEntryBase & {
-  bvid: string
-  page?: number
-  autoplay?: boolean
-}
-
-export type AppleMusicPlayerEntry = PlatformEntryBase & {
-  url: string
-}
-
-export type SpotifyPlayerEntry = PlatformEntryBase & {
-  uri: string
-}
-
-export type SoundCloudPlayerEntry = PlatformEntryBase & {
-  url: string
-}
-
-export type NeteasePlayerEntry = PlatformEntryBase & {
-  id: string
-  resourceType: 'song' | 'album' | 'playlist'
-}
-
-export type BuiltInPlatformEntry =
-  | AudioPlayerEntry
-  | YouTubePlayerEntry
-  | BilibiliPlayerEntry
-  | AppleMusicPlayerEntry
-  | SpotifyPlayerEntry
-  | SoundCloudPlayerEntry
-  | NeteasePlayerEntry
 
 export const BOOK_CREDIT_KEYS = [
   'catalogNumber',
@@ -254,8 +184,6 @@ export interface Disc {
 export interface AlbumBook extends BookBase {
   type: 'album'
   album: {
-    covers?: AssetPath[]
-    links?: NormalizedPlatformEntry[]
     discs?: Disc[]
   }
 }
@@ -265,7 +193,6 @@ export interface GiftItem {
   title: Multilanguage
   desc?: Multilanguage
   covers?: AssetPath[]
-  links?: NormalizedPlatformEntry[]
   copyright?: string
 }
 
@@ -283,8 +210,6 @@ export interface CompiledContentPackage {
   identity: string
   manifest: ContentManifest
   book?: Book
-  albumBySrc?: Record<string, CompiledAlbumMetadata>
-  players?: NormalizedPlatformEntry[]
 }
 
 export interface LocaleMarkdown {
@@ -309,10 +234,14 @@ export interface RouteContentPackage {
   date?: string
   updated?: string
   draft: boolean
-  path?: LocalePath
+  path?: string
   /** Empty for every type except News. */
   tags: string[]
   cover?: string
   artwork?: string
+  hint?: Multilanguage
+  logo?: string
+  palette?: Palette4
+  backdrop?: string
   locales: Partial<Record<LocaleKey, LocaleMarkdown>>
 }

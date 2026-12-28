@@ -1,0 +1,401 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { compileAssets } from '../../src/compiler/assets/compile-assets'
+import { selectAssetPackageSources } from '../../src/compiler/assets/select-asset-package-sources'
+import { buildPageDataForPage } from '../../src/compiler/content/build-page-data'
+import { buildSite } from '../../src/compiler/build-site'
+import { buildSeoContentContext, emitSeoAndFeeds } from '../../src/compiler/seo'
+import { scanOnlinePlayers } from '../../src/platforms/online-player'
+import type { SynctrolPageData } from '../../src/shared/page-data'
+import { themeOptions } from '../helpers/route-fixtures'
+
+const roots: string[] = []
+
+function write(path: string, content: string): void {
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, content)
+}
+
+function writeBytes(path: string, bytes: Buffer): void {
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, bytes)
+}
+
+function makeSite(): {
+  root: string
+  sourceDir: string
+  configDir: string
+  destDir: string
+} {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'synctrol-site-')))
+  roots.push(root)
+  const sourceDir = join(root, 'src')
+  const configDir = join(sourceDir, '.vuepress')
+  const destDir = join(configDir, 'dist')
+  const content = join(sourceDir, 'content')
+  mkdirSync(content, { recursive: true })
+  mkdirSync(configDir, { recursive: true })
+
+  writeBytes(join(configDir, 'assets', 'logo.svg'), Buffer.from('<svg/>'))
+  writeBytes(join(configDir, 'assets', 'text-brand.png'), Buffer.from('brand'))
+  writeBytes(join(configDir, 'media', 'yoku.mp4'), Buffer.from('video'))
+
+  write(
+    join(content, 'definitions.yml'),
+    `tags:\n  release:\n    title:\n      zh: 作品发布\n      en: Releases\n  tour:\n    title:\n      zh: 巡演\n      en: Tour\n`,
+  )
+
+  write(join(content, 'home', 'content.yml'), 'type: home\n')
+  write(
+    join(content, 'home', 'zh.md'),
+    `---\ntitle: \u540c\u6b65\u63a7\u5236\ndescription: \u4e2d\u6587\u9996\u9875\n---\n\n\u5173\u4e8e\u6211\u4eec\u7684\u6b63\u6587\u3002\n\n<Button href="/releases/">\u67e5\u770b\u4f5c\u54c1</Button>\n`,
+  )
+  write(
+    join(content, 'home', 'en.md'),
+    `---\ntitle: Synctrol\ndescription: English home\n---\n\nAbout us body.\n\n<Button href="/releases/">Browse releases</Button>\n`,
+  )
+
+  for (let i = 1; i <= 8; i += 1) {
+    const slug = `r${i}`
+    const dir = join(content, 'releases', slug)
+    write(
+      join(dir, 'content.yml'),
+      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ./assets/cover.png\nbackdrop: ./assets/cover.png\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
+    )
+    writeBytes(join(dir, 'assets', 'artwork.png'), Buffer.from(`art-${i}`))
+    writeBytes(join(dir, 'assets', 'cover.png'), Buffer.from(`cover-${i}`))
+    if (i === 1) writeBytes(join(dir, 'assets', 'logo.png'), Buffer.from('logo'))
+    write(
+      join(dir, 'book.yml'),
+      `type: album\ntitle:\n  zh: \u4e13\u8f91 ${i}\n  en: Album ${i}\ncopyright: \u00a9 2026\ncredit:\n  catalogNumber: SYN-00${i}\nalbum:\n  discs:\n    - title:\n        zh: \u7b2c\u4e00\u789f\n        en: Disc One\n      tracks:\n        - title:\n            zh: \u7b2c\u4e00\u66f2\n            en: Track One\n          artists: [Synctrol]\n          duration: 125\n`,
+    )
+    write(
+      join(dir, 'zh.md'),
+      `---\ntitle: \u4e2d\u6587\u4f5c\u54c1 ${i}\ndescription: \u63cf\u8ff0 ${i}\n---\n\n\u6b63\u6587 ${i}\n`,
+    )
+    if (i !== 1) {
+      write(
+        join(dir, 'en.md'),
+        `---\ntitle: Release ${i}\ndescription: Description ${i}\n---\n\nBody ${i}\n\n${
+          i === 2
+            ? '<OnlinePlayer type="youtube" link="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />'
+            : ''
+        }\n`,
+      )
+    }
+  }
+
+  for (let i = 1; i <= 5; i += 1) {
+    const slug = `n${i}`
+    const dir = join(content, 'news', slug)
+    write(
+      join(dir, 'content.yml'),
+      `type: news\nslug: ${slug}\ndate: 2026-02-0${i}\ntags: [release${i === 1 ? ', tour' : ''}]\ncover: ./assets/cover.png\n`,
+    )
+    writeBytes(join(dir, 'assets', 'cover.png'), Buffer.from(`news-${i}`))
+    write(
+      join(dir, 'zh.md'),
+      `---\ntitle: \u65b0\u95fb ${i}\ndescription: \u7b80\u4ecb ${i}\n---\n\n\u65b0\u95fb\u6b63\u6587 ${i}\n`,
+    )
+    write(
+      join(dir, 'en.md'),
+      `---\ntitle: News ${i}\ndescription: Summary ${i}\n---\n\nNews body ${i}\n`,
+    )
+  }
+
+  write(join(content, 'pages', 'about', 'content.yml'), 'type: page\nslug: about\n')
+  write(
+    join(content, 'pages', 'about', 'zh.md'),
+    `---\ntitle: \u5173\u4e8e\ndescription: \u5173\u4e8e\u6211\u4eec\n---\n\n\u5173\u4e8e\u6b63\u6587\n`,
+  )
+
+  return { root, sourceDir, configDir, destDir }
+}
+
+afterEach(() => {
+  for (const root of roots) rmSync(root, { recursive: true, force: true })
+  roots.length = 0
+})
+
+describe('single-URL localized compiler pipeline', () => {
+  it('builds one clean-URL page per entity with all locale variants', () => {
+    const site = makeSite()
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/',
+    })
+
+    expect(built.site.pages.map((page) => page.url.routePath).sort()).toEqual(
+      expect.arrayContaining([
+        '/',
+        '/releases/',
+        '/releases/r1/',
+        '/releases/r8/',
+        '/article/n1/',
+        '/news/',
+        '/news/tags/',
+        '/news/tags/release/',
+        '/about/',
+      ]),
+    )
+    expect(
+      built.site.pages.filter((page) => page.identity === 'home'),
+    ).toHaveLength(1)
+    expect(
+      built.site.pages.some((page) => /\/(zh|en)\//.test(page.url.routePath)),
+    ).toBe(false)
+
+    const r1 = built.site.pages.find((page) => page.identity === 'release:r1')!
+    expect(r1.locales.zh).toMatchObject({
+      title: '\u4e2d\u6587\u4f5c\u54c1 1',
+      isFallback: false,
+    })
+    expect(r1.locales.en).toMatchObject({
+      title: '\u4e2d\u6587\u4f5c\u54c1 1',
+      isFallback: true,
+      noindex: true,
+      bodyLocale: 'zh',
+    })
+
+    // Missing non-main locale does not produce an extra page or warning-only skip.
+    const warnings = built.site.diagnostics.filter(
+      (diagnostic) => diagnostic.code === 'LOCALE_FALLBACK',
+    )
+    expect(warnings.length).toBeGreaterThan(0)
+  })
+
+  it('builds localized page data, 7+1 home tiles, album palette/backdrop and feeds', () => {
+    const site = makeSite()
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/',
+    })
+    const assetSources = selectAssetPackageSources({
+      compiledPackages: built.compiledPackages,
+      packages: built.packages,
+      pages: built.site.pages,
+    })
+    const assetManifest = compileAssets({
+      packages: assetSources,
+      themeOptions: options,
+      configDir: site.configDir,
+      themeAssetsRoot: site.configDir,
+      themeAssetPaths: [],
+      base: '/',
+      destDir: site.destDir,
+    })
+
+    const dataFor = (identity: string): SynctrolPageData => {
+      const compiled = built.site.pages.find(
+        (page) => page.identity === identity,
+      )!
+      return buildPageDataForPage({
+        compiled,
+        allPages: built.site.pages,
+        packages: built.packages,
+        compiledPackages: built.compiledPackages,
+        assetManifest,
+        options,
+        definitions: built.definitions,
+      })
+    }
+
+    const home = dataFor('home')
+    expect(Object.keys(home.locales)).toEqual(['zh', 'en'])
+    expect(Object.keys(home.meta.locales)).toEqual(['zh', 'en'])
+    expect(home.meta.canonical).toBe('https://synctrol.com/')
+    expect(home.brand.logo).toMatch(/^\/assets\/global\/logo\./)
+    expect(home.brand.textBrand).toMatch(/^\/assets\/global\/text-brand\./)
+    expect(home.background.src).toMatch(/^\/assets\/global\/yoku\./)
+    expect(home.background.kind).toBe('video')
+    expect(home.palette).toEqual(options.palette)
+
+    const zhHome = home.locales.zh!
+    expect(zhHome.view.kind).toBe('home')
+    if (zhHome.view.kind === 'home') {
+      expect(zhHome.view.releases).toHaveLength(8)
+      expect(zhHome.view.releases.slice(0, 7).map((tile) => tile.title)).toEqual([
+        '专辑 8',
+        '专辑 7',
+        '专辑 6',
+        '专辑 5',
+        '专辑 4',
+        '专辑 3',
+        '专辑 2',
+      ])
+      expect(zhHome.view.releases[7]).toMatchObject({
+        isAllReleasesEntry: true,
+        title: '全部作品',
+        href: '/releases/',
+      })
+      expect(zhHome.view.latestRelease?.title).toBe('专辑 8')
+      expect(zhHome.view.news).toHaveLength(4)
+      expect(zhHome.view.news[0]?.title).toBe('新闻 5')
+      expect(zhHome.view.allNewsHref).toBe('/news/')
+    }
+    expect(zhHome.body[0]).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'text', text: '关于我们的正文。' }],
+    })
+    const enHome = home.locales.en!
+    expect(enHome.title).toBe('Synctrol')
+    if (enHome.view.kind === 'home') {
+      expect(enHome.view.releases[0]?.title).toBe('Album 8')
+      expect(enHome.view.latestRelease?.hint).toBe('2026 · Album 8')
+      expect(enHome.view.releases[7]?.title).toBe('All Releases')
+      expect(enHome.view.news[0]?.title).toBe('News 5')
+    }
+
+    const r1 = dataFor('release:r1')
+    expect(r1.palette).toEqual({
+      base: '#001B33',
+      surface: '#0E4A5C',
+      accent: '#7FB7C4',
+      highlight: '#D8EEF2',
+    })
+    expect(r1.album?.backdrop).toEqual({
+      src: expect.stringMatching(/^\/assets\/content\/release\/r1\/cover\./),
+      kind: 'image',
+    })
+    expect(r1.background.src).toBe(r1.album?.backdrop?.src)
+    expect(r1.album?.logo).toMatch(
+      /^\/assets\/content\/release\/r1\/logo\./,
+    )
+    const zhRelease = r1.locales.zh!
+    expect(zhRelease.view).toMatchObject({
+      kind: 'release-detail',
+      displayTitle: '专辑 1',
+      hint: '2026 · 专辑 1',
+    })
+    if (zhRelease.view.kind === 'release-detail') {
+      expect(zhRelease.view.book?.type).toBe('album')
+      if (zhRelease.view.book?.type === 'album') {
+        expect(zhRelease.view.book.title).toBe('专辑 1')
+        expect(zhRelease.view.book.discs[0]?.tracks[0]).toMatchObject({
+          title: '第一曲',
+          artists: ['Synctrol'],
+          durationLabel: '2:05',
+        })
+      }
+    }
+    const enRelease = r1.locales.en!
+    expect(enRelease.isFallback).toBe(true)
+    if (enRelease.view.kind === 'release-detail') {
+      expect(enRelease.view.displayTitle).toBe('Album 1')
+      expect(enRelease.view.hint).toBe('2026 · Album 1')
+    }
+
+    const r2 = dataFor('release:r2')
+    const usages = scanOnlinePlayers(r2.locales.en!.body)
+    expect(usages).toEqual([
+      {
+        type: 'youtube',
+        link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      },
+    ])
+
+    const releaseIndex = dataFor('release-index')
+    expect(releaseIndex.locales.zh!.view).toMatchObject({
+      kind: 'release-index',
+      collectionTitle: 'Releases',
+    })
+    if (releaseIndex.locales.zh!.view.kind === 'release-index') {
+      expect(releaseIndex.locales.zh!.view.tiles).toHaveLength(8)
+      expect(releaseIndex.locales.zh!.view.prevHref).toBeNull()
+    }
+
+    const newsIndex = dataFor('news-index')
+    if (newsIndex.locales.zh!.view.kind === 'news-index') {
+      expect(newsIndex.locales.zh!.view.items).toHaveLength(5)
+      expect(newsIndex.locales.zh!.view.items[0]?.tags[0]).toMatchObject({
+        key: 'release',
+        title: '作品发布',
+        href: '/news/tags/release/',
+      })
+    } else {
+      expect.unreachable('expected news-index view')
+    }
+
+    const about = dataFor('page:about')
+    expect(about.locales.zh!.view).toMatchObject({
+      kind: 'page-detail',
+      slug: 'about',
+      title: '关于',
+    })
+
+    const seoContent = buildSeoContentContext({
+      assetManifest,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      definitions: built.definitions,
+      options,
+    })
+    const emitted = emitSeoAndFeeds({
+      site: built.site,
+      options,
+      content: seoContent,
+      base: '/',
+    })
+    const fileNames = emitted.filesToWrite.map((file) => file.outputPath)
+    expect(fileNames).toEqual(
+      expect.arrayContaining([
+        'sitemap.xml',
+        'sitemap.zh.xml',
+        'sitemap.en.xml',
+        'rss.zh.xml',
+        'rss.en.xml',
+      ]),
+    )
+    const sitemapIndex = emitted.filesToWrite.find(
+      (file) => file.outputPath === 'sitemap.xml',
+    )!.contents
+    expect(sitemapIndex).toContain('https://synctrol.com/sitemap.zh.xml')
+    expect(sitemapIndex).toContain('https://synctrol.com/sitemap.en.xml')
+    const zhSitemap = emitted.filesToWrite.find(
+      (file) => file.outputPath === 'sitemap.zh.xml',
+    )!.contents
+    const enSitemap = emitted.filesToWrite.find(
+      (file) => file.outputPath === 'sitemap.en.xml',
+    )!.contents
+    expect(zhSitemap).not.toContain('/zh/')
+    expect(zhSitemap).toBe(enSitemap)
+    expect(zhSitemap).toContain('<loc>https://synctrol.com/releases/r1/</loc>')
+
+    const homeHead = emitted.headTagsByRoute.get('/')!
+    expect(
+      homeHead.some(
+        (tag) =>
+          tag.tag === 'link' &&
+          tag.attrs?.rel === 'alternate' &&
+          tag.attrs.hreflang === 'zh-CN' &&
+          tag.attrs.href === 'https://synctrol.com/',
+      ),
+    ).toBe(true)
+    expect(
+      homeHead.some(
+        (tag) =>
+          tag.attrs?.property === 'og:locale:alternate' &&
+          tag.attrs.content === 'en-US',
+      ),
+    ).toBe(true)
+
+    const zhRss = emitted.filesToWrite.find(
+      (file) => file.outputPath === 'rss.zh.xml',
+    )!.contents
+    expect(zhRss).toContain('<link>https://synctrol.com/releases/r1/</link>')
+    expect(zhRss).toContain('中文作品 1')
+    const enRss = emitted.filesToWrite.find(
+      (file) => file.outputPath === 'rss.en.xml',
+    )!.contents
+    expect(enRss).toContain('Release 2')
+    expect(enRss).not.toContain('Release 1')
+  })
+})

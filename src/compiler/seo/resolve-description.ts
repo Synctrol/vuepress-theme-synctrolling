@@ -10,5 +10,5 @@ export function resolvePageDescription(
 ): string {
   if (collectionCopy) return collectionCopy.description
   if (page.description && page.description.length > 0) return page.description
-  return resolveMultilanguage(options.seo.description, page.locale, options.mainLocale).text
+  return resolveMultilanguage(options.seo.description, options.mainLocale, options.mainLocale).text
 }

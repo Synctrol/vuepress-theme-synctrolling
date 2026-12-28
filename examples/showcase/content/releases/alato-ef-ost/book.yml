@@ -1,0 +1,246 @@
+type: album
+title:
+  zh: 'Alato "ef - a fairy tale of the two." ORIGINAL SOUNDTRACK'
+  en: 'Alato "ef - a fairy tale of the two." ORIGINAL SOUNDTRACK'
+copyright: '© minori · Data from CDCat (CC BY-SA 4.0)'
+credit:
+  catalogNumber: 'SW-049'
+album:
+  discs:
+    - title:
+        zh: 'Disc 1'
+        en: 'Disc 1'
+      tracks:
+        - title: 'Two, Only Two.'
+          artists: ['minori']
+          duration: 233
+        - title: 'eternal feather'
+          artists: ['天門']
+          duration: 301
+        - title: 'Snowly night.'
+          artists: ['minori']
+          duration: 123
+        - title: 'Church.'
+          artists: ['minori']
+          duration: 147
+        - title: 'Mysteric position.'
+          artists: ['minori']
+          duration: 103
+        - title: 'Dreaming Dreaming.'
+          artists: ['minori']
+          duration: 182
+        - title: 'Over night.'
+          artists: ['minori']
+          duration: 124
+        - title: 'A moon filled sky.'
+          artists: ['minori']
+          duration: 169
+        - title: 'Imagination.'
+          artists: ['minori']
+          duration: 167
+        - title: 'Morning air.'
+          artists: ['minori']
+          duration: 107
+        - title: 'Early childhood.'
+          artists: ['minori']
+          duration: 169
+        - title: 'Junior girl.'
+          artists: ['minori']
+          duration: 108
+        - title: 'Bad friend.'
+          artists: ['minori']
+          duration: 125
+        - title: 'Free and easy.'
+          artists: ['minori']
+          duration: 181
+        - title: 'Twilight.'
+          artists: ['minori']
+          duration: 122
+        - title: 'A wish.'
+          artists: ['minori']
+          duration: 125
+        - title: 'Sorrowful feather.'
+          artists: ['minori']
+          duration: 126
+        - title: 'Silent talk.'
+          artists: ['minori']
+          duration: 112
+        - title: 'Eye level.'
+          artists: ['minori']
+          duration: 123
+        - title: 'Hit Hit Hit.'
+          artists: ['minori']
+          duration: 82
+        - title: 'Boisterous.'
+          artists: ['minori']
+          duration: 72
+        - title: 'Hand with Hand.'
+          artists: ['minori']
+          duration: 77
+        - title: 'Walk around.'
+          artists: ['minori']
+          duration: 151
+        - title: 'Heart to Heart.'
+          artists: ['minori']
+          duration: 103
+        - title: 'Frailty feather.'
+          artists: ['minori']
+          duration: 125
+        - title: 'Tear.'
+          artists: ['minori']
+          duration: 128
+        - title: 'Start again.'
+          artists: ['minori']
+          duration: 98
+        - title: 'Warm color.'
+          artists: ['minori']
+          duration: 129
+        - title: 'Genuine.'
+          artists: ['minori']
+          duration: 75
+    - title:
+        zh: 'Disc 2'
+        en: 'Disc 2'
+      tracks:
+        - title: 'Good-bye my friend.'
+          artists: ['minori']
+          duration: 91
+        - title: 'Adult room.'
+          artists: ['minori']
+          duration: 154
+        - title: 'Stroll of puppy.'
+          artists: ['minori']
+          duration: 242
+        - title: 'Angel''s smile.'
+          artists: ['minori']
+          duration: 146
+        - title: 'Happy summer vacation.'
+          artists: ['minori']
+          duration: 106
+        - title: 'Soft ice cream !!'
+          artists: ['minori']
+          duration: 124
+        - title: 'Towering cloud in summer.'
+          artists: ['minori']
+          duration: 163
+        - title: 'Conversation like aquarium.'
+          artists: ['minori']
+          duration: 178
+        - title: 'Giraffe''s feelings.'
+          artists: ['minori']
+          duration: 165
+        - title: 'The last performance.'
+          artists: ['minori']
+          duration: 82
+        - title: 'emotional flutter'
+          artists: ['天門']
+          duration: 248
+        - title: 'Girl''s mask.'
+          artists: ['minori']
+          duration: 147
+        - title: 'After school in summer.'
+          artists: ['minori']
+          duration: 102
+        - title: 'Art and Art.'
+          artists: ['minori']
+          duration: 182
+        - title: 'It dances with the note.'
+          artists: ['minori']
+          duration: 174
+        - title: 'Nostalgic spectacle.'
+          artists: ['minori']
+          duration: 135
+        - title: 'Time spent with friends.'
+          artists: ['minori']
+          duration: 146
+        - title: 'Word that doesn''t reach.'
+          artists: ['minori']
+          duration: 142
+        - title: 'The beautiful one is here.'
+          artists: ['minori']
+          duration: 133
+        - title: 'The black truth.'
+          artists: ['minori']
+          duration: 179
+        - title: 'Revenge in the past.'
+          artists: ['minori']
+          duration: 319
+        - title: 'It is solved from the chain.'
+          artists: ['minori']
+          duration: 187
+        - title: 'Ringleader.'
+          artists: ['minori']
+          duration: 122
+        - title: 'Myself, another.'
+          artists: ['minori']
+          duration: 164
+        - title: 'The white truth.'
+          artists: ['minori']
+          duration: 156
+    - title:
+        zh: 'Disc 3'
+        en: 'Disc 3'
+      tracks:
+        - title: 'Clam night of summer.'
+          artists: ['minori']
+          duration: 250
+        - title: 'New winter.'
+          artists: ['minori']
+          duration: 232
+        - title: 'Winter when summer is expected.'
+          artists: ['minori']
+          duration: 173
+        - title: 'Regained time.'
+          artists: ['minori']
+          duration: 181
+        - title: 'The girl who doesn''t smile.'
+          artists: ['minori']
+          duration: 90
+        - title: 'To meet you someday.'
+          artists: ['minori']
+          duration: 202
+        - title: 'The sweet world.'
+          artists: ['minori']
+          duration: 126
+        - title: 'Angel''s stairs.'
+          artists: ['minori']
+          duration: 111
+        - title: 'Baby-sister song.'
+          artists: ['minori']
+          duration: 64
+        - title: 'Will.'
+          artists: ['minori']
+          duration: 175
+        - title: 'Imperfect answer.'
+          artists: ['minori']
+          duration: 188
+        - title: 'First step that realizes dream.'
+          artists: ['minori']
+          duration: 231
+        - title: 'A moon filled sky in Vn.'
+          artists: ['minori']
+          duration: 158
+        - title: 'Secret in the world.'
+          artists: ['minori']
+          duration: 139
+        - title: 'Christmas of summer.'
+          artists: ['minori']
+          duration: 155
+        - title: 'Stille Nache, heilige Nacht feat.S.Kuze.'
+          artists: ['minori']
+          duration: 130
+        - title: 'Bouquet.'
+          artists: ['minori']
+          duration: 210
+        - title: 'ever forever'
+          artists: ['天門']
+          duration: 302
+        - title: 'eternal feather (without vocals)'
+          artists: ['天門']
+          duration: 301
+        - title: 'emotional flutter (without vocals)'
+          artists: ['天門']
+          duration: 248
+        - title: 'ever forever (without vocals)'
+          artists: ['天門']
+          duration: 292

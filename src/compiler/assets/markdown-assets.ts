@@ -3,7 +3,7 @@ import { fail } from '../diagnostics.js'
 const MARKDOWN_LINK_RE =
   /!?\[(?:[^\]]*)\]\((?<target><[^>]+>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/g
 
-// Asset refs passed as component props, e.g. <NewAlbumReleased cover="./assets/x.png" />
+// Asset refs passed as component props, e.g. <Figure src="./assets/x.png" />
 const COMPONENT_ASSET_PROP_RE =
   /<[A-Z][\w]*(?:\s+[^>]*?)?\s[\w-]+\s*=\s*"(?<prop>(?:\.\.?\/|assets\/)[^"]*)"/g
 

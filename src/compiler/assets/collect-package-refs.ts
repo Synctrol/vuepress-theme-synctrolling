@@ -1,11 +1,7 @@
 import type { Book, CompiledContentPackage } from '../../shared/types.js'
 
-function isPackageRelativeSrc(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('./')
-}
-
-function isRelativeCoverRef(value: unknown): value is string {
-  return typeof value === 'string' && !/^https?:\/\//i.test(value)
+function isRelativeAssetRef(value: unknown): value is string {
+  return typeof value === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(value)
 }
 
 function pushUnique(target: string[], value: string): void {
@@ -13,25 +9,10 @@ function pushUnique(target: string[], value: string): void {
 }
 
 function collectFromBook(book: Book, target: string[]): void {
-  if (book.type === 'album') {
-    for (const cover of book.album.covers ?? []) {
-      if (isRelativeCoverRef(cover)) pushUnique(target, cover)
-    }
-    for (const link of book.album.links ?? []) {
-      const src = (link as { src?: unknown }).src
-      // audio_player (and any platform with src): only package-relative ./ refs
-      if (isPackageRelativeSrc(src)) pushUnique(target, src)
-    }
-    return
-  }
-
+  if (book.type !== 'gift') return
   for (const item of book.gift.items) {
     for (const cover of item.covers ?? []) {
-      if (isRelativeCoverRef(cover)) pushUnique(target, cover)
-    }
-    for (const link of item.links ?? []) {
-      const src = (link as { src?: unknown }).src
-      if (isPackageRelativeSrc(src)) pushUnique(target, src)
+      if (isRelativeAssetRef(cover)) pushUnique(target, cover)
     }
   }
 }
@@ -41,24 +22,20 @@ export function collectPackageDeclaredPaths(
 ): string[] {
   const paths: string[] = []
   const { manifest } = pkg
-  // Narrow ContentManifest before optional fields — Home has neither cover nor artwork.
-  if ('cover' in manifest && isRelativeCoverRef(manifest.cover)) {
+  if ('cover' in manifest && isRelativeAssetRef(manifest.cover)) {
     pushUnique(paths, manifest.cover)
   }
-  if (manifest.type === 'release' && isRelativeCoverRef(manifest.artwork)) {
-    pushUnique(paths, manifest.artwork)
-  }
-  if (pkg.book) {
-    collectFromBook(pkg.book, paths)
-  }
-  for (const album of Object.values(pkg.albumBySrc ?? {})) {
-    for (const cover of album.covers) {
-      if (isRelativeCoverRef(cover)) pushUnique(paths, cover)
+  if (manifest.type === 'release') {
+    if (isRelativeAssetRef(manifest.artwork)) {
+      pushUnique(paths, manifest.artwork)
+    }
+    if (isRelativeAssetRef(manifest.logo)) {
+      pushUnique(paths, manifest.logo)
+    }
+    if (isRelativeAssetRef(manifest.backdrop)) {
+      pushUnique(paths, manifest.backdrop)
     }
   }
-  for (const player of pkg.players ?? []) {
-    const src = (player as { src?: unknown }).src
-    if (isPackageRelativeSrc(src)) pushUnique(paths, src)
-  }
+  if (pkg.book) collectFromBook(pkg.book, paths)
   return paths
 }

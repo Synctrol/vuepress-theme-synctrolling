@@ -38,7 +38,7 @@ const lock = JSON.parse(readFileSync(resolve('package-lock.json'), 'utf8')) as {
 describe('publishable package.json', () => {
   it('uses approved public package metadata', () => {
     expect(pkg.name).toBe('vuepress-theme-synctrolling')
-    expect(pkg.version).toBe('0.3.0')
+    expect(pkg.version).toBe('0.2.0')
     expect(pkg.private).toBeUndefined()
     expect(pkg.type).toBe('module')
     expect(pkg.license).toBe('MIT')
@@ -70,7 +70,7 @@ describe('publishable package.json', () => {
 
   it('keeps source and post-build scripts split', () => {
     expect(pkg.scripts.build).toBe(
-      'tsc -p tsconfig.json && node scripts/copy-client-assets.mjs',
+      'node scripts/clean-dist.mjs && tsc -p tsconfig.json && node scripts/copy-client-assets.mjs',
     )
     expect(pkg.scripts['test:build-smoke']).toBe(
       'npm run build && node scripts/smoke-built-exports.mjs',
@@ -82,6 +82,8 @@ describe('publishable package.json', () => {
     expect(pkg.scripts['assert:pack']).toContain('assert-pack-contents')
     expect(pkg.scripts['assert:exports']).toContain('assert-exports-resolve')
     expect(pkg.scripts['test:consumer-smoke']).toContain('run-consumer-smoke')
+    expect(pkg.scripts['build:showcase']).toContain('vuepress build examples/showcase')
+    expect(pkg.scripts['test:showcase']).toContain('assert-showcase-build')
     expect(pkg.scripts.prepublishOnly).toContain('prepublish-check')
   })
 

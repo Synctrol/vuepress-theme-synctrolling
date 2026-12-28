@@ -1,10 +1,17 @@
+import { formatMessage } from '../shared/format-message.js'
+import { resolveMultilanguage } from '../shared/multilanguage.js'
 import type { ResolvedSynctrolThemeOptions } from '../shared/options.js'
 import type {
   CompiledPage,
+  CompiledPageLocale,
   ContentIdentity,
   GeneratedCollectionIdentity,
 } from '../shared/route-types.js'
-import type { LocaleKey, RouteContentPackage } from '../shared/types.js'
+import type {
+  ContentDefinitions,
+  LocaleKey,
+  RouteContentPackage,
+} from '../shared/types.js'
 import { encodeRouteSegment } from './path-suffix.js'
 import { buildUrlLayers } from './url-layers.js'
 
@@ -12,9 +19,9 @@ export interface CollectionCompileInput {
   detailPages: readonly CompiledPage[]
   packages: readonly RouteContentPackage[]
   options: ResolvedSynctrolThemeOptions
+  definitions: ContentDefinitions
   base: string
   localeKeys: readonly LocaleKey[]
-  declaredTags: readonly string[]
 }
 
 type CollectionContentType = 'release-collection' | 'news-collection'
@@ -48,51 +55,141 @@ function chunk(
   return chunks
 }
 
+function localeMessages(
+  options: ResolvedSynctrolThemeOptions,
+  locale: LocaleKey,
+) {
+  return (
+    options.locales[locale]?.messages ??
+    options.locales[options.mainLocale]!.messages
+  )
+}
+
+function localizedVariants(args: {
+  kind: 'release' | 'news' | 'news-tags' | 'news-tag'
+  page: number
+  tag?: string
+  options: ResolvedSynctrolThemeOptions
+  definitions: ContentDefinitions
+  localeKeys: readonly LocaleKey[]
+}): Record<LocaleKey, CompiledPageLocale> {
+  const { options, localeKeys } = args
+  const variants: Record<LocaleKey, CompiledPageLocale> = {}
+
+  for (const locale of localeKeys) {
+    const messages = localeMessages(options, locale)
+    const copyBlock =
+      args.kind === 'release'
+        ? options.seo.collections.release
+        : options.seo.collections.news
+    const baseTitle = resolveMultilanguage(
+      copyBlock.title,
+      locale,
+      options.mainLocale,
+    ).text
+    const description = resolveMultilanguage(
+      copyBlock.description,
+      locale,
+      options.mainLocale,
+    ).text
+
+    let title = baseTitle
+    if (args.kind === 'news-tag' && args.tag !== undefined) {
+      const tagDef = args.definitions.tags[args.tag]
+      if (tagDef === undefined) {
+        throw new Error(`Unknown tag in collection page: ${args.tag}`)
+      }
+      const tagTitle = resolveMultilanguage(
+        tagDef.title,
+        locale,
+        options.mainLocale,
+      ).text
+      const archiveTitle = formatMessage(messages.tagArchiveTitle, {
+        tag: tagTitle,
+        title: baseTitle,
+      })
+      title =
+        args.page <= 1
+          ? archiveTitle
+          : formatMessage(messages.paginatedTitle, {
+              title: archiveTitle,
+              page: args.page,
+            })
+    } else if (args.page > 1) {
+      title = formatMessage(messages.paginatedTitle, {
+        title: baseTitle,
+        page: args.page,
+      })
+    }
+
+    variants[locale] = {
+      title,
+      description,
+      isFallback: false,
+      isDraft: false,
+      noindex: false,
+      bodyLocale: locale,
+    }
+  }
+
+  return variants
+}
+
 function collectionPage(args: {
   identity: GeneratedCollectionIdentity
-  locale: LocaleKey
   contentType: CollectionContentType
   pathSuffix: string
   options: ResolvedSynctrolThemeOptions
+  definitions: ContentDefinitions
   base: string
+  localeKeys: readonly LocaleKey[]
   page: number
   pageCount: number
   itemIdentities: ContentIdentity[]
   tag?: string
 }): CompiledPage {
+  const kind =
+    args.contentType === 'release-collection'
+      ? 'release'
+      : args.identity === 'news-tags-index'
+        ? 'news-tags'
+        : args.tag !== undefined
+          ? 'news-tag'
+          : 'news'
+  const locales = localizedVariants({
+    kind,
+    page: args.page,
+    ...(args.tag === undefined ? {} : { tag: args.tag }),
+    options: args.options,
+    definitions: args.definitions,
+    localeKeys: args.localeKeys,
+  })
+  const main = locales[args.options.mainLocale]!
+
   const page: CompiledPage = {
     identity: args.identity,
-    locale: args.locale,
     contentType: args.contentType,
     url: buildUrlLayers({
-      locale: encodeRouteSegment(args.locale, 'locale'),
       pathSuffix: args.pathSuffix,
       base: args.base,
       siteUrl: args.options.siteUrl,
     }),
-    isFallback: false,
     isDraft: false,
     noindex: false,
-    bodyLocale: args.locale,
-    canonicalLocale: args.locale,
-    // Placeholder; Plan 10 resolves real titles from seo.collections + messages.
-    title: args.identity,
+    title: main.title,
+    locales,
     collection: {
       page: args.page,
       pageCount: args.pageCount,
       itemIdentities: args.itemIdentities,
     },
   }
-
-  if (args.tag !== undefined && page.collection !== undefined) {
-    page.collection.tag = args.tag
-  }
-
+  if (main.description !== undefined) page.description = main.description
+  if (args.tag !== undefined) page.collection!.tag = args.tag
   return page
 }
 
 function emitPaged(args: {
-  locale: LocaleKey
   identities: ContentIdentity[]
   pagination: number | false
   indexIdentity: GeneratedCollectionIdentity
@@ -101,7 +198,9 @@ function emitPaged(args: {
   pageSuffix: (page: number) => string
   contentType: CollectionContentType
   options: ResolvedSynctrolThemeOptions
+  definitions: ContentDefinitions
   base: string
+  localeKeys: readonly LocaleKey[]
   tag?: string
 }): CompiledPage[] {
   const chunks = chunk(args.identities, args.pagination)
@@ -109,11 +208,12 @@ function emitPaged(args: {
   const pages: CompiledPage[] = [
     collectionPage({
       identity: args.indexIdentity,
-      locale: args.locale,
       contentType: args.contentType,
       pathSuffix: args.indexSuffix,
       options: args.options,
+      definitions: args.definitions,
       base: args.base,
+      localeKeys: args.localeKeys,
       page: 1,
       pageCount,
       itemIdentities: chunks[0] ?? [],
@@ -125,11 +225,12 @@ function emitPaged(args: {
     pages.push(
       collectionPage({
         identity: args.pageIdentity(page),
-        locale: args.locale,
         contentType: args.contentType,
         pathSuffix: args.pageSuffix(page),
         options: args.options,
+        definitions: args.definitions,
         base: args.base,
+        localeKeys: args.localeKeys,
         page,
         pageCount,
         itemIdentities: chunks[page - 1] ?? [],
@@ -144,8 +245,7 @@ function emitPaged(args: {
 export function compileCollectionRoutes(
   input: CollectionCompileInput,
 ): CompiledPage[] {
-  const { options, base, localeKeys } = input
-  // Plan 01 assertRouteSegment alone is not VuePress-safe; gate + encode here.
+  const { options, definitions, base, localeKeys } = input
   const releaseSegment = encodeRouteSegment(
     options.release.urlSegment,
     'options.release.urlSegment',
@@ -162,98 +262,99 @@ export function compileCollectionRoutes(
   const releases = sortPackages(
     input.packages.filter((pkg) => pkg.type === 'release'),
   )
-  const news = sortPackages(input.packages.filter((pkg) => pkg.type === 'news'))
+  const news = sortPackages(
+    input.packages.filter((pkg) => pkg.type === 'news'),
+  )
+  const visible = new Set(
+    input.detailPages.map((page) => page.identity as string),
+  )
   const pages: CompiledPage[] = []
 
-  for (const locale of localeKeys) {
-    const visible = new Set(
-      input.detailPages
-        .filter((page) => page.locale === locale)
-        .map((page) => page.identity as string),
+  if (options.release.index.enabled) {
+    const identities = releases
+      .map((pkg) => `release:${pkg.slug}` as ContentIdentity)
+      .filter((identity) => visible.has(identity))
+
+    pages.push(
+      ...emitPaged({
+        identities,
+        pagination: options.release.index.pagination,
+        indexIdentity: 'release-index',
+        pageIdentity: (page) => `release-page:${page}`,
+        indexSuffix: `/${releaseSegment}/`,
+        pageSuffix: (page) => `/${releaseSegment}/page/${page}/`,
+        contentType: 'release-collection',
+        options,
+        definitions,
+        base,
+        localeKeys,
+      }),
     )
+  }
 
-    if (options.release.index.enabled) {
-      const identities = releases
-        .map((pkg) => `release:${pkg.slug}` as ContentIdentity)
-        .filter((identity) => visible.has(identity))
+  const visibleNews = news.filter((pkg) => visible.has(`news:${pkg.slug}`))
 
-      pages.push(
-        ...emitPaged({
-          locale,
-          identities,
-          pagination: options.release.index.pagination,
-          indexIdentity: 'release-index',
-          pageIdentity: (page) => `release-page:${page}`,
-          indexSuffix: `/${releaseSegment}/`,
-          pageSuffix: (page) => `/${releaseSegment}/page/${page}/`,
-          contentType: 'release-collection',
-          options,
-          base,
-        }),
-      )
-    }
+  if (options.news.index.enabled) {
+    pages.push(
+      ...emitPaged({
+        identities: visibleNews.map(
+          (pkg) => `news:${pkg.slug}` as ContentIdentity,
+        ),
+        pagination: options.news.index.pagination,
+        indexIdentity: 'news-index',
+        pageIdentity: (page) => `news-page:${page}`,
+        indexSuffix: `/${newsSegment}/`,
+        pageSuffix: (page) => `/${newsSegment}/page/${page}/`,
+        contentType: 'news-collection',
+        options,
+        definitions,
+        base,
+        localeKeys,
+      }),
+    )
+  }
 
-    const visibleNews = news.filter((pkg) => visible.has(`news:${pkg.slug}`))
+  if (options.news.tags.index.enabled) {
+    pages.push(
+      collectionPage({
+        identity: 'news-tags-index',
+        contentType: 'news-collection',
+        pathSuffix: `/${newsSegment}/${tagsSegment}/`,
+        options,
+        definitions,
+        base,
+        localeKeys,
+        page: 1,
+        pageCount: 1,
+        itemIdentities: [],
+      }),
+    )
+  }
 
-    if (options.news.index.enabled) {
-      pages.push(
-        ...emitPaged({
-          locale,
-          identities: visibleNews.map(
-            (pkg) => `news:${pkg.slug}` as ContentIdentity,
-          ),
-          pagination: options.news.index.pagination,
-          indexIdentity: 'news-index',
-          pageIdentity: (page) => `news-page:${page}`,
-          indexSuffix: `/${newsSegment}/`,
-          pageSuffix: (page) => `/${newsSegment}/page/${page}/`,
-          contentType: 'news-collection',
-          options,
-          base,
-        }),
-      )
-    }
+  for (const tag of Object.keys(definitions.tags)) {
+    const identities = visibleNews
+      .filter((pkg) => pkg.tags.includes(tag))
+      .map((pkg) => `news:${pkg.slug}` as ContentIdentity)
+    if (identities.length === 0) continue
 
-    if (options.news.tags.index.enabled) {
-      pages.push(
-        collectionPage({
-          identity: 'news-tags-index',
-          locale,
-          contentType: 'news-collection',
-          pathSuffix: `/${newsSegment}/${tagsSegment}/`,
-          options,
-          base,
-          page: 1,
-          pageCount: 1,
-          itemIdentities: [],
-        }),
-      )
-    }
-
-    for (const tag of input.declaredTags) {
-      const identities = visibleNews
-        .filter((pkg) => pkg.tags.includes(tag))
-        .map((pkg) => `news:${pkg.slug}` as ContentIdentity)
-      if (identities.length === 0) continue
-
-      const encoded = encodeRouteSegment(tag, 'tag')
-      pages.push(
-        ...emitPaged({
-          locale,
-          identities,
-          pagination: options.news.index.pagination,
-          indexIdentity: `news-tag:${tag}`,
-          pageIdentity: (page) => `news-tag:${tag}:page:${page}`,
-          indexSuffix: `/${newsSegment}/${tagsSegment}/${encoded}/`,
-          pageSuffix: (page) =>
-            `/${newsSegment}/${tagsSegment}/${encoded}/page/${page}/`,
-          contentType: 'news-collection',
-          options,
-          base,
-          tag,
-        }),
-      )
-    }
+    const encoded = encodeRouteSegment(tag, 'tag')
+    pages.push(
+      ...emitPaged({
+        identities,
+        pagination: options.news.index.pagination,
+        indexIdentity: `news-tag:${tag}`,
+        pageIdentity: (page) => `news-tag:${tag}:page:${page}`,
+        indexSuffix: `/${newsSegment}/${tagsSegment}/${encoded}/`,
+        pageSuffix: (page) =>
+          `/${newsSegment}/${tagsSegment}/${encoded}/page/${page}/`,
+        contentType: 'news-collection',
+        options,
+        definitions,
+        base,
+        localeKeys,
+        tag,
+      }),
+    )
   }
 
   return pages

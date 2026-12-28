@@ -1,30 +1,30 @@
-import type { InjectionKey, Ref } from 'vue'
+import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { ClientSynctrolThemeOptions } from '../../shared/client-options.js'
-import type { LocaleKey } from '../../shared/types.js'
-import type { PageIdentity } from '../../shared/route-types.js'
+import type {
+  LocalizedPageVariant,
+  SynctrolPageData,
+} from '../../shared/page-data.js'
+import type { LocaleKey, LocaleMessages } from '../../shared/types.js'
 
-export interface LocaleAlternateLink {
-  locale: LocaleKey
-  label: string
-  href: string
-}
-
-export interface SynctrolShellContext {
-  locale: LocaleKey
-  identity: PageIdentity | string
-  publicPath: string
-  base: string
-  drawerOpen: boolean
-  setDrawerOpen: (open: boolean) => void
-  localeAlternates: LocaleAlternateLink[]
+export interface SynctrolClientContext {
+  theme: ClientSynctrolThemeOptions
+  locale: Ref<LocaleKey>
+  localeKeys: string[]
+  setLocale(locale: LocaleKey): void
+  messages: ComputedRef<LocaleMessages>
+  lang: ComputedRef<string>
+  data: ComputedRef<SynctrolPageData | undefined>
+  variant: ComputedRef<LocalizedPageVariant | undefined>
+  isNotFound: ComputedRef<boolean>
+  base: ComputedRef<string>
+  routePath: ComputedRef<string>
+  drawerOpen: Ref<boolean>
+  setDrawerOpen(open: boolean): void
+  formatDate(date: string): string
 }
 
 export const SYNCTROL_THEME_OPTIONS_KEY: InjectionKey<ClientSynctrolThemeOptions> =
   Symbol('synctrol-theme-options')
 
-export const SYNCTROL_SHELL_CONTEXT_KEY: InjectionKey<SynctrolShellContext> =
-  Symbol('synctrol-shell-context')
-
-export const SYNCTROL_DRAWER_OPEN_KEY: InjectionKey<Ref<boolean>> = Symbol(
-  'synctrol-drawer-open',
-)
+export const SYNCTROL_CONTEXT_KEY: InjectionKey<SynctrolClientContext> =
+  Symbol('synctrol-context')

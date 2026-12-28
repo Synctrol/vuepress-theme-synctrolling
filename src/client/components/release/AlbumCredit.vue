@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  normalizeAlbumSrc,
-  useReleasePage,
-} from './release-context.js'
+import { useSynctrol } from '../../composables/useSynctrol.js'
 import type { BookCreditKey } from '../../../shared/types.js'
 
 const CREDIT_ORDER: Array<
@@ -19,23 +16,20 @@ const CREDIT_ORDER: Array<
   ['specialThanks', 'creditSpecialThanks'],
 ]
 
-const props = defineProps<{ src: string }>()
-const context = useReleasePage()
-const album = computed(() =>
-  context?.albumBySrc[normalizeAlbumSrc(props.src)],
-)
-const credit = computed(() => album.value?.credit)
-const copyright = computed(() => album.value?.copyright)
-const releaseDate = computed(() => context?.date)
+const context = useSynctrol()
+const view = computed(() => {
+  const current = context.variant.value?.view
+  return current?.kind === 'release-detail' ? current : undefined
+})
+const book = computed(() => view.value?.book)
+const credit = computed(() => book.value?.credit)
+const copyright = computed(() => book.value?.copyright)
+const releaseDate = computed(() => view.value?.date)
 const rows = computed(() =>
   credit.value
     ? CREDIT_ORDER.filter(([key]) => credit.value![key] !== undefined)
     : [],
 )
-
-if (context && !album.value) {
-  console.warn(`AlbumCredit: no album metadata for src "${props.src}"`)
-}
 
 function values(key: BookCreditKey): string[] {
   const entry = credit.value?.[key]
@@ -50,14 +44,14 @@ function values(key: BookCreditKey): string[] {
     class="syn-album-section syn-album-credit"
     data-testid="album-credit"
   >
-    <h2>{{ context!.messages.credits }}</h2>
+    <h2>{{ context.messages.value.credits }}</h2>
     <dl>
       <div
         v-if="releaseDate"
         class="syn-album-credit__row"
         data-testid="credit-row"
       >
-        <dt>{{ context!.messages.creditReleaseDate }}</dt>
+        <dt>{{ context.messages.value.creditReleaseDate }}</dt>
         <dd>
           <span class="syn-album-credit__value" data-testid="credit-value">{{
             releaseDate
@@ -66,20 +60,19 @@ function values(key: BookCreditKey): string[] {
       </div>
       <template v-for="[key, labelKey] in rows" :key="key">
         <div class="syn-album-credit__row" data-testid="credit-row">
-          <dt>{{ context!.messages[labelKey] }}</dt>
+          <dt>{{ context.messages.value[labelKey] }}</dt>
           <dd>
             <span
               v-for="(value, index) in values(key)"
               :key="index"
               class="syn-album-credit__value"
               data-testid="credit-value"
-              >{{ value }}</span
-            >
+            >{{ value }}</span>
           </dd>
         </div>
       </template>
       <div v-if="copyright" class="syn-album-credit__row" data-testid="credit-row">
-        <dt>{{ context!.messages.creditCopyright }}</dt>
+        <dt>{{ context.messages.value.creditCopyright }}</dt>
         <dd>
           <span class="syn-album-credit__value" data-testid="credit-value">{{
             copyright

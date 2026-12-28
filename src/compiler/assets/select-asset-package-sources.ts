@@ -10,8 +10,7 @@ import { collectPackageDeclaredPaths } from './collect-package-refs.js'
 
 /**
  * Build asset package sources only for packages that contribute published
- * pages (Plan 03 availability). Skipped drafts never enter hash/write/raw-HTML
- * checks. Locale Markdown is limited to body locales actually rendered.
+ * pages. Locale Markdown is limited to body locales actually rendered.
  */
 export function selectAssetPackageSources(input: {
   compiledPackages: readonly CompiledContentPackage[]
@@ -27,7 +26,9 @@ export function selectAssetPackageSources(input: {
       locales = new Set()
       bodyLocalesByIdentity.set(page.identity, locales)
     }
-    locales.add(page.bodyLocale)
+    for (const variant of Object.values(page.locales)) {
+      locales.add(variant.bodyLocale)
+    }
   }
 
   const routedByIdentity = new Map(

@@ -44,8 +44,14 @@ assert.doesNotMatch(clientJs, /BackgroundSurface/)
 assert.doesNotMatch(clientJs, /^\s*export\b[^;]*\.vue/m)
 
 const tokensCss = read(dist('client', 'styles', 'tokens.css'))
-assert.match(tokensCss, /--syn-font-display/)
-assert.match(tokensCss, /Archivo Black/)
+assert.match(tokensCss, /--palette-base/)
+assert.match(tokensCss, /color-scheme: dark/)
+assert.match(tokensCss, /Plus Jakarta Sans/)
+assert.doesNotMatch(tokensCss, /Archivo Black/)
+assert.ok(
+  existsSync(dist('client', 'styles', 'components.css')),
+  'dist/client/styles/components.css must be copied',
+)
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 assert.equal(pkg.exports['./styles.css'], './dist/client/styles/tokens.css')

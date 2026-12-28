@@ -5,6 +5,8 @@ import {
   SYNCTROL_TAB_PANEL_ACTIVE_KEY,
 } from './tabs-context.js'
 
+defineOptions({ name: 'TabPanel' })
+
 const props = defineProps<{ label: string }>()
 
 const context = inject(SYNCTROL_TABS_CONTEXT_KEY, null)

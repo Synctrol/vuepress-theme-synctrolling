@@ -1,14 +1,13 @@
 import type { LocaleKey, RouteContentPackage } from '../shared/types.js'
 import type { SynctrolDiagnostic } from './diagnostics.js'
 
-export type LocalePublishKind = 'publish' | 'fallback'
-
 export interface LocaleAvailability {
-  kind: LocalePublishKind
-  bodyLocale: LocaleKey
-  isDraft: boolean
   title: string
   description?: string
+  isFallback: boolean
+  isDraft: boolean
+  noindex: boolean
+  bodyLocale: LocaleKey
 }
 
 export interface PackageAvailabilityResult {
@@ -28,16 +27,17 @@ export function publishedAvailability(
   markdown: { title: string; description?: string; draft: boolean },
   manifestDraft: boolean,
 ): LocaleAvailability {
-  const availability: LocaleAvailability = {
-    kind: 'publish',
-    bodyLocale: locale,
-    isDraft: markdown.draft || manifestDraft,
+  const isDraft = markdown.draft || manifestDraft
+  return {
     title: markdown.title,
+    ...(markdown.description === undefined
+      ? {}
+      : { description: markdown.description }),
+    isFallback: false,
+    isDraft,
+    noindex: isDraft,
+    bodyLocale: locale,
   }
-  if (markdown.description !== undefined) {
-    availability.description = markdown.description
-  }
-  return availability
 }
 
 export function fallbackAvailability(
@@ -45,19 +45,14 @@ export function fallbackAvailability(
   main: { title: string; description?: string },
   isDraft: boolean,
 ): LocaleAvailability {
-  const availability: LocaleAvailability = {
-    kind: 'fallback',
-    bodyLocale: mainLocale,
-    // A fallback renders the main-locale body, so it inherits that body's
-    // draft state; otherwise showDrafts would publish an indexable fallback
-    // of a draft source.
-    isDraft,
+  return {
     title: main.title,
+    ...(main.description === undefined ? {} : { description: main.description }),
+    isFallback: true,
+    isDraft,
+    noindex: true,
+    bodyLocale: mainLocale,
   }
-  if (main.description !== undefined) {
-    availability.description = main.description
-  }
-  return availability
 }
 
 export function isLocaleUsable(
@@ -121,7 +116,7 @@ export function decidePackageAvailability(
     diagnostics.push({
       severity: 'warning',
       code: 'LOCALE_FALLBACK',
-      message: `Generating fallback page for locale "${locale}" from "${ctx.mainLocale}"`,
+      message: `Using fallback content for locale "${locale}" from "${ctx.mainLocale}"`,
       path: pkg.dir,
     })
     locales[locale] = fallbackAvailability(

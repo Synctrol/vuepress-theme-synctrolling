@@ -7,7 +7,8 @@ const keys = Object.keys(enMessages) as Array<keyof LocaleMessages>
 describe('default locale messages', () => {
   it('exports complete chinese and english catalogs with the same keys', () => {
     expect(Object.keys(zhMessages).sort()).toEqual(keys.sort())
-    expect(keys).toHaveLength(46)
+    expect(keys).toHaveLength(Object.keys(zhMessages).length)
+    expect(keys).toHaveLength(42)
   })
 
   it('uses the approved english translation-unavailable copy', () => {
@@ -23,7 +24,8 @@ describe('default locale messages', () => {
     expect(zhMessages.disc).toBe('第 {number} 碟')
     expect(zhMessages.track).toBe('第 {number} 曲')
     expect(zhMessages.covers).toBe('封面')
-    expect(zhMessages.platformLinks).toBe('收听与获取')
+    expect(zhMessages.gifts).toBe('周边')
+    expect(zhMessages.giftItems).toBe('周边清单')
     expect(zhMessages.readMore).toBe('阅读更多')
     expect(zhMessages.emptyReleases).toBe('暂无作品')
     expect(zhMessages.emptyNews).toBe('暂无新闻')
@@ -31,7 +33,6 @@ describe('default locale messages', () => {
     expect(enMessages.notFoundTitle).toBe('PAGE NOT FOUND')
     expect(zhMessages.notFoundBackHome).toBe('返回首页')
     expect(enMessages.notFoundBackHome).toBe('BACK TO HOME')
-    expect(zhMessages.previewSectionTitle).toBe('试听')
     expect(zhMessages.credits).toBe('幕后')
     expect(enMessages.credits).toBe('Credits')
     expect(zhMessages.creditCopyright).toBe('版权')
@@ -49,9 +50,24 @@ describe('default locale messages', () => {
     expect(zhMessages.creditSpecialThanks).toBe('特别鸣谢')
   })
 
-  it('drops the retired return-to-releases, authors and tracklist messages', () => {
-    expect('returnToReleases' in zhMessages).toBe(false)
-    expect('authors' in zhMessages).toBe(false)
-    expect('tracklist' in zhMessages).toBe(false)
+  it('drops retired audio, theme, platform and legacy messages', () => {
+    for (const key of [
+      'returnToReleases',
+      'authors',
+      'tracklist',
+      'light',
+      'dark',
+      'auto',
+      'themeModeAnnouncement',
+      'soundOn',
+      'soundOff',
+      'musicOn',
+      'musicOff',
+      'platformLinks',
+      'previewSectionTitle',
+    ]) {
+      expect(key in zhMessages).toBe(false)
+      expect(key in enMessages).toBe(false)
+    }
   })
 })

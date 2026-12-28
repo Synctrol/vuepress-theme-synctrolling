@@ -1,5 +1,4 @@
-import type { CompiledAlbumMetadata } from '../release/types.js'
-import type { ContentDefinitions } from '../types.js'
+import type { Book, ContentDefinitions } from '../types.js'
 
 export interface SeoAssetContext {
   defaultImageAbsoluteUrl: string
@@ -10,7 +9,7 @@ export interface SeoAssetContext {
 export interface SeoContentContext {
   assets: SeoAssetContext
   definitions: ContentDefinitions
-  albumByPackagePath: ReadonlyMap<string, CompiledAlbumMetadata>
+  bookByPackagePath: ReadonlyMap<string, Book>
   dateByPackagePath: ReadonlyMap<string, string>
   updatedByPackagePath: ReadonlyMap<string, string>
 }
