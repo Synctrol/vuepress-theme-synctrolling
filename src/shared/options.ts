@@ -1,4 +1,5 @@
 import { enMessages, zhMessages } from './messages.js'
+import { defaultDateFormat } from './format-calendar-date.js'
 import {
   assertRouteSegment,
   validateThemeOptions,
@@ -291,7 +292,9 @@ export function resolveThemeOptions(
     locales[key] = {
       lang: locale.lang,
       label: locale.label,
-      dateFormat: { ...(locale.dateFormat ?? { dateStyle: 'long' }) },
+      dateFormat: {
+        ...(locale.dateFormat ?? defaultDateFormat(locale.lang)),
+      },
       messages: resolveMessages(key, locale.messages),
     }
   }

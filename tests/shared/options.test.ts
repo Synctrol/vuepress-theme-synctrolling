@@ -497,7 +497,16 @@ describe('resolveThemeOptions', () => {
     expect(options.locales.zh.messages.draft).toBe('未发布')
     expect(options.locales.zh.messages.emptyNews).toBe(zhMessages.emptyNews)
     expect(options.locales.en.messages).toEqual(enMessages)
-    expect(options.locales.zh.dateFormat).toEqual({ dateStyle: 'long' })
+    expect(options.locales.zh.dateFormat).toEqual({
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+    expect(options.locales.en.dateFormat).toEqual({
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
   })
 
   it('ignores undefined built-in message overrides', () => {

@@ -271,7 +271,7 @@ export default defineUserConfig({
 | --- | --- | --- |
 | `siteUrl` | 必填 | 无路径、无查询、无 hash、无尾斜杠的绝对 `http:` / `https:` origin |
 | `mainLocale` | 必填 | 主语言 key，必须出现在 `locales` 中 |
-| `locales` | 必填 | 每项 `{ lang, label, messages?, dateFormat? }`；`zh` / `en` 可部分覆盖内置文案，其他 key 需完整 `LocaleMessages` |
+| `locales` | 必填 | 每项 `{ lang, label, messages?, dateFormat? }`；`zh` / `en` 可部分覆盖内置文案，其他 key 需完整 `LocaleMessages`；默认英文日期 `Dec 28, 2026`、中文日期 `2026年12月28日`，可用 `dateFormat` 覆盖 |
 | `palette` | 必填 | 全局四色调色板 `base / surface / accent / highlight` |
 | `brand` | 必填 | `{ logo, mobileLogo, textBrand }` 图片资产路径（相对配置目录） |
 | `background` | 必填 | `{ src, credits? }`；`src` 可为视频 / GIF / 图片路径（相对配置目录） |

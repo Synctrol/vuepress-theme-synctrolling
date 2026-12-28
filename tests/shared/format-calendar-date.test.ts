@@ -17,6 +17,11 @@ describe('formatCalendarDate', () => {
     ).toBe('Aug 11, 2026')
   })
 
+  it('uses abbreviated English months and numeric Chinese dates by default', () => {
+    expect(formatCalendarDate('2026-12-28', 'en-US')).toBe('Dec 28, 2026')
+    expect(formatCalendarDate('2026-12-28', 'zh-CN')).toBe('2026年12月28日')
+  })
+
   it('returns input for invalid calendar strings', () => {
     expect(formatCalendarDate('not-a-date', 'en-US')).toBe('not-a-date')
   })
