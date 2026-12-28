@@ -196,6 +196,13 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
         ? {}
         : { credits: theme.background.credits }),
     },
+    globalBackground: {
+      src: '/assets/global/yoku.hash.mp4',
+      kind: 'video',
+      ...(theme.background.credits === undefined
+        ? {}
+        : { credits: theme.background.credits }),
+    },
     meta: {
       canonical: 'https://synctrol.com/',
       locales: {

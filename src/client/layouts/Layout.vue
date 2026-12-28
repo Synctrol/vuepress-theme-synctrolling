@@ -106,6 +106,9 @@ const fallbackBackground = computed<PageBackground>(() => ({
 const activeBackground = computed<PageBackground>(
   () => data.value?.background ?? fallbackBackground.value,
 )
+const globalBackground = computed<PageBackground>(
+  () => data.value?.globalBackground ?? fallbackBackground.value,
+)
 const isHome = computed(() => data.value?.contentType === 'home')
 const isAlbum = computed(
   () =>
@@ -182,8 +185,8 @@ onBeforeUnmount(() => {
   >
     <MediaBackground
       :background="activeBackground"
+      :global-background="globalBackground"
       :scroll-veil="isHome || isAlbum"
-      :page-key="routePath"
     />
     <SideRail />
     <AlbumBrandSlot v-if="isAlbum" />

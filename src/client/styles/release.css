@@ -82,7 +82,7 @@
   margin: 12px 0 10px;
   font-size: clamp(1.5rem, 9cqi, 5.5rem);
   font-weight: var(--fw-display);
-  line-height: 0.96;
+  line-height: 1.15;
   letter-spacing: 0.02em;
   overflow-wrap: break-word;
   text-wrap: balance;

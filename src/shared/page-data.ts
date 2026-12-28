@@ -240,6 +240,8 @@ export interface SynctrolPageData {
   palette: Palette4
   brand: PageBrand
   background: PageBackground
+  /** Persistent site-wide background (never replaced by album backdrops). */
+  globalBackground: PageBackground
   meta: PageMeta
   locales: Record<LocaleKey, LocalizedPageVariant>
   contentAssets: Record<string, string>

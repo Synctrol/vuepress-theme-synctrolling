@@ -3,34 +3,45 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PageBackground } from '../../shared/page-data.js'
 import { computeVeilOpacity } from '../media/veil.js'
 
-interface BackgroundLayer {
+interface OverlayLayer {
   id: number
-  key: string
   background: PageBackground
   state: 'entering' | 'active' | 'leaving'
 }
 
 const props = defineProps<{
   background: PageBackground
+  globalBackground: PageBackground
   scrollVeil: boolean
-  pageKey: string
 }>()
 
 const reducedMotion = ref(false)
 const scrollTop = ref(0)
 const viewportHeight = ref(0)
-const layers = ref<BackgroundLayer[]>([
-  {
-    id: 0,
-    key: props.pageKey,
-    background: { ...props.background },
-    state: 'active',
-  },
-])
-let nextLayerId = 1
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
+
+function copyBackground(background: PageBackground): PageBackground {
+  return { ...background }
+}
+
+const hasOverlay = computed(
+  () => props.background.src !== props.globalBackground.src,
+)
+
+let nextOverlayId = 0
+const overlayLayers = ref<OverlayLayer[]>(
+  hasOverlay.value
+    ? [
+        {
+          id: nextOverlayId++,
+          background: copyBackground(props.background),
+          state: 'active',
+        },
+      ]
+    : [],
+)
 
 function schedule(callback: () => void, delay: number): void {
   timers.push(setTimeout(callback, delay))
@@ -39,6 +50,12 @@ function schedule(callback: () => void, delay: number): void {
 function clearTimers(): void {
   for (const timer of timers) clearTimeout(timer)
   timers.length = 0
+}
+
+function removeLeavingOverlays(): void {
+  overlayLayers.value = overlayLayers.value.filter(
+    (layer) => layer.state !== 'leaving',
+  )
 }
 
 function updateViewport(): void {
@@ -71,55 +88,79 @@ onBeforeUnmount(() => {
   mediaQuery?.removeEventListener('change', onMediaQueryChange)
 })
 
-function removeLeavingLayers(): void {
-  layers.value = layers.value.filter((layer) => layer.state !== 'leaving')
-}
-
 watch(
-  () => [props.background.src, props.pageKey] as const,
-  ([src, key]) => {
-    const top = layers.value[layers.value.length - 1]
-    if (top !== undefined && top.background.src === src && top.key === key) {
+  () =>
+    [
+      props.background.src,
+      props.background.kind,
+      props.globalBackground.src,
+    ] as const,
+  ([src, , globalSrc]) => {
+    const overlayActive = src !== globalSrc
+    const top = overlayLayers.value[overlayLayers.value.length - 1]
+
+    if (!overlayActive) {
+      if (overlayLayers.value.length === 0) return
+      clearTimers()
+      if (reducedMotion.value) {
+        overlayLayers.value = []
+        return
+      }
+      for (const layer of overlayLayers.value) layer.state = 'leaving'
+      schedule(removeLeavingOverlays, 760)
       return
     }
+
+    if (
+      top !== undefined &&
+      top.background.src === src &&
+      top.state !== 'leaving'
+    ) {
+      return
+    }
+
     clearTimers()
-    const nextLayer: BackgroundLayer = {
-      id: nextLayerId++,
-      key,
-      background: { ...props.background },
+    const next: OverlayLayer = {
+      id: nextOverlayId++,
+      background: copyBackground(props.background),
       state: reducedMotion.value ? 'active' : 'entering',
     }
     if (reducedMotion.value) {
-      layers.value = [nextLayer]
+      overlayLayers.value = [next]
       return
     }
-    for (const layer of layers.value) layer.state = 'leaving'
-    layers.value.push(nextLayer)
+    for (const layer of overlayLayers.value) layer.state = 'leaving'
+    overlayLayers.value.push(next)
     schedule(() => {
-      const created = layers.value.find((layer) => layer.id === nextLayer.id)
+      const created = overlayLayers.value.find((layer) => layer.id === next.id)
       if (created !== undefined) created.state = 'active'
     }, 30)
-    schedule(removeLeavingLayers, 760)
+    schedule(removeLeavingOverlays, 760)
   },
 )
 
-function onLayerError(failed: BackgroundLayer): void {
-  if (!warnedSrc.has(failed.background.src)) {
-    warnedSrc.add(failed.background.src)
-    console.warn(
-      `[vuepress-theme-synctrolling] background media failed to load: ${failed.background.src}`,
-    )
-  }
-  const rest = layers.value.filter((layer) => layer.id !== failed.id)
-  if (rest.length === 0) {
-    layers.value = rest
-    return
-  }
-  const previous = rest[rest.length - 1]!
-  previous.state = 'active'
-  layers.value = rest
+function warnOnce(src: string): void {
+  if (warnedSrc.has(src)) return
+  warnedSrc.add(src)
+  console.warn(
+    `[vuepress-theme-synctrolling] background media failed to load: ${src}`,
+  )
+}
+
+function onGlobalError(): void {
+  warnOnce(props.globalBackground.src)
+}
+
+function onOverlayError(failed: OverlayLayer): void {
+  warnOnce(failed.background.src)
+  const remaining = overlayLayers.value.filter(
+    (layer) => layer.id !== failed.id,
+  )
+  const previous = remaining[remaining.length - 1]
+  if (previous !== undefined) previous.state = 'active'
+  overlayLayers.value = remaining
   clearTimers()
-  schedule(removeLeavingLayers, 760)
+  schedule(removeLeavingOverlays, 760)
 }
 
 const veilOpacity = computed(() =>
@@ -133,10 +174,31 @@ const veilOpacity = computed(() =>
 
 <template>
   <div class="syn-media-background" aria-hidden="true">
+    <div class="syn-bg-layer syn-bg-global is-active">
+      <video
+        v-if="globalBackground.kind === 'video'"
+        class="syn-bg-media"
+        :src="globalBackground.src"
+        :autoplay="!reducedMotion"
+        muted
+        loop
+        playsinline
+        preload="metadata"
+        @error="onGlobalError"
+      />
+      <img
+        v-else
+        class="syn-bg-media"
+        :src="globalBackground.src"
+        alt=""
+        @error="onGlobalError"
+      />
+    </div>
+
     <div
-      v-for="layer in layers"
+      v-for="layer in overlayLayers"
       :key="layer.id"
-      class="syn-bg-layer"
+      class="syn-bg-layer syn-bg-overlay"
       :class="`is-${layer.state}`"
     >
       <video
@@ -148,16 +210,17 @@ const veilOpacity = computed(() =>
         loop
         playsinline
         preload="metadata"
-        @error="onLayerError(layer)"
+        @error="onOverlayError(layer)"
       />
       <img
         v-else
         class="syn-bg-media"
         :src="layer.background.src"
         alt=""
-        @error="onLayerError(layer)"
+        @error="onOverlayError(layer)"
       />
     </div>
+
     <div class="syn-bg-tint" />
     <div class="syn-bg-veil" :style="{ opacity: veilOpacity }" />
   </div>

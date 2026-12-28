@@ -319,6 +319,13 @@ export function buildPageDataForPage(
     options.background.src
   const globalBackgroundKind =
     detectMediaKind(options.background.src) ?? 'image'
+  const globalBackground: SynctrolPageData['globalBackground'] = {
+    src: globalBackgroundSrc,
+    kind: globalBackgroundKind,
+    ...(options.background.credits === undefined
+      ? {}
+      : { credits: options.background.credits }),
+  }
   const brandLogo =
     resolveGlobalRef(assetManifest, options.brand.logo) ?? options.brand.logo
   const brandMobileLogo =
@@ -330,11 +337,7 @@ export function buildPageDataForPage(
 
   let effectivePalette: Palette4 = copyPalette(options.palette)
   let effectiveBackground: SynctrolPageData['background'] = {
-    src: globalBackgroundSrc,
-    kind: globalBackgroundKind,
-    ...(options.background.credits === undefined
-      ? {}
-      : { credits: options.background.credits }),
+    ...globalBackground,
   }
   let albumData: AlbumPageData | undefined
 
@@ -808,6 +811,7 @@ export function buildPageDataForPage(
       textBrand: brandText,
     },
     background: effectiveBackground,
+    globalBackground,
     meta: {
       canonical: compiled.url.absoluteUrl,
       locales: metaLocales,

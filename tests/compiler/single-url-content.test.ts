@@ -267,6 +267,8 @@ describe('single-URL localized compiler pipeline', () => {
       kind: 'image',
     })
     expect(r1.background.src).toBe(r1.album?.backdrop?.src)
+    expect(r1.globalBackground.src).toMatch(/^\/assets\/global\/yoku\./)
+    expect(r1.globalBackground.src).not.toBe(r1.background.src)
     expect(r1.album?.logo).toMatch(
       /^\/assets\/content\/release\/r1\/logo\./,
     )
