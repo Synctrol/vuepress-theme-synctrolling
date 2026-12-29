@@ -175,6 +175,19 @@ describe('extractMarkdownAssetRefs', () => {
     }
   })
 
+
+  it('does not collect component assets inside valid multiline inline code', () => {
+    const variants = [
+      'if a<b, see `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+    ]
+    for (const body of variants) {
+      expect(extractMarkdownAssetRefs(body)).toEqual([])
+    }
+  })
+
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {

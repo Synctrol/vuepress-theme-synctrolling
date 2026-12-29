@@ -116,12 +116,11 @@ interface InlineCodeScanResult {
 
 function isTagStartAt(line: string, index: number): boolean {
   if (line[index] !== '<') return false
-  const next = line[index + 1]
-  if (next === undefined) return false
-  if (next === '/' || next === '!' || next === '?') {
-    return /[A-Za-z]/.test(line[index + 2] ?? '')
-  }
-  return /[A-Za-z]/.test(next)
+  const rest = line.slice(index)
+  if (/^<\/[A-Za-z][\w.-]*(?:[ \t>]|$)/.test(rest)) return true
+  if (/^<[A-Za-z][\w.-]*(?:[ \t/>]|$)/.test(rest)) return true
+  if (/^<[!?][A-Za-z]/.test(rest)) return true
+  return false
 }
 
 function scanInlineCodeLine(
@@ -189,12 +188,39 @@ function scanInlineCodeLine(
         }
         cursor += 1
       }
-      index = closed ? cursor : line.length
+      if (closed) {
+        index = cursor
+        continue
+      }
+      if (line.slice(0, index).trim().length === 0) {
+        index = line.length
+        continue
+      }
+      index += 1
       continue
     }
     index += 1
   }
   return { ticks, opensCommentBlock: false }
+}
+
+function isAtxHeadingText(text: string): boolean {
+  return /^#{1,6}(?:[ \t]|$)/.test(text)
+}
+
+function isThematicBreakText(text: string): boolean {
+  return (
+    /^(?:\*[ \t]*){3,}$/.test(text) ||
+    /^(?:-[ \t]*){3,}$/.test(text) ||
+    /^(?:_[ \t]*){3,}$/.test(text)
+  )
+}
+
+function isParagraphInterruptingListText(text: string): boolean {
+  return (
+    /^[-*+](?:[ \t]+|$)/.test(text) ||
+    /^1[.)](?:[ \t]+|$)/.test(text)
+  )
 }
 
 function isInlineCodeBlockBoundary(
@@ -203,13 +229,13 @@ function isInlineCodeBlockBoundary(
 ): boolean {
   if (line.trim().length === 0) return true
   if (relativeIndent > 3) return false
-  if (FENCE_OPEN_RE.exec(line.trimStart()) !== null) return true
   const trimmed = line.trimStart()
+  if (FENCE_OPEN_RE.exec(trimmed) !== null) return true
   if (trimmed.startsWith('<!--')) return true
-  if (/^#{1,6}(?:[ \t]|$)/.test(trimmed)) return true
+  if (isAtxHeadingText(trimmed)) return true
   if (/^>/.test(trimmed)) return true
-  if (/^(?:[-*+]\s+|\d+[.)]\s+)/.test(trimmed)) return true
-  if (/^(?:[-*_][ \t]*){3,}$/.test(trimmed)) return true
+  if (isParagraphInterruptingListText(trimmed)) return true
+  if (isThematicBreakText(trimmed)) return true
   return false
 }
 
@@ -1071,6 +1097,7 @@ function prepareComponentLines(
   let fence: { char: string; length: number } | null = null
   let inComment = false
   let inlineCodeTicks: number | null = null
+  let inParagraph = false
   const indentStack: number[] = []
 
   for (let i = 0; i < rawLines.length; i += 1) {
@@ -1116,6 +1143,7 @@ function prepareComponentLines(
         const marker = fenceMatch[1]!
         fence = { char: marker[0]!, length: marker.length }
         inlineCodeTicks = null
+        inParagraph = false
         logical.push({
           raw: line,
           body,
@@ -1128,6 +1156,7 @@ function prepareComponentLines(
 
     if (line.trim().length === 0) {
       inlineCodeTicks = null
+      inParagraph = false
       logical.push({
         raw: line,
         body,
@@ -1137,24 +1166,33 @@ function prepareComponentLines(
       continue
     }
 
+    const isAtxHeading =
+      relativeIndent <= 3 && isAtxHeadingText(body)
+    const isThematicBreak =
+      relativeIndent <= 3 && isThematicBreakText(body)
+    const isHtmlCommentLine =
+      relativeIndent <= 3 && body.startsWith('<!--')
+    const isStandaloneIndentedCode: boolean =
+      inlineCodeTicks === null && relativeIndent >= 4 && !inParagraph
     const startedInInlineCode = inlineCodeTicks !== null
-    const scanned: InlineCodeScanResult =
-      inlineCodeTicks === null && relativeIndent >= 4
-        ? { ticks: null, opensCommentBlock: false }
-        : scanInlineCodeLine(line, inlineCodeTicks, {
-            canContinueAcrossLines: (ticks) =>
-              hasClosingBacktickBeforeBlockEnd(
-                rawLines,
-                i + 1,
-                ticks,
-                topIndent,
-              ),
-          })
+    const scanned: InlineCodeScanResult = isStandaloneIndentedCode
+      ? { ticks: null, opensCommentBlock: false }
+      : scanInlineCodeLine(line, inlineCodeTicks, {
+          canContinueAcrossLines: (ticks) =>
+            !isAtxHeading &&
+            hasClosingBacktickBeforeBlockEnd(
+              rawLines,
+              i + 1,
+              ticks,
+              topIndent,
+            ),
+        })
     inlineCodeTicks = scanned.ticks
 
     if (scanned.opensCommentBlock) {
       inComment = true
       inlineCodeTicks = null
+      inParagraph = false
       logical.push({
         raw: line,
         body,
@@ -1204,6 +1242,7 @@ function prepareComponentLines(
           }
         }
       }
+      inParagraph = componentChunks === null
       continue
     }
 
@@ -1213,6 +1252,12 @@ function prepareComponentLines(
       indent,
       componentChunks: null,
     })
+    inParagraph = !(
+      isStandaloneIndentedCode ||
+      isAtxHeading ||
+      isThematicBreak ||
+      isHtmlCommentLine
+    )
   }
 
   const root: ComponentFrame = { name: null, openIndent: 0, dedent: 0 }

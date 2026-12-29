@@ -271,6 +271,60 @@ try {
   assert.ok(e01Csp['frame-src'].includes('https://www.youtube.com'))
   assert.ok(e01Csp['media-src'].includes("'self'"))
 
+  // Valid multiline inline code must not publish package audio or add media CSP,
+  // even when the referenced file exists; S13 heading backticks must also stay
+  // inside the heading block.
+  for (const provideExample of [false, true]) {
+    const f01Site = createSite()
+    const f01AboutDir = join(f01Site, 'content/pages/about')
+    mkdirSync(join(f01AboutDir, 'assets'), { recursive: true })
+    if (provideExample) {
+      writeFileSync(join(f01AboutDir, 'assets/example.mp3'), 'f01-mp3')
+    }
+    const f01Body = [
+      'if a<b, see `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '# One `\n<Box>\n  <Notice title="Tip">S13</Notice>\n  <Button href="/releases/">`tick`</Button>\n</Box>',
+    ].join('\n\n')
+    const f01AboutPath = join(f01AboutDir, 'zh.md')
+    writeFileSync(
+      f01AboutPath,
+      `${readFileSync(f01AboutPath, 'utf8').trim()}\n\n${f01Body}\n`,
+    )
+    buildSite(f01Site)
+    const f01Dist = join(f01Site, '.vuepress/dist')
+    const f01Html = readFileSync(join(f01Dist, 'about/index.html'), 'utf8')
+    assert.equal(
+      (f01Html.match(/class="syn-online-player"/g) ?? []).length,
+      0,
+      'inline code examples must not render OnlinePlayer',
+    )
+    assert.match(f01Html, /&lt;OnlinePlayer type=/)
+    assert.equal((f01Html.match(/class="syn-button"/g) ?? []).length, 1)
+    assert.doesNotMatch(f01Html, /&lt;Box/)
+    const f01Csp = JSON.parse(
+      readFileSync(join(f01Dist, 'synctrol-csp.json'), 'utf8'),
+    )
+    assert.deepEqual(f01Csp['media-src'], [])
+    const exampleHash = createHash('sha256')
+      .update('f01-mp3')
+      .digest('hex')
+      .slice(0, 8)
+    assert.equal(
+      existsSync(
+        join(
+          f01Dist,
+          'assets/content/page/about',
+          `example.${exampleHash}.mp3`,
+        ),
+      ),
+      false,
+      'inline code example asset must not be published',
+    )
+  }
+
   // Public mirror symlinks at any ancestor must fail with a clear diagnostic
   // instead of silently republishing an external stale cover.
   for (const [level, expectedLink] of [

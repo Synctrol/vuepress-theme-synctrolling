@@ -8,7 +8,10 @@ import { buildPageDataForPage } from '../../src/compiler/content/build-page-data
 import { toClientThemeOptions } from '../../src/shared/client-options'
 import { buildSite } from '../../src/compiler/build-site'
 import { buildSeoContentContext, emitSeoAndFeeds } from '../../src/compiler/seo'
-import { scanOnlinePlayers } from '../../src/platforms/online-player'
+import {
+  collectCspFromOnlinePlayers,
+  scanOnlinePlayers,
+} from '../../src/platforms/online-player'
 import type { SynctrolPageData } from '../../src/shared/page-data'
 import { themeOptions } from '../helpers/route-fixtures'
 
@@ -701,6 +704,86 @@ describe('single-URL localized compiler pipeline', () => {
     expect(contentMap['./assets/only.pdf']).toMatch(
       /^\/docs\/assets\/content\/page\/about\/only\.[0-9a-f]{8}\.pdf$/,
     )
+  })
+
+
+  it('keeps multiline inline code OnlinePlayer examples out of assets and CSP', () => {
+    const site = makeSite()
+    const aboutDir = join(site.sourceDir, 'content', 'pages', 'about')
+    const variants = [
+      'if a<b, see `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+    ]
+    write(
+      join(aboutDir, 'zh.md'),
+      `---\ntitle: 关于\ndescription: 关于我们\n---\n\n${variants.join('\n\n')}\n`,
+    )
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/docs/',
+    })
+    const assetSources = selectAssetPackageSources({
+      compiledPackages: built.compiledPackages,
+      packages: built.packages,
+      pages: built.site.pages,
+    })
+    const compile = () =>
+      compileAssets({
+        packages: assetSources,
+        themeOptions: options,
+        configDir: site.configDir,
+        themeAssetsRoot: site.configDir,
+        themeAssetPaths: [],
+        base: '/docs/',
+        destDir: site.destDir,
+      })
+
+    // Missing example.mp3 must not fail the build.
+    const assetManifest = compile()
+    expect(
+      assetManifest.contentPublicPaths['page:about']?.[
+        './assets/example.mp3'
+      ],
+    ).toBeUndefined()
+
+    const compiled = built.site.pages.find(
+      (page) => page.identity === 'page:about',
+    )!
+    const data = buildPageDataForPage({
+      compiled,
+      allPages: built.site.pages,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      assetManifest,
+      options,
+      definitions: built.definitions,
+      base: '/docs/',
+    })
+    const body = data.locales.zh!.body
+    expect(JSON.stringify(body)).not.toContain('"name":"OnlinePlayer"')
+    expect(JSON.stringify(body)).toContain(
+      'start <OnlinePlayer type=\\"audio\\" link=\\"./assets/example.mp3\\" /> end',
+    )
+    const usages = scanOnlinePlayers(body)
+    expect(usages).toEqual([])
+    expect(collectCspFromOnlinePlayers(usages)['media-src']).toEqual([])
+
+    // Even when the file exists, code examples must not publish it.
+    writeBytes(
+      join(aboutDir, 'assets', 'example.mp3'),
+      Buffer.from('f01-mp3'),
+    )
+    const manifestWithFile = compile()
+    expect(
+      manifestWithFile.contentPublicPaths['page:about']?.[
+        './assets/example.mp3'
+      ],
+    ).toBeUndefined()
   })
 
   it('supports package assets from Button/audio links and encodes reserved public paths', () => {

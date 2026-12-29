@@ -731,6 +731,163 @@ comment -->`),
     ])
   })
 
+
+  it('keeps component-like tags inside valid multiline inline code', () => {
+    const inlineCode =
+      'start <OnlinePlayer type="audio" link="./assets/example.mp3" /> end'
+    expect(
+      compileMarkdownToRenderUnits(
+        'if a<b, see `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      ),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'if a<b, see ' },
+          { type: 'code', text: inlineCode },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      ),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'Example:' },
+          { type: 'text', text: ' ' },
+          { type: 'code', text: inlineCode },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      ),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'code',
+            text: 'start 2. next <OnlinePlayer type="audio" link="./assets/example.mp3" /> end',
+          },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      ),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'code',
+            text: 'start -*- <OnlinePlayer type="audio" link="./assets/example.mp3" /> end',
+          },
+        ],
+      },
+    ])
+  })
+
+  it('keeps real fenced code, indented code, list interrupts and headings separate', () => {
+    expect(
+      compileMarkdownToRenderUnits(
+        '```md\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\n```',
+      ),
+    ).toEqual([
+      {
+        type: 'code',
+        language: 'md',
+        content:
+          '<OnlinePlayer type="audio" link="./assets/example.mp3" />',
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '    `start\n    <OnlinePlayer type="audio" link="./assets/example.mp3" />\n    end`',
+      ),
+    ).toEqual([
+      {
+        type: 'code',
+        content:
+          '`start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '`start\n1. item\n\n<OnlinePlayer type="audio" link="./assets/example.mp3" />',
+      ),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [{ type: 'text', text: '`start' }],
+      },
+      {
+        type: 'list',
+        ordered: true,
+        items: [
+          [
+            {
+              type: 'paragraph',
+              children: [{ type: 'text', text: 'item' }],
+            },
+          ],
+        ],
+      },
+      {
+        type: 'component',
+        name: 'OnlinePlayer',
+        props: { type: 'audio', link: './assets/example.mp3' },
+        children: [],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '# One `\n<Box>\n  <Notice title="Tip">Text</Notice>\n  <Button href="/x">`go`</Button>\n</Box>',
+      ),
+    ).toEqual([
+      {
+        type: 'heading',
+        level: 1,
+        children: [{ type: 'text', text: 'One `' }],
+      },
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'Notice',
+            props: { title: 'Tip' },
+            children: [
+              {
+                type: 'paragraph',
+                children: [{ type: 'text', text: 'Text' }],
+              },
+            ],
+          },
+          {
+            type: 'component',
+            name: 'Button',
+            props: { href: '/x' },
+            children: [
+              {
+                type: 'paragraph',
+                children: [{ type: 'code', text: 'go' }],
+              },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
   it('rejects reverse interactive nesting and multiple Button paragraphs', () => {
     expectDiagnostic(
       '[<Button href="/about/">inner</Button>](/news/)',

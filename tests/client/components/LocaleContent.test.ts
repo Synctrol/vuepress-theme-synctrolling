@@ -257,6 +257,29 @@ After Link`,
     }
   })
 
+
+  it('renders multiline inline code examples as code instead of OnlinePlayer during SSR', async () => {
+    const variants = [
+      'if a<b, see `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+    ]
+    for (const variant of variants) {
+      const units = compileMarkdownToRenderUnits(variant)
+      expect(JSON.stringify(units)).not.toContain('"name":"OnlinePlayer"')
+      const context = makeContext()
+      const app = createSSRApp({
+        render: () => h(LocaleContent, { units }),
+      })
+      app.provide(SYNCTROL_CONTEXT_KEY, context)
+      app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+      const html = await renderToString(app)
+      expect(html).toContain('<code>')
+      expect(html).toContain('&lt;OnlinePlayer')
+      expect(html).not.toContain('syn-online-player')
+    }
+  })
+
   it('renders the README TabView example as players during SSR', async () => {
     const readme = readFileSync(resolve('README.md'), 'utf8')
     const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
