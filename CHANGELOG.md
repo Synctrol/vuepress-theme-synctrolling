@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-30
+
 ### Added
 
 - 新增 release `content.yml` 的 `backdropCenter` 配置（归一化 `[x, y]`，默认 `[0.5, 0.5]`）：专辑页 backdrop 以 `.syn-album-hero` 区域中心点为重心并铺满视口（延伸至桌面侧幕下方直到画面边缘）；非专辑页面背景保持视口居中。专辑 backdrop 在定位计算完成前隐藏，避免从默认居中位置切换到 hero 居中时产生跳变。
