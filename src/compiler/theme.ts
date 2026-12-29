@@ -83,6 +83,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         createDevAssetPlugin({
           destDir: app.dir.dest(),
           base: app.options.base,
+          getManifest: () => assetManifest,
         }),
       )
     },

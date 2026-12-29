@@ -1,7 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { extname, isAbsolute, relative, resolve } from 'node:path'
-import { normalizeBase } from '../../shared/route-path.js'
+import { extname, join } from 'node:path'
+import type { AssetManifest } from '../../shared/asset-types.js'
 
 const MIME_TYPES: Record<string, string> = {
   '.avif': 'image/avif',
@@ -19,60 +19,153 @@ const MIME_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
 }
 
-export function resolveDevAssetFile(input: {
+export interface DevAssetFile {
+  filePath: string
+  size: number
+}
+
+export type DevAssetRequestMatch =
+  | { blocked: false; file: DevAssetFile }
+  | { blocked: true; file?: undefined }
+
+function isHashedAssetNamespace(pathname: string): boolean {
+  return /(?:^|\/)assets\/(?:content|global|theme)\//.test(pathname)
+}
+
+export function buildDevAssetMap(
+  destDir: string,
+  manifest: AssetManifest | undefined,
+): Map<string, DevAssetFile> {
+  const map = new Map<string, DevAssetFile>()
+  if (manifest === undefined) return map
+  for (const asset of manifest.assets) {
+    const filePath = join(destDir, asset.assetPath.replace(/^\//, ''))
+    if (!existsSync(filePath)) continue
+    const stat = statSync(filePath)
+    if (!stat.isFile()) continue
+    map.set(asset.publicPath, { filePath, size: stat.size })
+  }
+  return map
+}
+
+export function resolveDevAssetRequest(input: {
   url: string | undefined
-  destDir: string
-  base: string
-}): string | undefined {
+  assets: ReadonlyMap<string, DevAssetFile>
+}): DevAssetRequestMatch | undefined {
   if (!input.url) return undefined
   let pathname: string
   try {
-    pathname = decodeURIComponent(
-      new URL(input.url, 'http://synctrol.local').pathname,
-    )
+    pathname = new URL(input.url, 'http://synctrol.local').pathname
   } catch {
     return undefined
   }
-  const base = normalizeBase(input.base)
-  if (base !== '/' && pathname.startsWith(base)) {
-    pathname = `/${pathname.slice(base.length)}`
+  const file = input.assets.get(pathname)
+  if (file !== undefined) return { file, blocked: false }
+  if (isHashedAssetNamespace(pathname)) return { blocked: true }
+  return undefined
+}
+
+interface ByteRange {
+  start: number
+  end: number
+}
+
+function parseRange(
+  header: string | string[] | undefined,
+  total: number,
+): ByteRange | 'invalid' | undefined {
+  if (header === undefined) return undefined
+  if (Array.isArray(header)) return 'invalid'
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (match === null || total === 0) return 'invalid'
+  const rawStart = match[1] ?? ''
+  const rawEnd = match[2] ?? ''
+  if (rawStart === '' && rawEnd === '') return 'invalid'
+  if (rawStart === '') {
+    const suffix = Number(rawEnd)
+    if (!Number.isInteger(suffix) || suffix <= 0) return 'invalid'
+    const start = Math.max(0, total - suffix)
+    return { start, end: total - 1 }
   }
-  if (!/^\/(?:assets\/)?(?:content|global|theme)\//.test(pathname)) {
-    return undefined
-  }
-  const candidate = resolve(input.destDir, pathname.replace(/^\//, ''))
-  const rel = relative(input.destDir, candidate)
-  if (rel.startsWith('..') || isAbsolute(rel)) return undefined
-  if (!existsSync(candidate) || !statSync(candidate).isFile()) return undefined
-  return candidate
+  const start = Number(rawStart)
+  const end = rawEnd === '' ? total - 1 : Number(rawEnd)
+  if (!Number.isInteger(start) || !Number.isInteger(end)) return 'invalid'
+  if (start < 0 || start >= total || end < start) return 'invalid'
+  return { start, end: Math.min(end, total - 1) }
 }
 
 export function createDevAssetMiddleware(input: {
   destDir: string
   base: string
+  getManifest: () => AssetManifest | undefined
 }) {
+  void input.base
+  let cachedManifest: AssetManifest | undefined
+  let cachedMap = new Map<string, DevAssetFile>()
+  const assetsNow = (): Map<string, DevAssetFile> => {
+    const manifest = input.getManifest()
+    if (manifest !== cachedManifest) {
+      cachedManifest = manifest
+      cachedMap = buildDevAssetMap(input.destDir, manifest)
+    }
+    return cachedMap
+  }
+
   return function devAssetMiddleware(
     req: IncomingMessage,
     res: ServerResponse,
     next: () => void,
   ): void {
-    const filePath = resolveDevAssetFile({
+    const match = resolveDevAssetRequest({
       url: req.url,
-      destDir: input.destDir,
-      base: input.base,
+      assets: assetsNow(),
     })
-    if (filePath === undefined) {
+    if (match === undefined) {
       next()
       return
     }
-    res.statusCode = 200
+    if (match.blocked) {
+      res.statusCode = 404
+      res.end('Not found')
+      return
+    }
+    const method = req.method ?? 'GET'
+    if (method !== 'GET' && method !== 'HEAD') {
+      next()
+      return
+    }
+    const { filePath, size } = match.file
+    const range = parseRange(req.headers.range, size)
+    if (range === 'invalid') {
+      res.statusCode = 416
+      res.setHeader('Content-Range', `bytes */${size}`)
+      res.setHeader('Accept-Ranges', 'bytes')
+      res.end()
+      return
+    }
+    const start = range?.start ?? 0
+    const end = range?.end ?? Math.max(0, size - 1)
+    const status = range === undefined ? 200 : 206
+    res.statusCode = status
     res.setHeader(
       'Content-Type',
       MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
     )
+    res.setHeader('Accept-Ranges', 'bytes')
     res.setHeader('Cache-Control', 'no-cache')
-    createReadStream(filePath)
-      .on('error', () => next())
+    res.setHeader('Content-Length', String(size === 0 ? 0 : end - start + 1))
+    if (range !== undefined) {
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+    }
+    if (method === 'HEAD' || size === 0) {
+      res.end()
+      return
+    }
+    createReadStream(filePath, { start, end })
+      .on('error', () => {
+        if (!res.headersSent) next()
+        else res.destroy()
+      })
       .pipe(res)
   }
 }
@@ -92,6 +185,7 @@ export interface ViteDevServerLike {
 export function createDevAssetPlugin(input: {
   destDir: string
   base: string
+  getManifest: () => AssetManifest | undefined
 }): { name: string; configureServer: (server: ViteDevServerLike) => void } {
   return {
     name: 'synctrol:dev-hashed-assets',
