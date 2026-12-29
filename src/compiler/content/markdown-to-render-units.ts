@@ -828,6 +828,14 @@ function dedentRawLine(line: string, columns: number): string {
   return line.slice(index)
 }
 
+function dedentRawText(raw: string, columns: number): string {
+  if (columns <= 0) return raw
+  return raw
+    .split('\n')
+    .map((line) => dedentRawLine(line, columns))
+    .join('\n')
+}
+
 function needsComponentTagContinuation(text: string): boolean {
   let index = 0
   while (index < text.length) {
@@ -933,14 +941,16 @@ function prepareComponentLines(
       relativeIndent < 4 &&
       COMPONENT_CANDIDATE_RE.test(body)
     ) {
+      const consumedRaw = [line]
       let combinedBody = body
       while (
         needsComponentTagContinuation(combinedBody) &&
         i + 1 < rawLines.length
       ) {
         i += 1
-        const continuation = rawLines[i]!.trim()
-        combinedBody = `${combinedBody} ${continuation}`
+        const continuationRaw = rawLines[i]!
+        consumedRaw.push(continuationRaw)
+        combinedBody = `${combinedBody} ${continuationRaw.trim()}`
       }
       if (needsComponentTagContinuation(combinedBody)) {
         diagnostic(
@@ -953,7 +963,7 @@ function prepareComponentLines(
         lenient: true,
       })
       logical.push({
-        raw: line,
+        raw: consumedRaw.join('\n'),
         body: combinedBody,
         indent,
         componentChunks,
@@ -1034,7 +1044,7 @@ function prepareComponentLines(
     } else if (entry.verbatim || dedent === 0) {
       outLine = entry.raw
     } else {
-      outLine = dedentRawLine(entry.raw, dedent)
+      outLine = dedentRawText(entry.raw, dedent)
     }
     if (entry.componentChunks !== null) {
       pushBlank()

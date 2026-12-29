@@ -11,6 +11,7 @@ import {
   SYNCTROL_THEME_OPTIONS_KEY,
 } from '../../../src/client/composables/keys'
 import { compileMarkdownToRenderUnits } from '../../../src/compiler/content/markdown-to-render-units'
+import { resolveRenderUnitLinks } from '../../../src/compiler/content/resolve-render-links'
 import { makeContext, provideContext } from '../helpers/context'
 
 const markdown = `| Name | Value |
@@ -184,6 +185,38 @@ After Link`,
     expect(button?.querySelector('a')).toBeNull()
     expect(button?.textContent).toContain('Read more')
     await window.happyDOM.close()
+  })
+
+
+  it('renders cross-line Button/Notice content and hashed download links during SSR', async () => {
+    const compiled = compileMarkdownToRenderUnits(`<Button
+  href="./assets/only.pdf">MyDownload</Button>
+
+<Notice
+  title="Tip">MyNotice</Notice>`)
+    const units = resolveRenderUnitLinks(compiled, {
+      base: '/docs/',
+      knownRoutes: new Set(),
+      resolveContentAsset: (ref) =>
+        ref === './assets/only.pdf'
+          ? '/docs/assets/content/page/about/only.deadbeef.pdf'
+          : undefined,
+    })
+    const context = makeContext()
+    const app = createSSRApp({
+      render: () => h(LocaleContent, { units }),
+    })
+    app.provide(SYNCTROL_CONTEXT_KEY, context)
+    app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+    const html = await renderToString(app)
+    expect(html).toContain('MyDownload')
+    expect(html).toContain('MyNotice')
+    expect(html).toContain(
+      'href="/docs/assets/content/page/about/only.deadbeef.pdf"',
+    )
+    expect(html).toMatch(/<a[^>]*download[^>]*>/)
+    expect(html).not.toContain('&lt;Button')
+    expect(html).not.toContain('&lt;Notice')
   })
 
   it('renders the README TabView example as players during SSR', async () => {

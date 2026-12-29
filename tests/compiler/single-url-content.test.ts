@@ -619,6 +619,90 @@ describe('single-URL localized compiler pipeline', () => {
   })
 
 
+
+  it('publishes cross-line Button/Notice content and hashed package PDF downloads', () => {
+    const site = makeSite()
+    const aboutDir = join(site.sourceDir, 'content', 'pages', 'about')
+    write(
+      join(aboutDir, 'zh.md'),
+      `---\ntitle: 关于\ndescription: 关于我们\n---\n\n<Button\n  href="./assets/only.pdf">MyDownload</Button>\n\n<Notice\n  title="Tip">MyNotice</Notice>\n`,
+    )
+    writeBytes(join(aboutDir, 'assets', 'only.pdf'), Buffer.from('only-pdf'))
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/docs/',
+    })
+    const assetSources = selectAssetPackageSources({
+      compiledPackages: built.compiledPackages,
+      packages: built.packages,
+      pages: built.site.pages,
+    })
+    const assetManifest = compileAssets({
+      packages: assetSources,
+      themeOptions: options,
+      configDir: site.configDir,
+      themeAssetsRoot: site.configDir,
+      themeAssetPaths: [],
+      base: '/docs/',
+      destDir: site.destDir,
+    })
+    const compiled = built.site.pages.find((page) => page.identity === 'page:about')!
+    const data = buildPageDataForPage({
+      compiled,
+      allPages: built.site.pages,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      assetManifest,
+      options,
+      definitions: built.definitions,
+      base: '/docs/',
+    })
+    const body = data.locales.zh!.body
+    expect(body).toHaveLength(2)
+    expect(body[0]).toEqual({
+      type: 'component',
+      name: 'Button',
+      props: {
+        href: expect.stringMatching(
+          /^\/docs\/assets\/content\/page\/about\/only\.[0-9a-f]{8}\.pdf$/,
+        ),
+      },
+      children: [
+        {
+          type: 'paragraph',
+          children: [{ type: 'text', text: 'MyDownload' }],
+        },
+      ],
+      propTargets: {
+        href: {
+          kind: 'asset',
+          href: expect.stringMatching(
+            /^\/docs\/assets\/content\/page\/about\/only\.[0-9a-f]{8}\.pdf$/,
+          ),
+          download: true,
+        },
+      },
+    })
+    expect(body[1]).toEqual({
+      type: 'component',
+      name: 'Notice',
+      props: { title: 'Tip' },
+      children: [
+        {
+          type: 'paragraph',
+          children: [{ type: 'text', text: 'MyNotice' }],
+        },
+      ],
+    })
+    const contentMap = assetManifest.contentPublicPaths['page:about']!
+    expect(contentMap['./assets/only.pdf']).toMatch(
+      /^\/docs\/assets\/content\/page\/about\/only\.[0-9a-f]{8}\.pdf$/,
+    )
+  })
+
   it('supports package assets from Button/audio links and encodes reserved public paths', () => {
     const site = makeSite()
     const aboutDir = join(site.sourceDir, 'content', 'pages', 'about')

@@ -634,6 +634,40 @@ comment -->`),
     ).toHaveLength(1)
   })
 
+
+  it('preserves multiline component tags with inline body after the closing angle bracket', () => {
+    expect(
+      compileMarkdownToRenderUnits(`<Button
+  href="./assets/only.pdf">MyDownload</Button>
+
+<Notice
+  title="Tip">MyNotice</Notice>`),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Button',
+        props: { href: './assets/only.pdf' },
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'text', text: 'MyDownload' }],
+          },
+        ],
+      },
+      {
+        type: 'component',
+        name: 'Notice',
+        props: { title: 'Tip' },
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'text', text: 'MyNotice' }],
+          },
+        ],
+      },
+    ])
+  })
+
   it('rewrites asset props and recursive children', () => {
     const units = compileMarkdownToRenderUnits(
       `![x](./assets/a.webp)\n\n<Figure src="./assets/b.webp" />`,

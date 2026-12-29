@@ -123,6 +123,17 @@ describe('extractMarkdownAssetRefs', () => {
     ).toEqual([])
   })
 
+
+  it('collects package assets from multiline Button tags with inline text', () => {
+    expect(
+      extractMarkdownAssetRefs(`<Button
+  href="./assets/only.pdf">MyDownload</Button>
+
+<Notice
+  title="Tip">MyNotice</Notice>`),
+    ).toEqual(['./assets/only.pdf'])
+  })
+
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {
