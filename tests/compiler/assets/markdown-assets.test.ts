@@ -83,6 +83,19 @@ describe('extractMarkdownAssetRefs', () => {
     ).toEqual(['./assets/ok.png'])
   })
 
+
+  it('collects package assets referenced by link-typed component props', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        `<Button href="./assets/button-only.pdf">PDF</Button>
+
+<OnlinePlayer type="audio" link="./assets/sample.mp3" />
+
+<Notice title="./assets/not-an-asset.pdf">Text</Notice>`,
+      ),
+    ).toEqual(['./assets/button-only.pdf', './assets/sample.mp3'])
+  })
+
   it('ignores component-like examples inside code fences within components', () => {
     expect(
       extractMarkdownAssetRefs(

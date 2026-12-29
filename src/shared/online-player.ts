@@ -1,3 +1,4 @@
+import { isPackageAssetPath, parseAssetReference } from './asset-ref.js'
 export const ONLINE_PLAYER_TYPES = [
   'netease',
   'spotify',
@@ -153,6 +154,9 @@ function resolveAudio(link: string): {
   mode: 'audio'
 } {
   if (link.startsWith('/') && !link.startsWith('//')) {
+    return { src: link, origins: ["'self'"], mode: 'audio' }
+  }
+  if (isPackageAssetPath(parseAssetReference(link).path)) {
     return { src: link, origins: ["'self'"], mode: 'audio' }
   }
   const url = parseHttpsUrl(link, 'link')

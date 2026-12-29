@@ -1,7 +1,13 @@
+import { encodePathSegment } from './encode-path-segment.js'
+
 export interface AssetReference {
   raw: string
   /** Decoded-once POSIX source path without query or fragment. */
+  sourcePath: string
+  /** Backwards-compatible alias of sourcePath. */
   path: string
+  /** Browser-safe pathname with every segment encoded exactly once. */
+  encodedPathname: string
   /** Query suffix including the leading `?`, or an empty string. */
   search: string
   /** Fragment suffix including the leading `#`, or an empty string. */
@@ -29,8 +35,40 @@ export function parseAssetReference(raw: string): AssetReference {
   } catch {
     decoded = beforeQuery
   }
-  const path = decoded.replace(/\\/g, '/')
-  return { raw: trimmed, path, search, hash }
+  const sourcePath = decoded.replace(/\\/g, '/')
+  const encodedPathname = sourcePath
+    .split('/')
+    .map((segment) => encodePathSegment(segment))
+    .join('/')
+  return {
+    raw: trimmed,
+    sourcePath,
+    path: sourcePath,
+    encodedPathname,
+    search,
+    hash,
+  }
+}
+
+export function lookupAssetPublicPath(
+  map: Readonly<Record<string, string>> | undefined,
+  rawRef: string,
+): string | undefined {
+  if (map === undefined) return undefined
+  const reference = parseAssetReference(rawRef)
+  const withoutDot = reference.sourcePath.startsWith('./')
+    ? reference.sourcePath.slice(2)
+    : reference.sourcePath
+  const withDot = `./${withoutDot}`
+  const found =
+    map[reference.sourcePath] ??
+    map[withoutDot] ??
+    map[withDot] ??
+    map[reference.raw] ??
+    map[rawRef]
+  return found === undefined
+    ? undefined
+    : `${found}${reference.search}${reference.hash}`
 }
 
 /** Decoded-once package/source path without query or fragment. */

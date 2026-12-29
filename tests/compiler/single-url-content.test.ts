@@ -618,4 +618,123 @@ describe('single-URL localized compiler pipeline', () => {
     expect(clientOptions.background.src).not.toContain('/docs/docs/')
   })
 
+
+  it('supports package assets from Button/audio links and encodes reserved public paths', () => {
+    const site = makeSite()
+    const aboutDir = join(site.sourceDir, 'content', 'pages', 'about')
+    write(
+      join(aboutDir, 'zh.md'),
+      `---\ntitle: 关于\ndescription: 关于我们\n---\n\n![R1](/assets/a%23b.png?x=1)\n\n![R2](/assets/a%3Fb.png)\n\n![R3](/assets/a%25b.png)\n\n![R4](/assets/%E4%B8%AD%E6%96%87%20a.png)\n\n<Button href="./assets/button-only.pdf">Button PDF</Button>\n\n<OnlinePlayer type="audio" link="./assets/sample.mp3" />\n`,
+    )
+    writeBytes(join(aboutDir, 'assets', 'button-only.pdf'), Buffer.from('button-pdf'))
+    writeBytes(join(aboutDir, 'assets', 'sample.mp3'), Buffer.from('audio-mp3'))
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/docs/',
+    })
+    const assetSources = selectAssetPackageSources({
+      compiledPackages: built.compiledPackages,
+      packages: built.packages,
+      pages: built.site.pages,
+    })
+    const assetManifest = compileAssets({
+      packages: assetSources,
+      themeOptions: options,
+      configDir: site.configDir,
+      themeAssetsRoot: site.configDir,
+      themeAssetPaths: [],
+      base: '/docs/',
+      destDir: site.destDir,
+    })
+    const compiled = built.site.pages.find((page) => page.identity === 'page:about')!
+    const data = buildPageDataForPage({
+      compiled,
+      allPages: built.site.pages,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      assetManifest,
+      options,
+      definitions: built.definitions,
+      base: '/docs/',
+    })
+    const body = data.locales.zh!.body
+    expect(body[0]).toEqual({
+      type: 'paragraph',
+      children: [
+        { type: 'image', src: '/docs/assets/a%23b.png?x=1', alt: 'R1' },
+      ],
+    })
+    expect(body[1]).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'image', src: '/docs/assets/a%3Fb.png', alt: 'R2' }],
+    })
+    expect(body[2]).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'image', src: '/docs/assets/a%25b.png', alt: 'R3' }],
+    })
+    expect(body[3]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'image',
+          src: '/docs/assets/%E4%B8%AD%E6%96%87%20a.png',
+          alt: 'R4',
+        },
+      ],
+    })
+    const button = body[4]!
+    expect(button).toEqual({
+      type: 'component',
+      name: 'Button',
+      props: {
+        href: expect.stringMatching(
+          /^\/docs\/assets\/content\/page\/about\/button-only\.[0-9a-f]{8}\.pdf$/,
+        ),
+      },
+      children: [
+        { type: 'paragraph', children: [{ type: 'text', text: 'Button PDF' }] },
+      ],
+      propTargets: {
+        href: {
+          kind: 'asset',
+          href: expect.stringMatching(
+            /^\/docs\/assets\/content\/page\/about\/button-only\./,
+          ),
+          download: true,
+        },
+      },
+    })
+    const player = body[5]!
+    expect(player).toEqual({
+      type: 'component',
+      name: 'OnlinePlayer',
+      props: {
+        type: 'audio',
+        link: expect.stringMatching(
+          /^\/docs\/assets\/content\/page\/about\/sample\.[0-9a-f]{8}\.mp3$/,
+        ),
+      },
+      children: [],
+      propTargets: {
+        link: {
+          kind: 'asset',
+          href: expect.stringMatching(
+            /^\/docs\/assets\/content\/page\/about\/sample\./,
+          ),
+          download: true,
+        },
+      },
+    })
+    const contentMap = assetManifest.contentPublicPaths['page:about']!
+    expect(contentMap['./assets/button-only.pdf']).toMatch(
+      /^\/docs\/assets\/content\/page\/about\/button-only\./,
+    )
+    expect(contentMap['./assets/sample.mp3']).toMatch(
+      /^\/docs\/assets\/content\/page\/about\/sample\./,
+    )
+  })
+
 })

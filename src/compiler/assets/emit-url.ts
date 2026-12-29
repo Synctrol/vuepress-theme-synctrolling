@@ -1,10 +1,11 @@
+import { encodePathSegment } from '../../shared/encode-path-segment.js'
 import { joinPublicPath } from '../../shared/route-path.js'
 import { assertSiteUrl } from '../site-url.js'
 
 function encodeAssetPath(assetPath: string): string {
   return assetPath
     .split('/')
-    .map((segment) => encodeURIComponent(segment))
+    .map((segment) => encodePathSegment(segment))
     .join('/')
 }
 

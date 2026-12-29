@@ -37,7 +37,8 @@ function collectComponentRefs(
   for (const [key, value] of Object.entries(props)) {
     if (typeof value !== 'string') continue
     const spec = Object.hasOwn(specs, key) ? specs[key] : undefined
-    if (spec?.type !== 'asset') continue
+    if (spec?.type !== 'asset' && spec?.type !== 'link') continue
+    if (!isPackageAssetTarget(value)) continue
     addRef(value, refs)
   }
 }

@@ -30,7 +30,7 @@ function absoluteUrlForRef(
   if (ref.startsWith('/') && !ref.startsWith('//')) {
     const base = inputBase ?? '/'
     const reference = parseAssetReference(ref)
-    return `${options.siteUrl}${joinPublicPath(base, reference.path)}${reference.search}${reference.hash}`
+    return `${options.siteUrl}${joinPublicPath(base, reference.encodedPathname)}${reference.search}${reference.hash}`
   }
 
   throw new Error(`Missing hashed SEO asset for ${ref}`)

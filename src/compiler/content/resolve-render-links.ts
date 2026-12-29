@@ -26,18 +26,24 @@ function appendSuffix(path: string, search: string, hash: string): string {
   return `${path}${search}${hash}`
 }
 
-function pathCandidates(pathname: string): string[] {
-  const candidates = new Set<string>([pathname])
-  try {
-    candidates.add(decodeURI(pathname))
-  } catch {
-    // ignore invalid encoding
+function pathCandidates(...pathnames: string[]): string[] {
+  const candidates = new Set<string>(pathnames)
+  for (const pathname of pathnames) {
+    try {
+      candidates.add(decodeURI(pathname))
+    } catch {
+      // ignore invalid encoding
+    }
   }
   return [...candidates]
 }
 
-function isKnownRoute(pathname: string, knownRoutes: ReadonlySet<string>): boolean {
-  return pathCandidates(pathname).some((candidate) =>
+function isKnownRoute(
+  sourcePath: string,
+  encodedPathname: string,
+  knownRoutes: ReadonlySet<string>,
+): boolean {
+  return pathCandidates(sourcePath, encodedPathname).some((candidate) =>
     knownRoutes.has(candidate),
   )
 }
@@ -63,8 +69,14 @@ function classifyRootOrRelativeLink(
     return { kind: 'route', href: raw }
   }
   const reference = parseAssetReference(raw)
-  const pathname = reference.path
-  if (isKnownRoute(pathname, context.knownRoutes)) {
+  const pathname = reference.encodedPathname
+  if (
+    isKnownRoute(
+      reference.sourcePath,
+      reference.encodedPathname,
+      context.knownRoutes,
+    )
+  ) {
     const routePath = appendSuffix(
       pathname,
       reference.search,
@@ -72,7 +84,8 @@ function classifyRootOrRelativeLink(
     )
     return {
       kind: 'route',
-      href: joinPublicPath(context.base, pathname) +
+      href:
+        joinPublicPath(context.base, pathname) +
         reference.search +
         reference.hash,
       routePath,
@@ -82,7 +95,7 @@ function classifyRootOrRelativeLink(
   return {
     kind: 'asset',
     href: appendSuffix(assetPath, reference.search, reference.hash),
-    download: shouldDownloadPath(pathname),
+    download: shouldDownloadPath(reference.sourcePath),
   }
 }
 
@@ -92,16 +105,17 @@ export function classifyRenderLink(
   options: { allowPackageAsset?: boolean } = {},
 ): LinkTarget {
   const value = raw.trim()
+  const reference = parseAssetReference(value)
   if (
     options.allowPackageAsset !== false &&
-    isPackageAssetPath(parseAssetReference(value).path)
+    isPackageAssetPath(reference.sourcePath)
   ) {
     const resolved = context.resolveContentAsset(value)
     if (resolved !== undefined) {
       return {
         kind: 'asset',
         href: resolved,
-        download: shouldDownloadPath(parseAssetReference(value).path),
+        download: shouldDownloadPath(reference.sourcePath),
       }
     }
   }
@@ -113,18 +127,15 @@ function resolveAssetValue(
   context: RenderLinkResolveContext,
 ): string {
   const reference = parseAssetReference(raw)
-  if (isPackageAssetPath(reference.path)) {
-    return (
-      context.resolveContentAsset(raw) ??
-      appendSuffix(joinPublicPath(context.base, reference.path), reference.search, reference.hash)
-    )
+  if (isPackageAssetPath(reference.sourcePath)) {
+    return context.resolveContentAsset(raw) ?? raw
   }
   if (isExternalLike(raw) || raw.startsWith('#') || raw.startsWith('?')) {
     return raw
   }
   if (raw.startsWith('/') && !raw.startsWith('//')) {
     return appendSuffix(
-      joinPublicPath(context.base, reference.path),
+      joinPublicPath(context.base, reference.encodedPathname),
       reference.search,
       reference.hash,
     )
@@ -157,7 +168,7 @@ function rewriteComponentLinkProps(
     }
     if (spec.type === 'link') {
       const target = classifyRenderLink(value, context, {
-        allowPackageAsset: false,
+        allowPackageAsset: true,
       })
       rewritten[key] = target.href
       propTargets[key] = target

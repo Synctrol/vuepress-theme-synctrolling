@@ -16,6 +16,7 @@ import { isDiagnosticError } from '../../../src/compiler/diagnostics'
 import { compileAssets } from '../../../src/compiler/assets/compile-assets'
 import { hashFileContents } from '../../../src/compiler/assets/hash'
 import { themeOptions } from '../../helpers/asset-fixtures'
+import { toClientThemeOptions } from '../../../src/shared/client-options'
 import type { AssetPackageSource } from '../../../src/shared/asset-types'
 
 const fixtureRoot = join(
@@ -385,4 +386,77 @@ describe('compileAssets', () => {
       : []
     expect(written.some((entry) => entry.includes('CNAME'))).toBe(false)
   })
+
+  it('resolves global asset refs with query, fragment and reserved/Unicode paths', () => {
+    const work = mkdtempSync(join(tmpdir(), 'synctrol-global-refs-'))
+    const configDir = join(work, '.vuepress')
+    mkdirSync(join(configDir, 'assets'), { recursive: true })
+    mkdirSync(join(configDir, 'media'), { recursive: true })
+    writeFileSync(join(configDir, 'assets', 'logo.svg'), '<svg/>')
+    writeFileSync(join(configDir, 'assets', '图标 图.svg'), '<svg/>')
+    writeFileSync(join(configDir, 'assets', '100%.svg'), '<svg/>')
+    writeFileSync(join(configDir, 'media', 'bg.mp4'), 'video')
+    const options = themeOptions({
+      siteUrl: 'https://synctrol.com',
+      seo: {
+        name: 'Synctrol',
+        description: 'd',
+        defaultImage: './assets/logo.svg',
+        organization: { name: 'Synctrol', logo: './assets/logo.svg' },
+        collections: {
+          release: { title: 'R', description: 'r' },
+          news: { title: 'N', description: 'n' },
+        },
+      },
+      socialLinks: {
+        items: [
+          {
+            label: 'GitHub',
+            icon: './assets/图标 图.svg?x=1#icon',
+            url: 'https://github.com/synctrol',
+          },
+        ],
+      },
+      brand: {
+        logo: './assets/logo.svg?v=2#logo',
+        mobileLogo: './assets/图标 图.svg',
+        textBrand: './assets/100%.svg',
+      },
+      background: { src: './media/bg.mp4?v=2' },
+      release: {
+        urlSegment: 'releases',
+        index: { enabled: true, pagination: 12 },
+      },
+    })
+    const manifest = compileAssets({
+      packages: [],
+      themeOptions: options,
+      configDir,
+      themeAssetsRoot: configDir,
+      themeAssetPaths: [],
+      base: '/docs/',
+      destDir: join(work, 'dist'),
+    })
+    const clientOptions = toClientThemeOptions(
+      options,
+      manifest.globalPublicPaths,
+      '/docs/',
+    )
+    expect(clientOptions.brand.logo).toMatch(
+      /^\/docs\/assets\/global\/logo\.[0-9a-f]{8}\.svg\?v=2#logo$/,
+    )
+    expect(clientOptions.brand.mobileLogo).toMatch(
+      /^\/docs\/assets\/global\/%E5%9B%BE%E6%A0%87%20%E5%9B%BE\.[0-9a-f]{8}\.svg$/,
+    )
+    expect(clientOptions.brand.textBrand).toMatch(
+      /^\/docs\/assets\/global\/100%25\.[0-9a-f]{8}\.svg$/,
+    )
+    expect(clientOptions.background.src).toMatch(
+      /^\/docs\/assets\/global\/bg\.[0-9a-f]{8}\.mp4\?v=2$/,
+    )
+    expect(clientOptions.socialLinks.items[0]?.icon).toMatch(
+      /^\/docs\/assets\/global\/%E5%9B%BE%E6%A0%87%20%E5%9B%BE\.[0-9a-f]{8}\.svg\?x=1#icon$/,
+    )
+  })
+
 })

@@ -9,7 +9,7 @@ import type {
   SocialLinksOptions,
 } from './options.js'
 import type { Palette4 } from './palette.js'
-import { parseAssetReference } from './asset-ref.js'
+import { lookupAssetPublicPath, parseAssetReference } from './asset-ref.js'
 import { joinPublicPath } from './route-path.js'
 import type { LocaleKey, Multilanguage } from './types.js'
 
@@ -182,19 +182,16 @@ export function toClientThemeOptions(
   base = '/',
 ): ClientSynctrolThemeOptions {
   const resolveGlobalAssetRef: ResolveGlobalAssetRef = (ref) => {
-    const normalized = ref.replace(/^\.\//, '')
-    const mapped =
-      globalPublicPaths[ref] ??
-      globalPublicPaths[normalized] ??
-      globalPublicPaths[`./${normalized}`]
-    if (mapped !== undefined) {
-      const reference = parseAssetReference(ref)
-      return `${mapped}${reference.search}${reference.hash}`
-    }
+    const mapped = lookupAssetPublicPath(globalPublicPaths, ref)
+    if (mapped !== undefined) return mapped
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return ref
     const reference = parseAssetReference(ref)
-    if (reference.path.startsWith('/')) {
-      return joinPublicPath(base, reference.path) + reference.search + reference.hash
+    if (reference.encodedPathname.startsWith('/')) {
+      return (
+        joinPublicPath(base, reference.encodedPathname) +
+        reference.search +
+        reference.hash
+      )
     }
     return ref
   }

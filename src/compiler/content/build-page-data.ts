@@ -51,6 +51,7 @@ import {
   lookupContentPublicPath,
   lookupGlobalPublicPath,
 } from '../assets/asset-lookup.js'
+import { parseAssetReference } from '../../shared/asset-ref.js'
 import { buildPageSeo } from '../seo/build-page-seo.js'
 import { serializeHeadTags } from '../seo/serialize-head.js'
 import { resolveRenderUnitLinks } from './resolve-render-links.js'
@@ -102,8 +103,13 @@ function resolveGlobalRef(
   const mapped = lookupGlobalPublicPath(manifest, ref)
   if (mapped !== undefined) return mapped
   if (/^https?:\/\//i.test(ref) || ref.startsWith('//')) return ref
-  if (ref.startsWith('/')) {
-    return joinPublicPath(base, ref)
+  if (ref.startsWith('/') && !ref.startsWith('//')) {
+    const reference = parseAssetReference(ref)
+    return (
+      joinPublicPath(base, reference.encodedPathname) +
+      reference.search +
+      reference.hash
+    )
   }
   return ref
 }

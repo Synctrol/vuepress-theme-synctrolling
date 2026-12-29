@@ -10,6 +10,20 @@ describe('asset reference parsing', () => {
     expect(parseAssetReference('./assets/cover.webp?size=1#part')).toEqual({
       raw: './assets/cover.webp?size=1#part',
       path: './assets/cover.webp',
+      sourcePath: './assets/cover.webp',
+      encodedPathname: './assets/cover.webp',
+      search: '?size=1',
+      hash: '#part',
+    })
+    expect(
+      parseAssetReference(
+        '/assets/a%23b%3Fc%25d%20%E4%B8%AD%E6%96%87.png?size=1#part',
+      ),
+    ).toEqual({
+      raw: '/assets/a%23b%3Fc%25d%20%E4%B8%AD%E6%96%87.png?size=1#part',
+      path: '/assets/a#b?c%d 中文.png',
+      sourcePath: '/assets/a#b?c%d 中文.png',
+      encodedPathname: '/assets/a%23b%3Fc%25d%20%E4%B8%AD%E6%96%87.png',
       search: '?size=1',
       hash: '#part',
     })
