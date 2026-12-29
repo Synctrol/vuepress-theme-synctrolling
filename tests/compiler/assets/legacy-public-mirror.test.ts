@@ -126,7 +126,29 @@ describe('legacy public content mirror migration', () => {
     const linkFile = join(destDir, 'assets/content/home/link-file.webp')
     symlinkSync(outsideFile, linkFile)
 
-    const removed = pruneLegacyMirrorOutput(destDir, [current.assetPath])
+    const publicDir = mkdtempSync(join(tmpdir(), 'synctrol-public-source-'))
+    const publicStale = mirrorPath(
+      publicDir,
+      'release',
+      'removed',
+      'cover.webp',
+      'removed-cover-content',
+    )
+    const publicNoExt = mirrorPath(
+      publicDir,
+      'home',
+      'LICENSE',
+      'LICENSE',
+      'license-content',
+    )
+    writeFile(publicStale.path, 'removed-cover-content')
+    writeFile(publicNoExt.path, 'license-content')
+    const inspection = inspectLegacyPublicMirror(publicDir, [current.assetPath])
+    const removed = pruneLegacyMirrorOutput(
+      destDir,
+      [current.assetPath],
+      inspection.staleCandidates,
+    )
     expect(removed).toEqual(
       [
         `/assets/content/release/removed/${stale.path.split('/').pop()}`,
@@ -142,4 +164,103 @@ describe('legacy public content mirror migration', () => {
     expect(lstatSync(linkFile).isSymbolicLink()).toBe(true)
     expect(readFileSync(outsideFile, 'utf8')).toBe('outside-content')
   })
+
+  it('keeps plugin-emitted files and changed-content candidates while pruning verified stale candidates', () => {
+    const destDir = mkdtempSync(join(tmpdir(), 'synctrol-dest-plugin-'))
+    const publicDir = mkdtempSync(join(tmpdir(), 'synctrol-public-plugin-'))
+    const stale = mirrorPath(
+      publicDir,
+      'release',
+      'removed',
+      'cover.webp',
+      'removed-cover-content',
+    )
+    const staleNoExt = mirrorPath(
+      publicDir,
+      'home',
+      'LICENSE',
+      'LICENSE',
+      'license-content',
+    )
+    const changed = mirrorPath(
+      publicDir,
+      'home',
+      'changed.png',
+      'image.png',
+      'original-content',
+    )
+    writeFile(stale.path, 'removed-cover-content')
+    writeFile(staleNoExt.path, 'license-content')
+    writeFile(changed.path, 'original-content')
+    const inspection = inspectLegacyPublicMirror(publicDir, [])
+
+    // copy candidate files into output
+    const destStale = join(destDir, stale.assetPath.slice(1))
+    const destNoExt = join(destDir, staleNoExt.assetPath.slice(1))
+    const destChanged = join(destDir, changed.assetPath.slice(1))
+    writeFile(destStale, 'removed-cover-content')
+    writeFile(destNoExt, 'license-content')
+    writeFile(destChanged, 'different-plugin-content')
+
+    // A Vite plugin emitFile asset with a valid content hash but never in public
+    const pluginContent = 'plugin-generated-file'
+    const pluginAsset = mirrorPath(
+      destDir,
+      'home',
+      'plugin',
+      'from-plugin.pdf',
+      pluginContent,
+    ).assetPath
+    writeFile(join(destDir, pluginAsset.slice(1)), pluginContent)
+
+    const removed = pruneLegacyMirrorOutput(
+      destDir,
+      [],
+      inspection.staleCandidates,
+    )
+    expect(removed).toEqual(
+      [
+        stale.assetPath,
+        staleNoExt.assetPath,
+      ].sort(),
+    )
+    expect(existsSync(destStale)).toBe(false)
+    expect(existsSync(destNoExt)).toBe(false)
+    expect(existsSync(destChanged)).toBe(true)
+    expect(existsSync(join(destDir, pluginAsset.slice(1)))).toBe(true)
+  })
+
+  it('does not traverse output when assets or content ancestors are symlinks', () => {
+    const destDir = mkdtempSync(join(tmpdir(), 'synctrol-dest-symlink-'))
+    const outsideDir = mkdtempSync(join(tmpdir(), 'synctrol-outside-dest-'))
+    const outsideCandidate = mirrorPath(
+      outsideDir,
+      'release',
+      'removed',
+      'cover.webp',
+      'outside-cover',
+    )
+    writeFile(outsideCandidate.path, 'outside-cover')
+    mkdirSync(join(destDir, 'assets'), { recursive: true })
+    symlinkSync(outsideDir, join(destDir, 'assets', 'content'))
+
+    const publicDir = mkdtempSync(join(tmpdir(), 'synctrol-public-symlink-'))
+    const publicCandidate = mirrorPath(
+      publicDir,
+      'release',
+      'removed',
+      'cover.webp',
+      'outside-cover',
+    )
+    writeFile(publicCandidate.path, 'outside-cover')
+    const inspection = inspectLegacyPublicMirror(publicDir, [])
+    const removed = pruneLegacyMirrorOutput(
+      destDir,
+      [],
+      inspection.staleCandidates,
+    )
+    expect(removed).toEqual([])
+    expect(existsSync(outsideCandidate.path)).toBe(true)
+  })
+
 })

@@ -20,6 +20,11 @@ const fixture = resolve(root, 'tests/fixtures/sites/consumer-smoke')
 const vuepressCli = resolve(root, 'node_modules/vuepress/bin/vuepress.js')
 const distTheme = resolve(root, 'dist/index.js')
 const workDirs = []
+const pluginContent = 'plugin-generated-file'
+const pluginAssetPath = `assets/content/home/from-plugin.${createHash('sha256')
+  .update(pluginContent)
+  .digest('hex')
+  .slice(0, 8)}.pdf`
 
 function createSite({ base = '/', addBrochure = false } = {}) {
   const work = mkdtempSync(join(tmpdir(), 'synctrol-edge-'))
@@ -37,6 +42,10 @@ function createSite({ base = '/', addBrochure = false } = {}) {
     `from '${pathToFileURL(distTheme).href}'`,
   )
   config = config.replace("base: '/',", `base: '${base}',`)
+  config = config.replace(
+    'bundler: viteBundler(),',
+    `bundler: viteBundler({ viteOptions: { plugins: [{ name: 'emit-legit-asset', buildStart() { this.emitFile({ type: 'asset', fileName: '${pluginAssetPath}', source: '${pluginContent}' }) } }] } }),`,
+  )
   config = config.replace("logo: './assets/logo.svg',", "logo: './assets/logo.svg?v=2#logo',")
   config = config.replace("src: './media/bg.mp4',", "src: './media/bg.mp4?v=2#bg',")
   config = config.replace("icon: '/assets/icons/github.svg',", "icon: '/assets/icons/github.svg?x=1',")
@@ -110,6 +119,10 @@ try {
   assert.doesNotMatch(index, /href="https:\/\/global\.example\//)
   assert.match(index, /name="custom-global" content="keep"/)
   assert.match(index, /href="\/docs\/custom\.css"/)
+  assert.equal(
+    readFileSync(join(baseDist, pluginAssetPath), 'utf8'),
+    pluginContent,
+  )
   const formats = readFileSync(
     join(baseDist, 'article/formats/index.html'),
     'utf8',
@@ -153,7 +166,7 @@ try {
   for (let run = 0; run < 2; run += 1) {
     const build = buildSite(legacySite)
     warning += build.stderr
-    assert.match(build.stderr, /legacy \.vuepress\/public content mirror/i)
+    assert.match(build.stderr, /legacy \.vuepress\/public.*mirror candidates/i)
     const dest = join(legacySite, '.vuepress/dist')
     assert.equal(
       existsSync(
@@ -166,6 +179,10 @@ try {
     assert.match(
       readFileSync(join(dest, 'article/formats/index.html'), 'utf8'),
       /\/assets\/content\/news\/formats\/sample\.[0-9a-f]{8}\.svg/,
+    )
+    assert.equal(
+      readFileSync(join(dest, pluginAssetPath), 'utf8'),
+      pluginContent,
     )
   }
   console.log('test-edge-builds: ok')

@@ -19,6 +19,7 @@ import { createDevAssetPlugin } from './assets/dev-assets.js'
 import {
   inspectLegacyPublicMirror,
   pruneLegacyMirrorOutput,
+  type LegacyPublicMirrorInspection,
 } from './assets/legacy-public-mirror.js'
 import type { AssetManifest } from '../shared/asset-types.js'
 import { selectAssetPackageSources } from './assets/select-asset-package-sources.js'
@@ -62,6 +63,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
   const clientOptions = toClientThemeOptions(resolved)
   let built: BuiltSite | undefined
   let assetManifest: AssetManifest | undefined
+  let legacyMirror: LegacyPublicMirrorInspection | undefined
   let seoAndFeeds: EmitSeoAndFeedsResult | undefined
 
   return {
@@ -121,13 +123,13 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           app.options.base,
         ),
       )
-      const legacyMirror = inspectLegacyPublicMirror(
+      legacyMirror = inspectLegacyPublicMirror(
         app.dir.public(),
         assetManifest.assets.map((asset) => asset.assetPath),
       )
       if (legacyMirror.stale.length > 0) {
         console.warn(
-          `[vuepress-theme-synctrolling] legacy .vuepress/public content mirror detected; these stale files will be excluded from output: ${legacyMirror.stale.join(', ')}. Remove .vuepress/public/assets/content after upgrading.`,
+          `[vuepress-theme-synctrolling] legacy .vuepress/public mirror candidates detected; these verified stale files will be excluded from output: ${legacyMirror.stale.join(', ')}. Review and remove only these files from .vuepress/public/assets/content after upgrading.`,
         )
       }
       if (legacyMirror.unverified.length > 0) {
@@ -211,6 +213,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         pruneLegacyMirrorOutput(
           app.dir.dest(),
           assetManifest.assets.map((asset) => asset.assetPath),
+          legacyMirror?.staleCandidates ?? [],
         )
       }
 

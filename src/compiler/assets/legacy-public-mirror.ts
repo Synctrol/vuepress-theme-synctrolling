@@ -7,7 +7,7 @@ import {
   rmdirSync,
   unlinkSync,
 } from 'node:fs'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { hashFileContents } from './hash.js'
 
 const LEGACY_MIRROR_PATH_RE =
@@ -73,16 +73,19 @@ function filenameHashCandidates(filename: string): string[] {
   return candidates
 }
 
-function verifyLegacyMirrorHash(filePath: string, filename: string): boolean {
+function verifyLegacyMirrorHash(
+  filePath: string,
+  filename: string,
+): string | null {
   const candidates = filenameHashCandidates(filename)
-  if (candidates.length === 0) return false
+  if (candidates.length === 0) return null
   let hash: string
   try {
     hash = hashFileContents(readFileSync(filePath))
   } catch {
-    return false
+    return null
   }
-  return candidates.includes(hash)
+  return candidates.includes(hash) ? hash : null
 }
 
 export function isLegacyMirrorContentPath(relativePath: string): boolean {
@@ -93,18 +96,27 @@ function classifyMirrorFile(
   rootDir: string,
   filePath: string,
   current: ReadonlySet<string>,
-): 'stale' | 'unverified' | 'ignored' {
+):
+  | { status: 'stale'; contentHash: string }
+  | { status: 'unverified' | 'ignored' } {
   const rel = toPosix(relative(rootDir, filePath))
-  if (!isLegacyMirrorContentPath(rel)) return 'ignored'
+  if (!isLegacyMirrorContentPath(rel)) return { status: 'ignored' }
   const filename = rel.slice(rel.lastIndexOf('/') + 1)
-  if (!verifyLegacyMirrorHash(filePath, filename)) return 'unverified'
-  if (current.has(rel)) return 'ignored'
-  return 'stale'
+  const contentHash = verifyLegacyMirrorHash(filePath, filename)
+  if (contentHash === null) return { status: 'unverified' }
+  if (current.has(rel)) return { status: 'ignored' }
+  return { status: 'stale', contentHash }
+}
+
+export interface LegacyMirrorCandidate {
+  path: string
+  contentHash: string
 }
 
 export interface LegacyPublicMirrorInspection {
   stale: string[]
   unverified: string[]
+  staleCandidates: LegacyMirrorCandidate[]
 }
 
 export function inspectLegacyPublicMirror(
@@ -117,14 +129,24 @@ export function inspectLegacyPublicMirror(
   const contentDir = join(publicDir, 'assets', 'content')
   const stale: string[] = []
   const unverified: string[] = []
+  const staleCandidates: LegacyMirrorCandidate[] = []
   for (const file of walkRegularFiles(contentDir)) {
-    const status = classifyMirrorFile(publicDir, file, current)
-    if (status === 'stale') stale.push(`/${toPosix(relative(publicDir, file))}`)
-    else if (status === 'unverified') {
-      unverified.push(`/${toPosix(relative(publicDir, file))}`)
+    const classification = classifyMirrorFile(publicDir, file, current)
+    const rel = `/${toPosix(relative(publicDir, file))}`
+    if (classification.status === 'stale') {
+      stale.push(rel)
+      staleCandidates.push({
+        path: rel,
+        contentHash: classification.contentHash,
+      })
+    } else if (classification.status === 'unverified') {
+      unverified.push(rel)
     }
   }
-  return { stale: stale.sort(), unverified: unverified.sort() }
+  stale.sort()
+  unverified.sort()
+  staleCandidates.sort((left, right) => left.path.localeCompare(right.path))
+  return { stale, unverified, staleCandidates }
 }
 
 export function detectStaleLegacyPublicMirrorFiles(
@@ -134,42 +156,112 @@ export function detectStaleLegacyPublicMirrorFiles(
   return inspectLegacyPublicMirror(publicDir, currentAssetPaths).stale
 }
 
-function pruneEmptyDirectories(directory: string, rootReal: string): void {
-  if (!existsSync(directory)) return
+function safeAncestorDirectory(
+  rootDir: string,
+  rootReal: string,
+  segments: readonly string[],
+): string | null {
+  let current = rootDir
+  if (!existsSync(current)) return null
+  try {
+    const rootStat = lstatSync(current)
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null
+  } catch {
+    return null
+  }
+  if (!isRealPathInside(rootReal, current)) return null
+  for (const segment of segments) {
+    current = join(current, segment)
+    if (!existsSync(current)) return null
+    let stat
+    try {
+      stat = lstatSync(current)
+    } catch {
+      return null
+    }
+    if (stat.isSymbolicLink() || !stat.isDirectory()) return null
+    if (!isRealPathInside(rootReal, current)) return null
+  }
+  return current
+}
+
+function safeCandidateFile(
+  destDir: string,
+  rootReal: string,
+  relativePath: string,
+): string | null {
+  const parts = relativePath.split('/').filter(Boolean)
+  if (parts.length === 0) return null
+  const directoryParts = parts.slice(0, -1)
+  const fileName = parts[parts.length - 1]!
+  const safeDirectory = safeAncestorDirectory(destDir, rootReal, directoryParts)
+  if (safeDirectory === null) return null
+  const filePath = join(safeDirectory, fileName)
+  if (!existsSync(filePath)) return null
   let stat
   try {
-    stat = lstatSync(directory)
+    stat = lstatSync(filePath)
   } catch {
-    return
+    return null
   }
-  if (stat.isSymbolicLink() || !stat.isDirectory()) return
-  if (!isRealPathInside(rootReal, directory)) return
-  for (const name of readdirSync(directory)) {
-    pruneEmptyDirectories(join(directory, name), rootReal)
-  }
-  if (readdirSync(directory).length === 0) {
-    rmdirSync(directory)
+  if (stat.isSymbolicLink() || !stat.isFile()) return null
+  if (!isRealPathInside(rootReal, filePath)) return null
+  return filePath
+}
+
+function pruneEmptyParentDirectories(
+  directory: string,
+  stopAt: string,
+  rootReal: string,
+): void {
+  let current = directory
+  while (current !== stopAt && current.startsWith(`${stopAt}${sep}`)) {
+    if (!existsSync(current)) break
+    let stat
+    try {
+      stat = lstatSync(current)
+    } catch {
+      break
+    }
+    if (stat.isSymbolicLink() || !stat.isDirectory()) break
+    if (!isRealPathInside(rootReal, current)) break
+    if (readdirSync(current).length > 0) break
+    rmdirSync(current)
+    current = dirname(current)
   }
 }
 
 export function pruneLegacyMirrorOutput(
   destDir: string,
   currentAssetPaths: Iterable<string>,
+  candidates: readonly LegacyMirrorCandidate[] = [],
 ): string[] {
-  if (!existsSync(destDir)) return []
+  if (!existsSync(destDir) || candidates.length === 0) return []
   const rootReal = realpathSync(destDir)
+  const contentDir = safeAncestorDirectory(destDir, rootReal, [
+    'assets',
+    'content',
+  ])
+  if (contentDir === null) return []
   const current = new Set(
     [...currentAssetPaths].map((path) => path.replace(/^\/+/, '')),
   )
-  const contentDir = join(destDir, 'assets', 'content')
   const removed: string[] = []
-  for (const file of walkRegularFiles(contentDir)) {
-    const status = classifyMirrorFile(destDir, file, current)
-    if (status !== 'stale') continue
-    if (!isRealPathInside(rootReal, file)) continue
-    unlinkSync(file)
-    removed.push(`/${toPosix(relative(destDir, file))}`)
+  for (const candidate of candidates) {
+    const relativePath = candidate.path.replace(/^\/+/, '')
+    if (!isLegacyMirrorContentPath(relativePath)) continue
+    if (current.has(relativePath)) continue
+    const filePath = safeCandidateFile(destDir, rootReal, relativePath)
+    if (filePath === null) continue
+    const fileName = relativePath.slice(relativePath.lastIndexOf('/') + 1)
+    const actualHash = verifyLegacyMirrorHash(filePath, fileName)
+    if (actualHash === null || actualHash !== candidate.contentHash) continue
+    unlinkSync(filePath)
+    removed.push(`/${relativePath}`)
+    const parent = join(filePath, '..')
+    if (parent.startsWith(contentDir)) {
+      pruneEmptyParentDirectories(parent, contentDir, rootReal)
+    }
   }
-  pruneEmptyDirectories(contentDir, rootReal)
   return removed.sort()
 }

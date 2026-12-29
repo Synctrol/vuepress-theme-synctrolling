@@ -139,7 +139,7 @@ interface Palette4 {
 - `<OnlinePlayer type="..." link="..." label="..." />`：独立放置时需点击激活；失败时显示文字与外链回退。内置类型：`netease`、`spotify`、`soundcloud`、`youtube`、`bilibili`、`apple_music`、`audio`。
 - `<Button href="...">`、`<ButtonGroup>`：普通外链、购买链接与行动按钮；外部链接自动设置 `target="_blank"` 与 `rel`。
 - 其他内容组件：`<Box>`、`<Notice type="info|warning|success" title="...">`、`<Accordion label="...">`、`<Divider>`、`<Figure src="..." caption="..." />`。
-- 组件属性：字符串属性写 `prop="value"`；布尔属性支持 `prop`、`prop="true|false"` 以及动态绑定语法 `:prop="true|false"`（也支持 `v-bind:prop`）。属性名可使用 camelCase 或 kebab-case（如 `showArtist` / `show-artist`）。未知属性、重复属性、缺失必填属性、空必填值、错误类型、非法枚举值或不安全 URL 都会导致构建失败。`TabPanel` 只能直接放在 `TabView` 中，`ButtonGroup` 只能包含 `Button`，`Box` 等块级组件不能内联在段落文本中。Markdown 正文支持标准表格与 `~~删除线~~`。
+- 组件属性：字符串属性写 `prop="value"`；布尔属性支持 `prop`、`prop="true|false"` 以及动态绑定语法 `:prop="true|false"`（也支持 `v-bind:prop`）。属性名可使用 camelCase 或 kebab-case（如 `showArtist` / `show-artist`）。未知属性、重复属性、缺失必填属性、空必填值、错误类型、非法枚举值或不安全 URL 都会导致构建失败。`TabPanel` 只能直接放在 `TabView` 中，`ButtonGroup` 只能包含 `Button`，`Button` 仅允许单段非交互 inline 内容且链接中不能嵌套 `Button`，`Box` 等块级组件不能内联在段落文本中。Markdown 正文支持标准表格与 `~~删除线~~`。
 
 ### 关于我们与内容组件
 
@@ -428,7 +428,7 @@ description: 首页 SEO 摘要
 - 每个 `release` 必须提供完整四色 `palette`；`backdrop` 支持视频 / GIF / 图片，缺省回退 `artwork`。
 - `background.src` 与 `backdrop` 使用单一资源路径，按扩展名自动识别媒体类型。
 - `.vuepress/public` 只放固定文件名资源（如 `CNAME`、`robots.txt`、社交图标）；品牌与背景资产建议放在配置目录的 `assets/`、`media/` 中走哈希管线。
-- 从旧版本升级：旧版本曾把内容哈希资产镜像到 `.vuepress/public/assets/content/`。新版本不再写入该目录，并会校验文件名哈希与文件内容后才阻止过期镜像文件进入 `dist`（不跟随符号链接，也不会删除你的 `public` 文件）；请在确认后手动删除 `.vuepress/public/assets/content/`。
+- 从旧版本升级：旧版本曾把内容哈希资产镜像到 `.vuepress/public/assets/content/`。新版本不再写入该目录，仅对初始化阶段校验过文件名哈希与内容哈希的 public 旧镜像候选，在最终输出仍为相同内容时将其从 `dist` 排除（不跟随符号链接，也不会删除你的 `public` 文件）；请逐项核对 warning 列出的候选文件后再清理，不要笼统删除整个目录。
 - SEO 产物：`sitemap.xml` 为 sitemap 索引，`sitemap.{locale}.xml` 为各语言 URL 列表（同一批干净 URL），`rss.{locale}.xml` 为各语言 RSS；同时输出 `synctrol-csp.json`，不向 HTML 注入 CSP meta。
 - `prefers-reduced-motion: reduce` 下所有背景与品牌过渡即时完成；媒体加载失败保持上一状态并只在 console 警告一次。
 
