@@ -8,16 +8,16 @@ import {
   scanOnlinePlayers,
 } from '../../../src/platforms/online-player'
 
-describe('README TabView example', () => {
-  it('compiles the natural-indentation README example into playable OnlinePlayer components', () => {
-    const readme = readFileSync(resolve('README.md'), 'utf8')
-    const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
+describe('INSTRUCTION TabView example', () => {
+  it('compiles the natural-indentation INSTRUCTION example into playable OnlinePlayer components', () => {
+    const instruction = readFileSync(resolve('INSTRUCTION.md'), 'utf8')
+    const blocks = [...instruction.matchAll(/```md\n([\s\S]*?)```/g)].map(
       (match) => match[1]!,
     )
     const example = blocks.find((block) => block.includes('<TabView>'))
     expect(example).toBeDefined()
     const units = compileMarkdownToRenderUnits(example!, {
-      path: '/README-example.md',
+      path: '/INSTRUCTION-example.md',
     })
     expect(JSON.stringify(units)).not.toContain('"type":"code"')
     const usages = scanOnlinePlayers(units)
@@ -31,9 +31,9 @@ describe('README TabView example', () => {
     )
   })
 
-  it('keeps README players and nested package Buttons after unpaired backtick prefixes', () => {
-    const readme = readFileSync(resolve('README.md'), 'utf8')
-    const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
+  it('keeps INSTRUCTION players and nested package Buttons after unpaired backtick prefixes', () => {
+    const instruction = readFileSync(resolve('INSTRUCTION.md'), 'utf8')
+    const blocks = [...instruction.matchAll(/```md\n([\s\S]*?)```/g)].map(
       (match) => match[1]!,
     )
     const example = blocks.find((block) => block.includes('<TabView>'))!

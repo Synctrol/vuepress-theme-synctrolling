@@ -220,9 +220,9 @@ After Link`,
   })
 
 
-  it('renders README players and nested Button after unpaired backtick prefixes during SSR', async () => {
-    const readme = readFileSync(resolve('README.md'), 'utf8')
-    const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
+  it('renders INSTRUCTION players and nested Button after unpaired backtick prefixes during SSR', async () => {
+    const instruction = readFileSync(resolve('INSTRUCTION.md'), 'utf8')
+    const blocks = [...instruction.matchAll(/```md\n([\s\S]*?)```/g)].map(
       (match) => match[1]!,
     )
     const example = blocks.find((block) => block.includes('<TabView>'))!
@@ -354,14 +354,14 @@ After Link`,
     expect(html).not.toContain('&lt;Social')
   })
 
-  it('renders the README TabView example as players during SSR', async () => {
-    const readme = readFileSync(resolve('README.md'), 'utf8')
-    const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
+  it('renders the INSTRUCTION TabView example as players during SSR', async () => {
+    const instruction = readFileSync(resolve('INSTRUCTION.md'), 'utf8')
+    const blocks = [...instruction.matchAll(/```md\n([\s\S]*?)```/g)].map(
       (match) => match[1]!,
     )
     const example = blocks.find((block) => block.includes('<TabView>'))!
     const units = compileMarkdownToRenderUnits(example, {
-      path: '/README-example.md',
+      path: '/INSTRUCTION-example.md',
     })
     const context = makeContext()
     const app = createSSRApp({

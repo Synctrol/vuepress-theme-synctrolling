@@ -2,11 +2,12 @@
 
 本文件给编码代理和维护者：说明仓库约定、现行主题契约，以及改代码时不要踩的坑。
 
-面向站点作者的说明只写在 `README.md`。README 必须是中文，按步骤讲安装和配置；严禁在 README 中提及本文件、任何 AGENTS 文件，或「权威参考」之类人类作者不需要的信息。
+`README.md` 只保留 Synctrol 内部使用声明（不提供技术支持、不处理 Issue、不接受 PR）与指向 `INSTRUCTION.md` 的入口及品牌 Logo。安装、配置、部署、内容模型与组件说明全部写在 `INSTRUCTION.md`（中文）；两者都严禁提及本文件、任何 AGENTS 文件，或「权威参考」之类人类作者不需要的信息。
 
 ## 仓库约定
 
-- README 面向人类站点作者：只写安装、配置与使用。禁止在 README 中提及 `AGENTS.md`、代理说明或「权威参考」。
+- `README.md` 只放内部使用声明、Synctrol Logo 与 `INSTRUCTION.md` 链接，不再放安装/配置正文。
+- `INSTRUCTION.md` 面向站点维护者与 AI 配置助手：维护安装、部署、主题选项、内容模型、组件、交互契约与命令说明。
 - 本仓库发布的是主题 npm 包，不是 Synctrol.com。不要把本仓库的构建产物当成官网部署。
 - 这是专用主题：不要新增配色、圆角、断点、壳层几何或展示字体的自由定制项。品牌 token 固定在 `src/client/styles/tokens.css`。
 - 源码使用 TypeScript NodeNext：`src/**` 内部 import 必须带 `.js` 后缀。

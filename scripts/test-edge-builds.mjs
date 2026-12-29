@@ -196,11 +196,11 @@ try {
   mkdirSync(join(e01AboutDir, 'assets'), { recursive: true })
   writeFileSync(join(e01AboutDir, 'assets/only.pdf'), 'e01-pdf')
   writeFileSync(join(e01AboutDir, 'assets/take.mp3'), 'e01-mp3')
-  const readmeSource = readFileSync(join(root, 'README.md'), 'utf8')
-  const readmeExample = [...readmeSource.matchAll(/```md\n([\s\S]*?)```/g)]
+  const instructionSource = readFileSync(join(root, 'INSTRUCTION.md'), 'utf8')
+  const readmeExample = [...instructionSource.matchAll(/```md\n([\s\S]*?)```/g)]
     .map((match) => match[1])
     .find((block) => block.includes('<TabView>'))
-  assert.ok(readmeExample, 'README TabView example must exist')
+  assert.ok(readmeExample, 'INSTRUCTION TabView example must exist')
   const e01Prefixes = [
     '    const tick = "`";',
     'A lone ` backtick in a normal paragraph.',
@@ -237,7 +237,7 @@ try {
   assert.equal(
     (e01Html.match(/class="syn-online-player"/g) ?? []).length,
     e01Prefixes.length * 3,
-    'every prefix must keep README players and the package audio player',
+    'every prefix must keep INSTRUCTION players and the package audio player',
   )
   assert.equal(
     (e01Html.match(/class="syn-button"/g) ?? []).length,
