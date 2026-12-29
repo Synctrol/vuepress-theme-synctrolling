@@ -104,6 +104,25 @@ describe('extractMarkdownAssetRefs', () => {
     ).toEqual([])
   })
 
+
+  it('never collects component tags inside root or container code blocks', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        `    <Figure src="./assets/no.png"/>
+
+  <Divider/>
+
+<Box>
+  text
+
+    <Figure src="./assets/code.png" />
+
+  <Divider/>
+</Box>`,
+      ),
+    ).toEqual([])
+  })
+
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {

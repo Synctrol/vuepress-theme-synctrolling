@@ -499,6 +499,141 @@ comment -->`),
     expectDiagnostic(deep, 'MARKDOWN_RECURSION_LIMIT', /maximum depth/)
   })
 
+
+  it('preserves root and container indented code and fenced code verbatim', () => {
+    const rootCode =
+      '    <Figure src="./assets/no.png"/>\n\n  <Divider/>'
+    expect(compileMarkdownToRenderUnits(rootCode)).toEqual([
+      {
+        type: 'code',
+        content: '<Figure src="./assets/no.png"/>',
+      },
+      {
+        type: 'component',
+        name: 'Divider',
+        props: {},
+        children: [],
+      },
+    ])
+
+    const boxed = compileMarkdownToRenderUnits(`<Box>
+  text
+
+    <Figure src="./assets/code.png" />
+
+  <Divider/>
+</Box>`)
+    expect(boxed).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'text', text: 'text' }],
+          },
+          {
+            type: 'code',
+            content: '<Figure src="./assets/code.png" />',
+          },
+          {
+            type: 'component',
+            name: 'Divider',
+            props: {},
+            children: [],
+          },
+        ],
+      },
+    ])
+
+    expect(
+      compileMarkdownToRenderUnits('```ts\n  x\n  y\n```'),
+    ).toEqual([
+      {
+        type: 'code',
+        language: 'ts',
+        content: '  x\n  y',
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits('```\n\tx\n\tz\n```'),
+    ).toEqual([
+      {
+        type: 'code',
+        content: '\tx\n\tz',
+      },
+    ])
+  })
+
+
+  it('keeps uppercase email autolinks and inline code in Button content', () => {
+    expect(
+      compileMarkdownToRenderUnits('<User+tag@example.com>'),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'link',
+            href: 'mailto:User+tag@example.com',
+            children: [{ type: 'text', text: 'User+tag@example.com' }],
+          },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '<Button href="/x">`<bad`</Button>',
+      ),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Button',
+        props: { href: '/x' },
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'code', text: '<bad' }],
+          },
+        ],
+      },
+    ])
+  })
+
+  it('rejects reverse interactive nesting and multiple Button paragraphs', () => {
+    expectDiagnostic(
+      '[<Button href="/about/">inner</Button>](/news/)',
+      'INVALID_COMPONENT_PLACEMENT',
+      /Links cannot contain <Button>/,
+    )
+    expectDiagnostic(
+      '[**<Button href="/about/">inner</Button>**](/news/)',
+      'INVALID_COMPONENT_PLACEMENT',
+      /Links cannot contain <Button>/,
+    )
+    expectDiagnostic(
+      '<Button href="/news/">**[Nested](/news/)**</Button>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /cannot contain links/,
+    )
+    expectDiagnostic(
+      '<Button href="/news/"><OnlinePlayer type="audio" link="/media/a.mp3" /></Button>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /only allows non-interactive inline content|cannot contain component|cannot contain links/,
+    )
+    expectDiagnostic(
+      '<Button href="/news/">\nFirst\n\nSecond\n</Button>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /only one inline content paragraph/,
+    )
+    expect(
+      compileMarkdownToRenderUnits(
+        'Go <Button href="/releases/">**browse**</Button> now.',
+      ),
+    ).toHaveLength(1)
+  })
+
   it('rewrites asset props and recursive children', () => {
     const units = compileMarkdownToRenderUnits(
       `![x](./assets/a.webp)\n\n<Figure src="./assets/b.webp" />`,

@@ -80,6 +80,7 @@ const MAX_PARSE_DEPTH = 16
 function splitHtmlChunks(
   source: string,
   path: string | undefined,
+  options: { lenient?: boolean } = {},
 ): TagChunk[] {
   const chunks: TagChunk[] = []
   let index = 0
@@ -107,6 +108,10 @@ function splitHtmlChunks(
     if (source.startsWith('<!--', lt)) {
       const commentEnd = source.indexOf('-->', lt + 4)
       if (commentEnd === -1) {
+        if (options.lenient) {
+          index = lt + 1
+          continue
+        }
         diagnostic(
           'MALFORMED_HTML',
           'Unterminated HTML comment in content Markdown',
@@ -136,6 +141,10 @@ function splitHtmlChunks(
     if (source.startsWith('</', lt)) {
       const closeMatch = CLOSE_TAG_RE.exec(source.slice(lt))
       if (closeMatch === null) {
+        if (options.lenient) {
+          index = lt + 1
+          continue
+        }
         diagnostic(
           'MALFORMED_HTML',
           `Malformed closing tag near ${JSON.stringify(source.slice(lt, lt + 24))}`,
@@ -154,7 +163,12 @@ function splitHtmlChunks(
       const rest = source.slice(lt)
       // Angle-bracket autolinks and email-like text are Markdown inline
       // constructs, not component/HTML tags.
-      if (/^<[A-Za-z][\w.-]*[:@]/.test(rest) || !/^<[A-Za-z]/.test(rest)) {
+      if (
+        options.lenient === true ||
+        /^<[A-Za-z][\w.-]*[:@]/.test(rest) ||
+        (/^<[^\s<>]+>/.test(rest) && /[@:]/.test(rest.slice(1, rest.indexOf('>')))) ||
+        !/^<[A-Za-z]/.test(rest)
+      ) {
         index = lt + 1
         continue
       }
@@ -188,6 +202,10 @@ function splitHtmlChunks(
       cursor += 1
     }
     if (tagEnd === -1) {
+      if (options.lenient) {
+        index = lt + 1
+        continue
+      }
       diagnostic(
         'MALFORMED_HTML',
         `Unterminated HTML tag <${openMatch[1]}> in content Markdown`,
@@ -222,9 +240,10 @@ type NamedTagChunk = Extract<TagChunk, { name: string }>
 function parseComponentTagLine(
   line: string,
   path: string | undefined,
+  options: { lenient?: boolean } = {},
 ): NamedTagChunk[] | null {
   if (!line.trimStart().startsWith('<')) return null
-  const chunks = splitHtmlChunks(line, path)
+  const chunks = splitHtmlChunks(line, path, options)
   const componentChunks: NamedTagChunk[] = []
   let hasComponent = false
   for (const chunk of chunks) {
@@ -509,7 +528,7 @@ function createMarkdown() {
       const path =
         typeof state.env?.path === 'string' ? state.env.path : undefined
       if (!/^<\/?[A-Z]/.test(line)) return false
-      const chunks = parseComponentTagLine(line, path)
+      const chunks = parseComponentTagLine(line, path, { lenient: true })
       if (chunks === null) return false
       if (silent) return true
       for (const chunk of chunks) {
@@ -749,21 +768,21 @@ function parseInlineTokens(
   return root
 }
 
-const FENCE_LINE_RE = /^\s*(`{3,}|~{3,})/
+const FENCE_LINE_RE = /^[ \t]*(`{3,}|~{3,})/
 const COMPONENT_CANDIDATE_RE = /^<\/?[A-Z]/
-const COMPONENT_WITH_TEXT_RE = /^<[A-Z]/
 
 interface LogicalLine {
+  raw: string
   body: string
   indent: number
   componentChunks: NamedTagChunk[] | null
+  verbatim: boolean
   parentFrame?: ComponentFrame
 }
 
 interface ComponentFrame {
   name: string | null
   openIndent: number
-  childComponentIndents: number[]
   dedent: number
 }
 
@@ -776,13 +795,37 @@ function countIndent(line: string): { indent: number; body: string } {
       indent += 1
       index += 1
     } else if (char === '\t') {
-      indent += 4
+      indent += 4 - (indent % 4)
       index += 1
     } else {
       break
     }
   }
   return { indent, body: line.slice(index) }
+}
+
+function dedentRawLine(line: string, columns: number): string {
+  if (columns <= 0) return line
+  let col = 0
+  let index = 0
+  while (index < line.length && col < columns) {
+    const char = line[index]!
+    if (char === ' ') {
+      col += 1
+      index += 1
+    } else if (char === '\t') {
+      const next = col + (4 - (col % 4))
+      if (next <= columns) {
+        col = next
+        index += 1
+      } else {
+        return `${' '.repeat(next - columns)}${line.slice(index + 1)}`
+      }
+    } else {
+      break
+    }
+  }
+  return line.slice(index)
 }
 
 function needsComponentTagContinuation(text: string): boolean {
@@ -840,6 +883,8 @@ function prepareComponentLines(
 
   for (let i = 0; i < rawLines.length; i += 1) {
     const line = rawLines[i]!
+    const { indent, body } = countIndent(line)
+
     if (!inComment) {
       const commentStart = line.indexOf('<!--')
       if (commentStart !== -1 && line.indexOf('-->', commentStart + 4) === -1) {
@@ -849,20 +894,34 @@ function prepareComponentLines(
       inComment = false
     }
 
-    const { indent, body } = countIndent(line)
-    const fenceMatch = !inComment ? FENCE_LINE_RE.exec(body) : null
-    if (fenceMatch !== null) {
-      const marker = fenceMatch[1]!
-      if (fence === null) {
-        fence = marker
-      } else if (
-        marker[0] === fence[0] &&
-        marker.length >= fence.length &&
-        body.slice(fenceMatch[0].length).trim().length === 0
-      ) {
-        fence = null
+    const fenceMatch = !inComment ? FENCE_LINE_RE.exec(line) : null
+    if (fence !== null) {
+      const closingMatch = !inComment ? /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line) : null
+      if (closingMatch !== null) {
+        const marker = closingMatch[1]!
+        if (marker[0] === fence[0] && marker.length >= fence.length) {
+          fence = null
+        }
       }
-      logical.push({ body, indent, componentChunks: null })
+      logical.push({
+        raw: line,
+        body,
+        indent,
+        componentChunks: null,
+        verbatim: true,
+      })
+      continue
+    }
+
+    if (fenceMatch !== null) {
+      fence = fenceMatch[1]!
+      logical.push({
+        raw: line,
+        body,
+        indent,
+        componentChunks: null,
+        verbatim: true,
+      })
       continue
     }
 
@@ -870,7 +929,6 @@ function prepareComponentLines(
     const relativeIndent =
       topIndent === undefined ? indent : indent - topIndent
     if (
-      fence === null &&
       !inComment &&
       relativeIndent < 4 &&
       COMPONENT_CANDIDATE_RE.test(body)
@@ -891,8 +949,16 @@ function prepareComponentLines(
           path,
         )
       }
-      const componentChunks = parseComponentTagLine(combinedBody, path)
-      logical.push({ body: combinedBody, indent, componentChunks })
+      const componentChunks = parseComponentTagLine(combinedBody, path, {
+        lenient: true,
+      })
+      logical.push({
+        raw: line,
+        body: combinedBody,
+        indent,
+        componentChunks,
+        verbatim: false,
+      })
       if (componentChunks !== null) {
         for (const chunk of componentChunks) {
           if (chunk.kind === 'open') indentStack.push(indent)
@@ -904,17 +970,16 @@ function prepareComponentLines(
       continue
     }
 
-    logical.push({ body, indent, componentChunks: null })
+    logical.push({
+      raw: line,
+      body,
+      indent,
+      componentChunks: null,
+      verbatim: false,
+    })
   }
 
-  // Build component frames and compute a container-relative dedent for each.
-  const root: ComponentFrame = {
-    name: null,
-    openIndent: 0,
-    childComponentIndents: [],
-    dedent: 0,
-  }
-  const frames: ComponentFrame[] = [root]
+  const root: ComponentFrame = { name: null, openIndent: 0, dedent: 0 }
   const stack: ComponentFrame[] = [root]
   for (const entry of logical) {
     if (entry.componentChunks === null) {
@@ -925,7 +990,6 @@ function prepareComponentLines(
     for (const chunk of entry.componentChunks) {
       if (chunk.kind === 'open') {
         const parent = stack[stack.length - 1]!
-        parent.childComponentIndents.push(entry.indent)
         if (!assignedParent) {
           entry.parentFrame = parent
           assignedParent = true
@@ -933,16 +997,12 @@ function prepareComponentLines(
         const frame: ComponentFrame = {
           name: chunk.name,
           openIndent: entry.indent,
-          childComponentIndents: [],
-          dedent: 0,
+          dedent: entry.indent,
         }
-        frames.push(frame)
         stack.push(frame)
       } else if (chunk.kind === 'selfclose') {
-        const parent = stack[stack.length - 1]!
-        parent.childComponentIndents.push(entry.indent)
         if (!assignedParent) {
-          entry.parentFrame = parent
+          entry.parentFrame = stack[stack.length - 1]
           assignedParent = true
         }
       } else {
@@ -958,15 +1018,6 @@ function prepareComponentLines(
       }
     }
   }
-  for (const frame of frames) {
-    let minChildIndent: number | undefined
-    for (const indent of frame.childComponentIndents) {
-      if (minChildIndent === undefined || indent < minChildIndent) {
-        minChildIndent = indent
-      }
-    }
-    frame.dedent = minChildIndent ?? frame.openIndent
-  }
 
   const output: string[] = []
   const pushBlank = () => {
@@ -975,13 +1026,16 @@ function prepareComponentLines(
     }
   }
   for (const entry of logical) {
-    if (entry.body.trim().length === 0) {
-      output.push('')
-      continue
-    }
     const dedent = entry.parentFrame?.dedent ?? 0
-    const indent = Math.max(0, entry.indent - dedent)
-    const outLine = `${' '.repeat(indent)}${entry.body}`
+    let outLine: string
+    if (entry.componentChunks !== null) {
+      const indent = Math.max(0, entry.indent - dedent)
+      outLine = `${' '.repeat(indent)}${entry.body}`
+    } else if (entry.verbatim || dedent === 0) {
+      outLine = entry.raw
+    } else {
+      outLine = dedentRawLine(entry.raw, dedent)
+    }
     if (entry.componentChunks !== null) {
       pushBlank()
       output.push(outLine)
@@ -989,9 +1043,6 @@ function prepareComponentLines(
     } else {
       output.push(outLine)
     }
-  }
-  while (output.length > 0 && output[output.length - 1] === '') {
-    output.pop()
   }
   return output.join('\n')
 }
@@ -1026,9 +1077,15 @@ function collectInlineComponentNames(
   return names
 }
 
+interface InlineValidationContext {
+  parentComponent?: string
+  insideLink: boolean
+  insideButton: boolean
+}
+
 function validateInlineUnits(
   units: readonly InlineUnit[],
-  parentComponent: string | undefined,
+  context: InlineValidationContext,
   path: string | undefined,
 ): string[] {
   const immediateComponents: string[] = []
@@ -1041,7 +1098,7 @@ function validateInlineUnits(
           path,
         )
       }
-      if (parentComponent === 'Button') {
+      if (context.insideButton) {
         diagnostic(
           'INVALID_COMPONENT_PLACEMENT',
           '<Button> content cannot contain links',
@@ -1050,7 +1107,7 @@ function validateInlineUnits(
       }
       for (const child of validateInlineUnits(
         unit.children,
-        parentComponent,
+        { ...context, insideLink: true },
         path,
       )) {
         immediateComponents.push(child)
@@ -1062,17 +1119,40 @@ function validateInlineUnits(
     ) {
       for (const child of validateInlineUnits(
         unit.children,
-        parentComponent,
+        context,
         path,
       )) {
         immediateComponents.push(child)
       }
     } else if (unit.type === 'component') {
-      validateComponentStructure(unit.name, parentComponent, true, path)
+      if (context.insideButton) {
+        diagnostic(
+          'INVALID_COMPONENT_PLACEMENT',
+          `<Button> content cannot contain component <${unit.name}>`,
+          path,
+        )
+      }
+      if (context.insideLink && unit.name === 'Button') {
+        diagnostic(
+          'INVALID_COMPONENT_PLACEMENT',
+          'Links cannot contain <Button>',
+          path,
+        )
+      }
+      validateComponentStructure(
+        unit.name,
+        context.parentComponent,
+        true,
+        path,
+      )
       immediateComponents.push(unit.name)
       const childComponents = validateInlineUnits(
         unit.inlineChildren,
-        unit.name,
+        {
+          parentComponent: unit.name,
+          insideLink: context.insideLink,
+          insideButton: context.insideButton || unit.name === 'Button',
+        },
         path,
       )
       validateChildComponents(unit.name, childComponents, path)
@@ -1094,11 +1174,16 @@ function validateBlockUnits(
       path,
     )
   }
+  const inlineContext: InlineValidationContext = {
+    parentComponent,
+    insideLink: false,
+    insideButton: parentComponent === 'Button',
+  }
   for (const unit of units) {
     if (unit.type === 'paragraph' || unit.type === 'heading') {
       const childComponents = validateInlineUnits(
         unit.children,
-        parentComponent,
+        inlineContext,
         path,
       )
       if (parentComponent !== undefined) {
@@ -1112,16 +1197,17 @@ function validateBlockUnits(
       }
     } else if (unit.type === 'table') {
       for (const cell of unit.head) {
-        validateInlineUnits(cell, parentComponent, path)
+        validateInlineUnits(cell, inlineContext, path)
       }
       for (const row of unit.rows) {
         for (const cell of row) {
-          validateInlineUnits(cell, parentComponent, path)
+          validateInlineUnits(cell, inlineContext, path)
         }
       }
     } else if (unit.type === 'component') {
       validateComponentStructure(unit.name, parentComponent, false, path)
       if (unit.name === 'Button') {
+        let paragraphCount = 0
         for (const child of unit.children) {
           if (child.type !== 'paragraph') {
             diagnostic(
@@ -1130,6 +1216,14 @@ function validateBlockUnits(
               path,
             )
           }
+          paragraphCount += 1
+        }
+        if (paragraphCount > 1) {
+          diagnostic(
+            'INVALID_COMPONENT_PLACEMENT',
+            '<Button> allows only one inline content paragraph',
+            path,
+          )
         }
       }
       const spec = COMPONENT_STRUCTURE_SPECS[unit.name]
