@@ -732,8 +732,32 @@ comment -->`),
         path: '/content/other.md',
       }),
     ).not.toBe(first)
+    expect(Object.isFrozen(first)).toBe(true)
+    expect(Object.isFrozen(first[0])).toBe(true)
   })
 
-
+  it('keeps the markdown cache bounded with LRU behavior for more than 512 bodies', () => {
+    const bodies = Array.from(
+      { length: 513 },
+      (_, index) => `# Entry ${index}`,
+    )
+    const compiled = bodies.map((body, index) =>
+      compileMarkdownToRenderUnitsCached(body, {
+        path: `/content/cache-${index}.md`,
+      }),
+    )
+    const recent = compileMarkdownToRenderUnitsCached(bodies[512]!, {
+      path: '/content/cache-512.md',
+    })
+    expect(recent).toBe(compiled[512])
+    const secondRecent = compileMarkdownToRenderUnitsCached(bodies[1]!, {
+      path: '/content/cache-1.md',
+    })
+    expect(secondRecent).toBe(compiled[1])
+    const firstAgain = compileMarkdownToRenderUnitsCached(bodies[0]!, {
+      path: '/content/cache-0.md',
+    })
+    expect(firstAgain).not.toBe(compiled[0])
+  })
 
 })

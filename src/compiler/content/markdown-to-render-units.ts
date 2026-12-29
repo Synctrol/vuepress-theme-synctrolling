@@ -1206,9 +1206,36 @@ function cacheKey(markdown: string, path: string | undefined): string {
   return `${path ?? ''}\u0000${markdown}`
 }
 
+function deepFreeze<T>(value: T, seen = new Set<object>()): T {
+  if (typeof value !== 'object' || value === null) return value
+  if (seen.has(value)) return value
+  seen.add(value)
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (descriptor !== undefined && 'value' in descriptor) {
+      deepFreeze(descriptor.value, seen)
+    }
+  }
+  return Object.freeze(value)
+}
+
+function cacheGet<T>(cache: Map<string, T>, key: string): T | undefined {
+  const value = cache.get(key)
+  if (value !== undefined) {
+    cache.delete(key)
+    cache.set(key, value)
+  }
+  return value
+}
+
 function cacheSet<T>(cache: Map<string, T>, key: string, value: T): void {
-  if (cache.size >= MARKDOWN_CACHE_LIMIT) cache.clear()
-  cache.set(key, value)
+  if (cache.has(key)) cache.delete(key)
+  while (cache.size >= MARKDOWN_CACHE_LIMIT) {
+    const oldest = cache.keys().next()
+    if (oldest.done === true) break
+    cache.delete(oldest.value)
+  }
+  cache.set(key, deepFreeze(value))
 }
 
 /** Shared tokenization cache for compiler passes that revisit a body. */
@@ -1217,11 +1244,11 @@ export function tokenizeMarkdownCached(
   options: { path?: string } = {},
 ): Token[] {
   const key = cacheKey(markdown, options.path)
-  const cached = tokenCache.get(key)
+  const cached = cacheGet(tokenCache, key)
   if (cached !== undefined) return cached
   const tokens = tokenizeMarkdown(markdown, options)
   cacheSet(tokenCache, key, tokens)
-  return tokens
+  return deepFreeze(tokens)
 }
 
 /**
@@ -1233,14 +1260,14 @@ export function compileMarkdownToRenderUnitsCached(
   options: { path?: string } = {},
 ): RenderUnit[] {
   const key = cacheKey(markdown, options.path)
-  const cached = unitCache.get(key)
+  const cached = cacheGet(unitCache, key)
   if (cached !== undefined) return cached
   const path = options.path
   assertNoRemovedFormatter(markdown, path)
   const units = convertTokens(tokenizeMarkdownCached(markdown, options), path, 0)
   validateBlockUnits(units, undefined, path)
   cacheSet(unitCache, key, units)
-  return units
+  return deepFreeze(units)
 }
 
 function convertInlineComponent(
