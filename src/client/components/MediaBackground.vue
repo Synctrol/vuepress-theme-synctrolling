@@ -21,11 +21,17 @@ const scrollTop = ref(0)
 const viewportHeight = ref(0)
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
+const failedMedia = new Set<string>()
+const loadedMedia = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
 const globalVideo = ref<HTMLVideoElement | null>(null)
 
 function copyBackground(background: PageBackground): PageBackground {
   return { ...background }
+}
+
+function mediaKey(background: PageBackground): string {
+  return `${background.kind}\u0000${background.src}`
 }
 
 const hasOverlay = computed(
@@ -156,6 +162,7 @@ watch(
       background: copyBackground(props.background),
       state: reducedMotion.value ? 'active' : 'entering',
     }
+    failedMedia.delete(mediaKey(next.background))
     if (reducedMotion.value) {
       overlayLayers.value = [next]
       pauseGlobalVideo()
@@ -204,35 +211,66 @@ function onGlobalError(): void {
   warnOnce(props.globalBackground.src)
 }
 
-function onOverlayError(failed: OverlayLayer): void {
-  if (
-    failed.generation !== generation ||
-    !overlayLayers.value.some(
+function onOverlayLoaded(layer: OverlayLayer): void {
+  const key = mediaKey(layer.background)
+  failedMedia.delete(key)
+  loadedMedia.add(key)
+}
+
+function recoverFromOverlayFailure(failedKey: string): void {
+  overlayLayers.value = overlayLayers.value.filter(
+    (layer) => mediaKey(layer.background) !== failedKey,
+  )
+  const remaining = overlayLayers.value
+  const previous = [...remaining]
+    .reverse()
+    .find(
       (layer) =>
-        layer.id === failed.id && layer.generation === failed.generation,
+        !failedMedia.has(mediaKey(layer.background)) &&
+        loadedMedia.has(mediaKey(layer.background)),
     )
-  ) {
-    return
-  }
-  warnOnce(failed.background.src)
-  const remaining = overlayLayers.value.filter((layer) => layer.id !== failed.id)
-  const previous = remaining[remaining.length - 1]
-  if (previous !== undefined) {
-    generation += 1
-    previous.generation = generation
-    previous.state = 'active'
-  }
-  overlayLayers.value = remaining
-  clearTimers()
   if (previous === undefined) {
+    generation += 1
+    clearTimers()
+    overlayLayers.value = []
     playGlobalVideo()
     return
   }
-  const requestGeneration = generation
-  schedule(() => {
-    if (generation !== requestGeneration) return
-    removeLeavingOverlays()
-  }, 760)
+  if (previous.state !== 'active' || previous.generation !== generation) {
+    generation += 1
+    previous.generation = generation
+    previous.state = 'active'
+    clearTimers()
+    const requestGeneration = generation
+    schedule(() => {
+      if (generation !== requestGeneration) return
+      removeLeavingOverlays()
+    }, 760)
+  }
+}
+
+function onOverlayError(failed: OverlayLayer): void {
+  const failedKey = mediaKey(failed.background)
+  failedMedia.add(failedKey)
+  loadedMedia.delete(failedKey)
+  const isCurrentLayer = overlayLayers.value.some(
+    (layer) =>
+      layer.id === failed.id && layer.generation === failed.generation,
+  )
+  if (!isCurrentLayer) {
+    // Stale DOM error events still invalidate that media source, but never
+    // revive an unrelated newer layer.
+    if (
+      overlayLayers.value.some(
+        (layer) => mediaKey(layer.background) === failedKey,
+      )
+    ) {
+      recoverFromOverlayFailure(failedKey)
+    }
+    return
+  }
+  warnOnce(failed.background.src)
+  recoverFromOverlayFailure(failedKey)
 }
 
 const veilOpacity = computed(() =>
@@ -284,6 +322,8 @@ const veilOpacity = computed(() =>
         playsinline
         preload="metadata"
         @error="onOverlayError(layer)"
+        @loadeddata="onOverlayLoaded(layer)"
+        @canplay="onOverlayLoaded(layer)"
       />
       <img
         v-else
@@ -291,6 +331,7 @@ const veilOpacity = computed(() =>
         :src="layer.background.src"
         alt=""
         @error="onOverlayError(layer)"
+        @load="onOverlayLoaded(layer)"
       />
     </div>
 

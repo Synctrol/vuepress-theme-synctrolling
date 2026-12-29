@@ -76,4 +76,60 @@ describe('MediaBackground', () => {
     }
   })
 
+
+  it('falls back to the global background after A and B both fail', async () => {
+    vi.useFakeTimers()
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined)
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {})
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/a.webp', kind: 'image' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      wrapper.find('.syn-bg-overlay img').element.dispatchEvent(new Event('load'))
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      const bImage = wrapper
+        .findAll('.syn-bg-overlay img')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      bImage.element.dispatchEvent(new Event('load'))
+      await wrapper.setProps({
+        background: { src: '/a.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      const newA = wrapper
+        .findAll('.syn-bg-overlay img')
+        .filter((image) => image.attributes('src') === '/a.webp')
+        .at(-1)!
+      newA.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(
+        wrapper
+          .findAll('.syn-bg-overlay')
+          .some((layer) => layer.classes().includes('is-active')),
+      ).toBe(true)
+      const bCurrent = wrapper
+        .findAll('.syn-bg-overlay img')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      bCurrent.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(0)
+      expect(play).toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      play.mockRestore()
+      pause.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
 })
