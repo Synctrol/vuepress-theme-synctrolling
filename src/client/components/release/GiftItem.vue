@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watchEffect } from 'vue'
 import { useSynctrol } from '../../composables/useSynctrol.js'
+import SynImage from '../SynImage.vue'
 
 const props = defineProps<{ id: string }>()
 const context = useSynctrol()
@@ -34,11 +35,12 @@ watchEffect(() => {
       <h4>{{ context.messages.value.covers }}</h4>
       <ul>
         <li v-for="(cover, i) in item.covers" :key="cover">
-          <img
+          <SynImage
             data-testid="gift-item-cover"
             :src="cover"
             :alt="`${item.title} ${context.messages.value.covers} ${i + 1}`"
             loading="lazy"
+            fetchpriority="low"
           />
         </li>
       </ul>

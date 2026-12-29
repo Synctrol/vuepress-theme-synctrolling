@@ -186,6 +186,10 @@
   color: var(--faint);
 }
 
+.syn-album-track__duration {
+  align-self: center;
+}
+
 .syn-album-track__main {
   display: flex;
   flex-wrap: wrap;
@@ -194,6 +198,7 @@
 }
 
 .syn-album-track__title {
+  flex-basis: 100%;
   font-size: 1rem;
   font-weight: var(--fw-heading);
   letter-spacing: 0.04em;
@@ -208,7 +213,7 @@
 }
 
 .syn-album-track__desc {
-  flex-basis: 100%;
+  flex-basis: auto;
   font-size: 0.875rem;
   color: var(--muted);
 }

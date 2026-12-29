@@ -133,7 +133,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 首页四模块固定顺序：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格，启用索引时 7 专辑 + 1 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（Home Markdown 正文）。
 - 专辑详情页：模板组装封面、本地化标题、`hint`、右上角专辑 Logo/标题回退；进入专辑切换整站 `palette` 与 `backdrop`，离开恢复。`logoEffect` 三态：`none`（默认，无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影 + 移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光 + 提亮侧幕/移动端顶栏与浅色遮罩）。
 - 专辑桌面端悬停专辑 Logo 480ms 后切换显示社团 Logo，移出恢复（`AlbumBrandSlot.vue` 中 `SITE_PREVIEW_DELAY_MS`），仅桌面宽度生效；手机端不受影响。
-- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 以 `.syn-album-hero` 中心点为重心并铺满视口延伸到侧幕下方（`backdropCenter` 默认 `[0.5, 0.5]`），其他页面保持视口居中；完全遮住时暂停全局视频；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下即时切换且视频不自动播放。
+- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 以 `.syn-album-hero` 中心点为重心并铺满视口延伸到侧幕下方（`backdropCenter` 默认 `[0.5, 0.5]`），其他页面保持视口居中；完全遮住时暂停全局视频；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、`loading`/`fetchpriority`/`decoding=async`），`OnlinePlayer` 显示加载态；页面隐藏时暂停背景视频；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下即时切换且视频不自动播放。
 - 语言切换不刷新、不改 URL，初始优先级「`synctrol:locale` → 浏览器语言 → `mainLocale`」，同步 `<html lang>`、title/description、OG 与 JSON-LD。
 
 ### Markdown 组件白名单

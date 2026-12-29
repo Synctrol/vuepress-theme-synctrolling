@@ -178,6 +178,67 @@ describe('MediaBackground', () => {
     }
   })
 
+  it('fades in the global background once its media is ready', async () => {
+    const wrapper = mount(MediaBackground, {
+      props: {
+        background: { src: '/bg.webp', kind: 'image' },
+        globalBackground: { src: '/bg.webp', kind: 'image' },
+        scrollVeil: false,
+      },
+    })
+    await nextTick()
+    const layer = wrapper.find('.syn-bg-global')
+    expect(layer.classes()).toContain('is-media-pending')
+    await wrapper.find('.syn-bg-global img').trigger('load')
+    await nextTick()
+    expect(layer.classes()).not.toContain('is-media-pending')
+    expect(layer.classes()).toContain('is-media-ready')
+    wrapper.unmount()
+  })
+
+  it('pauses background video when the tab is hidden and resumes on return', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined)
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {})
+    const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden')
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/bg.mp4', kind: 'video' },
+          globalBackground: { src: '/bg.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      pause.mockClear()
+      play.mockClear()
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: true,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(pause).toHaveBeenCalled()
+
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: false,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(play).toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      if (hiddenDescriptor) {
+        Object.defineProperty(document, 'hidden', hiddenDescriptor)
+      } else {
+        delete (document as { hidden?: boolean }).hidden
+      }
+      play.mockRestore()
+      pause.mockRestore()
+    }
+  })
+
   it('keeps a loading new overlay when an older request fails late', async () => {
     vi.useFakeTimers()
     try {

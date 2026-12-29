@@ -929,7 +929,7 @@ content/
 | `Social` | block / inline | `icon` 必填 asset、`href` 必填 link、`label` 必填非空 string | 通用社交图标外链；图标用 CSS mask + 当前色着色；`http(s)` 自动新窗口打开；可独立使用或嵌入 `Member` |
 | `TabView` | block | 无 | 标签页容器；只能直接包含 `TabPanel`；默认选中第一个面板；活动面板内的 `OnlinePlayer` 自动激活加载 |
 | `TabPanel` | block | `label` 必填非空 string | 只能直接放在 `TabView` 内；包含面板正文/组件 |
-| `AlbumTracklist` | block | `showArtist?` boolean（默认 `true`）、`showDesc?` boolean（默认 `false`） | 读取当前 release 的 `book.yml` album 分支 `album.discs`；无曲目时不渲染；曲目显示编号、标题、艺人、时长与可选描述 |
+| `AlbumTracklist` | block | `showArtist?` boolean（默认 `true`）、`showDesc?` boolean（默认 `false`） | 读取当前 release 的 `book.yml` album 分支 `album.discs`；无曲目时不渲染；每首曲目名称独占第一行，艺人/说明在第二行，曲目显示编号、标题、艺人、时长与可选描述 |
 | `AlbumCredit` | block | 无 | 读取当前 release 的 `book.yml` credit/copyright 与发行日期，按固定顺序渲染；没有 credit 且没有 copyright 时不渲染 |
 | `GiftItem` | block | `id` 必填非空 string | 读取当前 release 的 gift 分支 `gift.items` 中匹配项，渲染标题/说明/covers/版权；未知 id 仅 console 警告且不渲染 |
 | `OnlinePlayer` | block | `type` 必填 string、`link` 必填 link、`label?` string | 内置播放器；类型与链接格式在构建时校验；独立放置需点击激活；`TabView` 活动面板内自动加载；加载失败 console 警告一次并显示文字 + 外链回退 |
@@ -1006,7 +1006,7 @@ content/
 - **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航与可配置页脚），左侧全幅舞台；移动端顶栏 + 全屏抽屉（底部同样渲染页脚）。页脚默认包含社交图标、分割线与语言标签，来源为 `content/footer/<locale>.md`（见 4.8）。无旧顶栏/底栏/音效/音乐/主题切换按钮。
 - **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect` 三态：`none`（默认，无阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影与移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光、提亮侧幕/移动端顶栏并使用浅色遮罩）；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
 - **首页四模块**：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格 + 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（首页 Markdown 正文）。`showLatestRelease: false` 时欢迎区隐藏最新作品卡；Text Brand 与最新作品卡在横向空间不足时立即换行并靠左堆叠，不压缩卡片宽度。
-- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；专辑页 backdrop 以 `.syn-album-hero` 中心点为图像重心并与视口一起铺满到侧幕下方边缘（`backdropCenter` 指定图像内部重心，默认 `[0.5, 0.5]`），其他页面只使用视口居中的全局背景；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
+- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；专辑页 backdrop 以 `.syn-album-hero` 中心点为图像重心并与视口一起铺满到侧幕下方边缘（`backdropCenter` 指定图像内部重心，默认 `[0.5, 0.5]`），其他页面只使用视口居中的全局背景；慢网络下列表/成员图延迟加载并显示骨架，首屏图异步解码后淡入，全局背景与 backdrop 在媒体就绪后淡入；`OnlinePlayer` 在 iframe/audio 加载完成前显示加载态；页面隐藏时暂停背景视频，返回时按当前背景恢复；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
 - **SEO 与订阅**：每页 canonical、Open Graph、所有配置语言的 `hreflang` 与 `og:locale:alternate`（同一 URL）、JSON-LD；草稿/回退页标 `noindex`；`sitemap.xml` 为索引，`sitemap.{locale}.xml` 与 `rss.{locale}.xml` 按语言输出；RSS 只收录非草稿且未回退的 news/release。
 - **草稿标记**：`showDrafts: true` 时草稿页面/卡片显示本地化 `draft` 文案。
 - **404**：生成 `404.html`，使用当前主题壳层与返回首页文案。

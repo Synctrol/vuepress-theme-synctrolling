@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- 专辑曲目列表调整为曲名独占第一行，艺人/曲目说明在第二行排布；专辑编号、时长列与现有文字样式保持不变。
+- 慢网络媒体加载体验优化：图片统一启用异步解码与渐进淡入（首屏/专辑封面 `fetchpriority="high"`，列表/成员图 `loading="lazy"` + `fetchpriority="low"`，加载期间显示骨架微光）；全局背景与专辑 backdrop 在媒体首帧/图像就绪后再淡入；页面不可见时暂停背景视频、返回时按当前背景恢复播放；`OnlinePlayer` 的 iframe/audio 加载完成前显示加载态并在就绪后淡入；离屏首页区块与专辑正文启用 `content-visibility: auto`，并补齐 `prefers-reduced-motion` 降级。
 - 调整导航页脚文本排版：页脚正文行距由 `1.75` 行高收窄为 `0.2rem`（行盒高度为字号 + `0.2rem`）；页脚元素间距保持桌面 `18px` / 移动抽屉 `16px` 不变，收窄产生的空间加到 `<Divider />`（上下各 `0.18125rem` 外边距）上。
 
 ## [0.4.2] - 2026-12-30

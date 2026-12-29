@@ -101,6 +101,15 @@ a {
   opacity: 1;
 }
 
+/* Global background fades in once its first frame/image is decoded. */
+.syn-bg-global .syn-bg-media {
+  transition: opacity 0.6s ease;
+}
+
+.syn-bg-global.is-media-pending .syn-bg-media {
+  opacity: 0;
+}
+
 .syn-bg-tint {
   position: absolute;
   inset: 0;
@@ -148,7 +157,8 @@ a {
   .syn-bg-media {
     transform: translate(-50%, -50%);
   }
-  .syn-bg-overlay .syn-bg-media {
+  .syn-bg-overlay .syn-bg-media,
+  .syn-bg-global .syn-bg-media {
     transition: none;
   }
 }

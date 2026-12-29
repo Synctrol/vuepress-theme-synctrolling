@@ -2,6 +2,7 @@
 import { Comment, Fragment, Text, computed, h, useSlots } from 'vue'
 import type { VNode, VNodeChild } from 'vue'
 import Social from './Social.vue'
+import SynImage from './SynImage.vue'
 
 defineOptions({ name: 'Member' })
 
@@ -86,12 +87,14 @@ const partitioned = computed(() => {
 <template>
   <article class="syn-member">
     <div class="syn-member__avatar">
-      <img
+      <SynImage
         v-if="avatar"
         :src="avatar"
         :alt="name"
-        width="112"
-        height="112"
+        :width="112"
+        :height="112"
+        loading="lazy"
+        fetchpriority="low"
       />
     </div>
     <div class="syn-member__body">

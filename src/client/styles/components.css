@@ -460,6 +460,7 @@
 
 /* online players */
 .syn-online-player {
+  position: relative;
   margin: 22px 0;
   border: 1px solid var(--line);
   background: rgba(var(--base-rgb), 0.55);
@@ -493,6 +494,13 @@
   min-height: 360px;
   border: 0;
   background: var(--blue-950);
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.syn-online-player[data-state='ready'] .syn-online-player__frame,
+.syn-online-player[data-state='ready'] .syn-online-player__audio {
+  opacity: 1;
 }
 
 .syn-online-player[data-type='spotify'] .syn-online-player__frame,
@@ -508,6 +516,39 @@
   display: block;
   width: 100%;
   padding: 18px;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.syn-online-player__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(var(--base-rgb), 0.55);
+  color: var(--muted);
+  font-size: var(--syn-font-size-meta);
+  font-weight: var(--fw-meta);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.syn-online-player__spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(var(--highlight-rgb), 0.25);
+  border-top-color: var(--blue-100);
+  border-radius: 50%;
+  animation: syn-player-spin 0.8s linear infinite;
+}
+
+@keyframes syn-player-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .syn-online-player__failed {
@@ -533,4 +574,14 @@
 .syn-unknown-component {
   color: var(--muted);
   font-style: italic;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syn-online-player__frame,
+  .syn-online-player__audio {
+    transition: none;
+  }
+  .syn-online-player__spinner {
+    animation: none;
+  }
 }

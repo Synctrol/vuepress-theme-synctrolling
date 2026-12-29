@@ -26,6 +26,8 @@ const props = defineProps<{
 const reducedMotion = ref(false)
 const scrollTop = ref(0)
 const viewportHeight = ref(0)
+const globalLoaded = ref(false)
+const globalPending = ref(false)
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
@@ -187,10 +189,77 @@ function pauseGlobalVideo(): void {
 
 function playGlobalVideo(): void {
   const video = globalVideo.value
-  if (reducedMotion.value || video === null || !video.paused) return
+  if (
+    reducedMotion.value ||
+    (typeof document !== 'undefined' && document.hidden) ||
+    video === null ||
+    !video.paused
+  ) {
+    return
+  }
   void video.play().catch(() => {
     // Autoplay may be blocked until a user gesture; keep the video paused.
   })
+}
+
+function pauseAllVideos(): void {
+  rootElement.value
+    ?.querySelectorAll<HTMLVideoElement>('video.syn-bg-media')
+    .forEach((video) => video.pause())
+}
+
+function activeOverlayVideo(): HTMLVideoElement | null {
+  const root = rootElement.value
+  if (root === null) return null
+  const layers = [
+    ...root.querySelectorAll<HTMLElement>('.syn-bg-overlay.is-active'),
+  ]
+  for (let index = layers.length - 1; index >= 0; index -= 1) {
+    const video = layers[index]?.querySelector<HTMLVideoElement>(
+      'video.syn-bg-media',
+    )
+    if (video) return video
+  }
+  return null
+}
+
+function resumeBackgroundVideos(): void {
+  if (
+    reducedMotion.value ||
+    (typeof document !== 'undefined' && document.hidden)
+  ) {
+    return
+  }
+  const overlayVideo = hasOverlay.value ? activeOverlayVideo() : null
+  if (overlayVideo !== null) {
+    void overlayVideo.play().catch(() => {})
+    return
+  }
+  playGlobalVideo()
+}
+
+function onVisibilityChange(): void {
+  if (document.hidden) pauseAllVideos()
+  else resumeBackgroundVideos()
+}
+
+function onGlobalReady(): void {
+  globalLoaded.value = true
+  globalPending.value = false
+}
+
+function syncHydratedGlobalMedia(): void {
+  const root = rootElement.value
+  if (root === null) return
+  const media = root.querySelector<HTMLElement>('.syn-bg-global .syn-bg-media')
+  if (media === null) return
+  if (media.tagName === 'IMG') {
+    const image = media as HTMLImageElement
+    if (image.complete && image.naturalWidth > 0) onGlobalReady()
+  } else if (media.tagName === 'VIDEO') {
+    const video = media as HTMLVideoElement
+    if (video.readyState >= 2) onGlobalReady()
+  }
 }
 
 function updateViewport(): void {
@@ -226,6 +295,10 @@ function onScroll(): void {
 
 function onMediaQueryChange(event: MediaQueryListEvent): void {
   reducedMotion.value = event.matches
+  if (event.matches) pauseAllVideos()
+  else if (typeof document !== 'undefined' && !document.hidden) {
+    resumeBackgroundVideos()
+  }
 }
 
 onMounted(() => {
@@ -238,12 +311,16 @@ onMounted(() => {
   mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.value = mediaQuery.matches
   mediaQuery.addEventListener('change', onMediaQueryChange)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   if (typeof ResizeObserver !== 'undefined') {
     heroObserver = new ResizeObserver(scheduleAlbumBackdropLayout)
     rootObserver = new ResizeObserver(scheduleAlbumBackdropLayout)
     if (rootElement.value !== null) rootObserver.observe(rootElement.value)
   }
-  if (hasOverlay.value) pauseGlobalVideo()
+  globalPending.value = true
+  syncHydratedGlobalMedia()
+  if (reducedMotion.value || document.hidden) pauseAllVideos()
+  else if (hasOverlay.value) pauseGlobalVideo()
   syncHydratedOverlayMedia()
   scheduleAlbumBackdropLayout()
 })
@@ -264,6 +341,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateViewport)
   window.removeEventListener('resize', scheduleAlbumBackdropLayout)
   mediaQuery?.removeEventListener('change', onMediaQueryChange)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
 watch(
@@ -397,6 +475,8 @@ function warnOnce(src: string): void {
 
 function onGlobalError(): void {
   warnOnce(props.globalBackground.src)
+  globalPending.value = false
+  globalLoaded.value = false
 }
 
 function onOverlayLoaded(layer: OverlayLayer): void {
@@ -473,7 +553,13 @@ const veilOpacity = computed(() =>
 
 <template>
   <div ref="rootElement" class="syn-media-background" aria-hidden="true">
-    <div class="syn-bg-layer syn-bg-global is-active">
+    <div
+      class="syn-bg-layer syn-bg-global is-active"
+      :class="{
+        'is-media-pending': globalPending,
+        'is-media-ready': globalLoaded,
+      }"
+    >
       <video
         v-if="globalBackground.kind === 'video'"
         ref="globalVideo"
@@ -484,6 +570,8 @@ const veilOpacity = computed(() =>
         loop
         playsinline
         preload="metadata"
+        @loadeddata="onGlobalReady"
+        @canplay="onGlobalReady"
         @error="onGlobalError"
       />
       <img
@@ -491,6 +579,9 @@ const veilOpacity = computed(() =>
         class="syn-bg-media"
         :src="globalBackground.src"
         alt=""
+        decoding="async"
+        :fetchpriority="hasOverlay ? 'low' : 'high'"
+        @load="onGlobalReady"
         @error="onGlobalError"
       />
     </div>
@@ -523,6 +614,8 @@ const veilOpacity = computed(() =>
         class="syn-bg-media"
         :src="layer.background.src"
         alt=""
+        decoding="async"
+        fetchpriority="high"
         @error="onOverlayError(layer)"
         @load="onOverlayLoaded(layer)"
       />

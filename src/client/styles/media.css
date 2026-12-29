@@ -1,0 +1,67 @@
+/* Progressive media loading: fade-in images, skeleton placeholders. */
+.syn-img {
+  transition: opacity 0.32s ease;
+}
+
+.syn-cover img.syn-img {
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.32s ease;
+}
+
+.syn-img.is-pending {
+  opacity: 0;
+}
+
+.syn-img.is-failed {
+  opacity: 0;
+}
+
+@keyframes syn-media-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.syn-cover:has(.syn-img.is-pending),
+.syn-latest-box__cover:has(.syn-img.is-pending),
+.syn-album-cover:has(.syn-img.is-pending),
+.syn-member__avatar:has(.syn-img.is-pending) {
+  background-color: rgba(var(--surface-rgb), 0.48);
+  background-image: linear-gradient(
+    100deg,
+    transparent 22%,
+    rgba(var(--highlight-rgb), 0.08) 42%,
+    rgba(var(--highlight-rgb), 0.14) 50%,
+    rgba(var(--highlight-rgb), 0.08) 58%,
+    transparent 78%
+  );
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  animation: syn-media-shimmer 1.8s ease-in-out infinite;
+}
+
+/* Skip offscreen layout/paint work on the long home and album pages. */
+.syn-chapter--releases,
+.syn-chapter--news,
+.syn-chapter--about,
+.syn-album-body {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syn-img,
+  .syn-cover img.syn-img {
+    transition: none;
+  }
+  .syn-cover:has(.syn-img.is-pending),
+  .syn-latest-box__cover:has(.syn-img.is-pending),
+  .syn-album-cover:has(.syn-img.is-pending),
+  .syn-member__avatar:has(.syn-img.is-pending) {
+    animation: none;
+  }
+}

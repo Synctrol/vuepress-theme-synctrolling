@@ -23,6 +23,7 @@ describe('design tokens and CSS contracts', () => {
       'release.css',
       'news.css',
       'article.css',
+      'media.css',
       'typography.css',
     ]) {
       const css = readStyle(file)
@@ -47,6 +48,7 @@ describe('design tokens and CSS contracts', () => {
       'release.css',
       'news.css',
       'article.css',
+      'media.css',
       'typography.css',
     ]) {
       const css = readStyle(file)
@@ -144,6 +146,14 @@ describe('design tokens and CSS contracts', () => {
     expect(components).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-member__avatar\s*\{[^}]*width: 78px;[^}]*height: 78px;/)
     expect(components).toMatch(/\.syn-tabview__tab\.is-active::after/)
     expect(components).toMatch(/\.syn-online-player__activate/)
+    expect(components).toMatch(/\.syn-online-player__loading/)
+    expect(components).toMatch(/\.syn-online-player__spinner/)
+    expect(components).toContain(".syn-online-player[data-state='ready'] .syn-online-player__frame")
+    const media = readStyle('media.css')
+    expect(media).toContain('.syn-img.is-pending')
+    expect(media).toContain('@keyframes syn-media-shimmer')
+    expect(media).toContain('content-visibility: auto')
+    expect(media).toContain('prefers-reduced-motion: reduce')
 
     const news = readStyle('news.css')
     expect(news).toMatch(/\.syn-news-row:hover\s*\{[^}]*padding-left: 14px/)
@@ -172,6 +182,9 @@ describe('design tokens and CSS contracts', () => {
     expect(release).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-album-hero__meta-end\s*\{[^}]*flex-direction: row;[^}]*align-items: center;/)
     expect(release).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-album-hero__catalog-number::before\s*\{[^}]*content: '·';/)
     expect(release).not.toContain('.syn-album-track:hover')
+    expect(release).toMatch(/\.syn-album-track__title\s*\{[^}]*flex-basis: 100%;/)
+    expect(release).toMatch(/\.syn-album-track__desc\s*\{[^}]*flex-basis: auto;/)
+    expect(release).toMatch(/\.syn-album-track__duration\s*\{[^}]*align-self: center;/)
     expect(release).toMatch(/\.syn-album-body \.syn-content\s*\{[^}]*max-width: var\(--syn-content-width\);/)
     expect(release).toMatch(/@media \(max-width: 1199px\)[\s\S]*\.syn-release-grid[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/)
     expect(readStyle('news.css')).toMatch(/\.syn-news-list\s*\{[^}]*max-width: var\(--syn-content-width\);/)

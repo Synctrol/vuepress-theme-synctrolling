@@ -4,6 +4,7 @@ import { useSynctrol } from '../composables/useSynctrol.js'
 import ArticleMeta from './ArticleMeta.vue'
 import DraftBadge from './DraftBadge.vue'
 import LocaleContent from './LocaleContent.vue'
+import SynImage from './SynImage.vue'
 import TranslationUnavailableBadge from './TranslationUnavailableBadge.vue'
 
 const context = useSynctrol()
@@ -19,11 +20,13 @@ const view = computed(() => {
     class="syn-inner syn-article syn-news-detail"
     data-testid="news-detail"
   >
-    <img
+    <SynImage
       v-if="view.cover"
       class="syn-article__cover"
       :src="view.cover"
       :alt="view.title"
+      loading="eager"
+      fetchpriority="high"
     />
     <div class="syn-article__badges">
       <DraftBadge

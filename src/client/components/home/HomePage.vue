@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { resolveMultilanguage } from '../../../shared/multilanguage.js'
 import { useSynctrol } from '../../composables/useSynctrol.js'
 import DraftBadge from '../DraftBadge.vue'
+import SynImage from '../SynImage.vue'
 import LocaleContent from '../LocaleContent.vue'
 
 const context = useSynctrol()
@@ -56,10 +57,12 @@ const textBrandStyle = computed(() => {
           data-testid="latest-release"
         >
           <div class="syn-latest-box__cover">
-            <img
+            <SynImage
               v-if="view.latestRelease.artwork"
               :src="view.latestRelease.artwork"
               :alt="view.latestRelease.title"
+              loading="eager"
+              fetchpriority="high"
             />
           </div>
           <div class="syn-latest-box__info">
@@ -101,11 +104,12 @@ const textBrandStyle = computed(() => {
           data-testid="home-release-tile"
         >
           <div class="syn-cover">
-            <img
+            <SynImage
               v-if="tile.artwork"
               :src="tile.artwork"
               :alt="tile.title"
               loading="lazy"
+              fetchpriority="low"
             />
             <DraftBadge
               v-if="tile.showDraftBadge"

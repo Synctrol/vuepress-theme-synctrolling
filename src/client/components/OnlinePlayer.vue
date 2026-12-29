@@ -25,7 +25,7 @@ const resolved = computed(() => {
   }
 })
 
-const state = ref<'idle' | 'ready' | 'failed'>('idle')
+const state = ref<'idle' | 'loading' | 'ready' | 'failed'>('idle')
 const panelActive = inject(SYNCTROL_TAB_PANEL_ACTIVE_KEY, null)
 let warnedFailure = false
 
@@ -47,7 +47,11 @@ const openLabel = computed(() =>
 
 function activate(): void {
   if (state.value !== 'idle' || resolved.value === undefined) return
-  state.value = 'ready'
+  state.value = 'loading'
+}
+
+function onReady(): void {
+  if (state.value === 'loading') state.value = 'ready'
 }
 
 function onError(): void {
@@ -88,7 +92,7 @@ if (panelActive !== null) {
     >
       {{ activateLabel }}
     </button>
-    <template v-else-if="state === 'ready'">
+    <template v-else-if="state === 'loading' || state === 'ready'">
       <iframe
         v-if="resolved.mode === 'iframe'"
         class="syn-online-player__frame"
@@ -98,6 +102,7 @@ if (panelActive !== null) {
         referrerpolicy="strict-origin-when-cross-origin"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowfullscreen
+        @load="onReady"
         @error="onError"
       />
       <audio
@@ -105,8 +110,22 @@ if (panelActive !== null) {
         class="syn-online-player__audio"
         controls
         :src="resolved.src"
+        @loadedmetadata="onReady"
+        @loadeddata="onReady"
+        @canplay="onReady"
         @error="onError"
       />
+      <div
+        v-if="state === 'loading'"
+        class="syn-online-player__loading"
+        role="status"
+        :aria-label="resolved.title"
+      >
+        <span class="syn-online-player__spinner" aria-hidden="true" />
+        <span class="syn-online-player__loading-label">
+          {{ resolved.title }}
+        </span>
+      </div>
     </template>
     <p v-else class="syn-online-player__failed">
       <span>{{ failedLabel }}</span>

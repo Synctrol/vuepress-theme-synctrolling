@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import DraftBadge from './DraftBadge.vue'
 import LocaleContent from './LocaleContent.vue'
+import SynImage from './SynImage.vue'
 
 const MIN_TITLE_REM = 1.5
 
@@ -121,7 +122,12 @@ watch(
     <section ref="heroEl" class="syn-album-hero">
       <div class="syn-album-hero__center">
         <div v-if="view.artwork" class="syn-album-cover">
-          <img :src="view.artwork" :alt="view.displayTitle" />
+          <SynImage
+            :src="view.artwork"
+            :alt="view.displayTitle"
+            loading="eager"
+            fetchpriority="high"
+          />
         </div>
       </div>
       <div ref="metaEl" class="syn-album-hero__meta">

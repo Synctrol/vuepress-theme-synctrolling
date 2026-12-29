@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import DraftBadge from './DraftBadge.vue'
 import PaginationNav from './PaginationNav.vue'
+import SynImage from './SynImage.vue'
 
 const context = useSynctrol()
 const view = computed(() => {
@@ -34,11 +35,12 @@ const view = computed(() => {
         data-testid="release-index-tile"
       >
         <div class="syn-cover">
-          <img
+          <SynImage
             v-if="tile.artwork"
             :src="tile.artwork"
             :alt="tile.title"
             loading="lazy"
+            fetchpriority="low"
           />
           <DraftBadge
             v-if="tile.showDraftBadge"

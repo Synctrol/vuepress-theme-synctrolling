@@ -23,6 +23,15 @@ describe('OnlinePlayer', () => {
     expect(iframe.attributes('src')).toBe(
       'https://www.youtube.com/embed/dQw4w9WgXcQ',
     )
+    expect(wrapper.find('.syn-online-player').attributes('data-state')).toBe(
+      'loading',
+    )
+    expect(wrapper.find('.syn-online-player__loading').exists()).toBe(true)
+    await iframe.trigger('load')
+    expect(wrapper.find('.syn-online-player').attributes('data-state')).toBe(
+      'ready',
+    )
+    expect(wrapper.find('.syn-online-player__loading').exists()).toBe(false)
   })
 
   it('auto-loads inside the active TabPanel and falls back on error', async () => {
@@ -80,12 +89,20 @@ describe('OnlinePlayer', () => {
     warn.mockRestore()
   })
 
-  it('renders an audio element for built-in audio links', async () => {
+  it('renders an audio element and marks it ready once playable', async () => {
     const wrapper = mount(OnlinePlayer, {
       props: { type: 'audio', link: '/media/track.mp3' },
       ...provideContext(makeContext()),
     })
     await wrapper.find('.syn-online-player__activate').trigger('click')
-    expect(wrapper.find('audio').attributes('src')).toBe('/media/track.mp3')
+    const audio = wrapper.find('audio')
+    expect(audio.attributes('src')).toBe('/media/track.mp3')
+    expect(wrapper.find('.syn-online-player').attributes('data-state')).toBe(
+      'loading',
+    )
+    await audio.trigger('canplay')
+    expect(wrapper.find('.syn-online-player').attributes('data-state')).toBe(
+      'ready',
+    )
   })
 })
