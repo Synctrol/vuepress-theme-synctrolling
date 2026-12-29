@@ -16,6 +16,11 @@ import type { CompiledPage } from '../shared/route-types.js'
 import type { RouteContentPackage } from '../shared/types.js'
 import { compileAssets } from './assets/compile-assets.js'
 import { createDevAssetPlugin } from './assets/dev-assets.js'
+import {
+  detectStaleLegacyPublicMirrorFiles,
+  pruneLegacyMirrorOutput,
+} from './assets/legacy-public-mirror.js'
+import type { AssetManifest } from '../shared/asset-types.js'
 import { selectAssetPackageSources } from './assets/select-asset-package-sources.js'
 import { buildSite, SYNCTROL_CONTENT_DIR, type BuiltSite } from './build-site.js'
 import { writeSynctrolCspJson } from './platforms/write-csp-artifact.js'
@@ -56,6 +61,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
   const resolved = resolveThemeOptions(options)
   const clientOptions = toClientThemeOptions(resolved)
   let built: BuiltSite | undefined
+  let assetManifest: AssetManifest | undefined
   let seoAndFeeds: EmitSeoAndFeedsResult | undefined
 
   return {
@@ -97,7 +103,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         pages: built.site.pages,
       })
 
-      const assetManifest = compileAssets({
+      assetManifest = compileAssets({
         packages: assetSources,
         themeOptions: resolved,
         configDir: app.dir.source('.vuepress'),
@@ -114,6 +120,15 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           app.options.base,
         ),
       )
+      const staleLegacyFiles = detectStaleLegacyPublicMirrorFiles(
+        app.dir.public(),
+        assetManifest.assets.map((asset) => asset.assetPath),
+      )
+      if (staleLegacyFiles.length > 0) {
+        console.warn(
+          `[vuepress-theme-synctrolling] legacy .vuepress/public content mirror detected; these stale files will be excluded from output: ${staleLegacyFiles.join(', ')}. Remove .vuepress/public/assets/content after upgrading.`,
+        )
+      }
 
       const seoPackageDirs = new Set(
         built.site.pages.flatMap((page) =>
@@ -184,6 +199,13 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         const feedTarget = app.dir.dest(file.outputPath)
         mkdirSync(dirname(feedTarget), { recursive: true })
         writeFileSync(feedTarget, file.contents, 'utf8')
+      }
+
+      if (assetManifest !== undefined) {
+        pruneLegacyMirrorOutput(
+          app.dir.dest(),
+          assetManifest.assets.map((asset) => asset.assetPath),
+        )
       }
 
       const usages =
