@@ -1,0 +1,5 @@
+<SocialLinks />
+
+<Divider />
+
+<LanguageSwitcher />

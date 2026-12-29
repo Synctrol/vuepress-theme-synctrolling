@@ -2,6 +2,7 @@ import type { AssetPackageSource } from '../../shared/asset-types.js'
 import type { CompiledPage } from '../../shared/route-types.js'
 import type {
   CompiledContentPackage,
+  FooterContent,
   LocaleKey,
   LocaleMarkdown,
   RouteContentPackage,
@@ -16,6 +17,7 @@ export function selectAssetPackageSources(input: {
   compiledPackages: readonly CompiledContentPackage[]
   packages: readonly RouteContentPackage[]
   pages: readonly CompiledPage[]
+  footer?: FooterContent
 }): AssetPackageSource[] {
   const bodyLocalesByIdentity = new Map<string, Set<LocaleKey>>()
 
@@ -64,6 +66,23 @@ export function selectAssetPackageSources(input: {
       type: routed.type,
       slug: routed.slug,
       declaredPaths: collectPackageDeclaredPaths(compiled),
+      localeMarkdown,
+    })
+  }
+
+  if (input.footer !== undefined) {
+    const localeMarkdown: AssetPackageSource['localeMarkdown'] = []
+    const seenFiles = new Set<string>()
+    for (const locale of Object.values(input.footer.locales)) {
+      if (locale === undefined || seenFiles.has(locale.filePath)) continue
+      seenFiles.add(locale.filePath)
+      localeMarkdown.push({ filePath: locale.filePath, body: locale.body })
+    }
+    sources.push({
+      packageDir: input.footer.dir,
+      type: 'footer',
+      slug: null,
+      declaredPaths: [],
       localeMarkdown,
     })
   }

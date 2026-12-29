@@ -3,10 +3,12 @@ import type { ResolvedSynctrolThemeOptions } from '../shared/options.js'
 import type {
   CompiledContentPackage,
   ContentDefinitions,
+  FooterContent,
   LocaleKey,
   RouteContentPackage,
 } from '../shared/types.js'
 import { compileContent } from './compile-content.js'
+import { compileFooter } from './content/footer.js'
 import { compileSiteRoutes, type CompiledSite } from './compile-site-routes.js'
 import type { SynctrolDiagnostic } from './diagnostics.js'
 import { buildRoutePackages } from './route-packages.js'
@@ -28,6 +30,7 @@ export interface BuiltSite {
   /** Plan 02 packages retained for Plan 04 asset adapter (book/manifest refs). */
   compiledPackages: CompiledContentPackage[]
   definitions: ContentDefinitions
+  footer?: FooterContent
 }
 
 export function mergeSiteDiagnostics(
@@ -39,14 +42,20 @@ export function mergeSiteDiagnostics(
 
 export function buildSite(input: BuildSiteInput): BuiltSite {
   const localeKeys = Object.keys(input.options.locales) as LocaleKey[]
+  const contentRoot = join(input.sourceDir, SYNCTROL_CONTENT_DIR)
   const compiled = compileContent({
-    contentRoot: join(input.sourceDir, SYNCTROL_CONTENT_DIR),
+    contentRoot,
     sourceDir: input.sourceDir,
     configDir: input.configDir,
     mainLocale: input.options.mainLocale,
     ...(input.definitionsPath === undefined
       ? {}
       : { definitionsPath: input.definitionsPath }),
+  })
+  const footer = compileFooter({
+    contentRoot,
+    localeKeys,
+    mainLocale: input.options.mainLocale,
   })
 
   const packages = buildRoutePackages({
@@ -69,5 +78,6 @@ export function buildSite(input: BuildSiteInput): BuiltSite {
     packages,
     compiledPackages: compiled.packages,
     definitions: compiled.definitions,
+    ...(footer === undefined ? {} : { footer }),
   }
 }

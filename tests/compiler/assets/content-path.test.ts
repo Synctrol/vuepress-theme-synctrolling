@@ -24,6 +24,17 @@ describe('buildContentAssetPath', () => {
     ).toBe('/assets/content/home/logo.deadbeef.svg')
   })
 
+  it('emits footer paths without a slug segment', () => {
+    expect(
+      buildContentAssetPath({
+        type: 'footer',
+        slug: null,
+        packageRelativeAsset: 'assets/footer.png',
+        contentHash: 'abcd1234',
+      }),
+    ).toBe('/assets/content/footer/footer.abcd1234.png')
+  })
+
   it('retains nested paths under the package assets directory', () => {
     expect(
       buildContentAssetPath({

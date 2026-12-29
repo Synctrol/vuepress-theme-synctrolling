@@ -57,6 +57,8 @@ export const COMPONENT_PROP_SPECS: Record<
     open: { type: 'boolean' },
   },
   Divider: {},
+  LanguageSwitcher: {},
+  SocialLinks: {},
   Figure: {
     src: { type: 'asset', required: true, nonEmpty: true },
     alt: { type: 'string' },
@@ -103,6 +105,8 @@ export const COMPONENT_STRUCTURE_SPECS: Record<
   Notice: { placement: 'block' },
   Accordion: { placement: 'block' },
   Divider: { placement: 'block' },
+  LanguageSwitcher: { placement: 'both', allowedChildren: [] },
+  SocialLinks: { placement: 'block', allowedChildren: [] },
   Figure: { placement: 'block' },
   Member: { placement: 'block' },
   Social: { placement: 'both', allowedChildren: [] },

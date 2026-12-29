@@ -119,12 +119,58 @@
   gap: 18px;
 }
 
-.syn-rail__sep {
-  display: block;
+.syn-nav-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 18px;
+  width: 100%;
+}
+
+.syn-nav-footer__content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 18px;
+  width: 100%;
+  text-align: right;
+}
+
+.syn-nav-footer__content > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.syn-nav-footer__content p {
+  margin: 0;
+  font-size: var(--syn-font-size-meta);
+  line-height: 1.75;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.syn-nav-footer__content a:not(.syn-button):not(.syn-social):not(.syn-socials__link) {
+  color: rgba(var(--highlight-rgb), 0.86);
+  border-bottom: 1px solid rgba(var(--highlight-rgb), 0.28);
+  text-decoration: none;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.syn-nav-footer__content a:not(.syn-button):not(.syn-social):not(.syn-socials__link):hover,
+.syn-nav-footer__content a:not(.syn-button):not(.syn-social):not(.syn-socials__link):focus-visible {
+  color: var(--blue-100);
+  border-color: var(--blue-400);
+}
+
+.syn-nav-footer .syn-divider {
   width: 80px;
   height: 1px;
-  margin-left: auto;
+  margin: 0;
   background: rgba(var(--highlight-rgb), 0.26);
+}
+
+.syn-nav-footer .syn-divider__label {
+  background: transparent;
 }
 
 .syn-socials {
@@ -163,7 +209,7 @@
   mask-size: contain;
 }
 
-.syn-language-tag {
+.syn-language-switcher {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -180,12 +226,12 @@
   transition: color 0.2s;
 }
 
-.syn-language-tag:hover,
-.syn-language-tag:focus-visible {
+.syn-language-switcher:hover,
+.syn-language-switcher:focus-visible {
   color: var(--blue-100);
 }
 
-.syn-language-tag__icon {
+.syn-language-switcher__icon {
   width: 12px;
   height: 12px;
   flex-shrink: 0;
@@ -413,7 +459,12 @@
   gap: 16px;
 }
 
-.syn-drawer__bottom .syn-rail__sep {
+.syn-drawer__bottom .syn-nav-footer,
+.syn-drawer__bottom .syn-nav-footer__content {
+  gap: 16px;
+}
+
+.syn-drawer__bottom .syn-nav-footer .syn-divider {
   width: 144px;
 }
 
@@ -426,13 +477,13 @@
   height: 1rem;
 }
 
-.syn-drawer__bottom .syn-language-tag {
+.syn-drawer__bottom .syn-language-switcher {
   gap: 16px;
   font-size: 1rem;
   letter-spacing: 0.08em;
 }
 
-.syn-drawer__bottom .syn-language-tag__icon {
+.syn-drawer__bottom .syn-language-switcher__icon {
   width: 1rem;
   height: 1rem;
 }

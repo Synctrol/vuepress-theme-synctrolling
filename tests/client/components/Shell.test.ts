@@ -1,7 +1,7 @@
-import { h, nextTick } from 'vue'
+import { computed, h, nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import LanguageTag from '../../../src/client/components/LanguageTag.vue'
+import LanguageSwitcher from '../../../src/client/components/LanguageSwitcher.vue'
 import MobileHeader from '../../../src/client/components/MobileHeader.vue'
 import NavDrawer from '../../../src/client/components/NavDrawer.vue'
 import SiteNav from '../../../src/client/components/SiteNav.vue'
@@ -11,6 +11,7 @@ import SocialLinks from '../../../src/client/components/SocialLinks.vue'
 import { compileMarkdownToRenderUnits } from '../../../src/compiler/content/markdown-to-render-units'
 import {
   makeContext,
+  makeHomeData,
   makeTheme,
   provideContext,
 } from '../helpers/context'
@@ -20,11 +21,11 @@ describe('shell navigation and language tag', () => {
     const wrapper = mount(SideRail, provideContext(makeContext()))
     expect(wrapper.find('.syn-rail').exists()).toBe(true)
     expect(wrapper.find('.syn-rail__brand .syn-brand-mark').exists()).toBe(true)
-    expect(wrapper.find('.syn-language-tag').exists()).toBe(true)
+    expect(wrapper.find('.syn-language-switcher').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('音效')
     expect(wrapper.text()).not.toContain('背景乐')
     expect(wrapper.text()).not.toContain('主题')
-    expect(wrapper.find('.syn-rail__sep').exists()).toBe(true)
+    expect(wrapper.find('.syn-nav-footer .syn-divider').exists()).toBe(true)
     const socialIcon = wrapper.find('.syn-socials__icon')
     expect(socialIcon.element.tagName).toBe('SPAN')
     expect(socialIcon.attributes('style') ?? '').toContain('github.svg')
@@ -89,9 +90,63 @@ describe('shell navigation and language tag', () => {
     expect(drawer.find('.syn-drawer__head').exists()).toBe(true)
   })
 
+  it('renders configured footer Markdown and falls back to the main locale', async () => {
+    const theme = makeTheme()
+    const baseData = makeHomeData(theme)
+    const data = {
+      ...baseData,
+      footer: {
+        zh: compileMarkdownToRenderUnits(
+          '中文页脚\n\n<SocialLinks />\n\n<Divider />\n\n<LanguageSwitcher />',
+        ),
+        en: compileMarkdownToRenderUnits(
+          'English footer\n\n<SocialLinks />\n\n<Divider />\n\n<LanguageSwitcher />',
+        ),
+      },
+    }
+    const context = makeContext({ theme, data: computed(() => data) })
+    const wrapper = mount(SideRail, provideContext(context))
+    expect(wrapper.find('.syn-nav-footer__content').exists()).toBe(true)
+    expect(wrapper.get('.syn-nav-footer__content').text()).toContain('中文页脚')
+    expect(wrapper.findAll('.syn-nav-footer .syn-divider')).toHaveLength(1)
+    expect(wrapper.find('.syn-nav-footer .syn-socials').exists()).toBe(true)
+    expect(wrapper.find('.syn-nav-footer .syn-language-switcher').exists()).toBe(true)
+
+    context.locale.value = 'en'
+    await nextTick()
+    expect(wrapper.get('.syn-nav-footer__content').text()).toContain(
+      'English footer',
+    )
+    expect(wrapper.get('.syn-language-switcher').text()).toContain('English')
+  })
+
+  it('renders the configured footer in the mobile drawer too', async () => {
+    const theme = makeTheme()
+    const data = {
+      ...makeHomeData(theme),
+      footer: {
+        zh: compileMarkdownToRenderUnits('仅中文页脚\n\n<LanguageSwitcher />'),
+      },
+    }
+    const context = makeContext({ theme, data: computed(() => data) })
+    context.setDrawerOpen(true)
+    const wrapper = mount(NavDrawer, provideContext(context))
+    expect(wrapper.get('.syn-drawer__bottom .syn-nav-footer').text()).toContain(
+      '仅中文页脚',
+    )
+    expect(
+      wrapper.find('.syn-drawer__bottom .syn-language-switcher').exists(),
+    ).toBe(true)
+    context.locale.value = 'en'
+    await nextTick()
+    expect(
+      wrapper.get('.syn-drawer__bottom .syn-nav-footer').text(),
+    ).toContain('仅中文页脚')
+  })
+
   it('cycles configured locales when the language tag is clicked', async () => {
     const context = makeContext()
-    const wrapper = mount(LanguageTag, provideContext(context))
+    const wrapper = mount(LanguageSwitcher, provideContext(context))
     expect(wrapper.text()).toContain('中文')
     await wrapper.trigger('click')
     expect(context.locale.value).toBe('en')

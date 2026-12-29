@@ -250,5 +250,7 @@ export interface SynctrolPageData {
   meta: PageMeta
   locales: Record<LocaleKey, LocalizedPageVariant>
   contentAssets: Record<string, string>
+  /** Configured navigation footer Markdown per locale (absent = default footer). */
+  footer?: Record<LocaleKey, RenderUnit[]>
   album?: AlbumPageData
 }

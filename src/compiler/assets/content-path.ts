@@ -2,7 +2,7 @@ import type { ContentType } from '../../shared/types.js'
 import { insertContentHash } from './hash.js'
 
 export interface BuildContentAssetPathInput {
-  type: ContentType
+  type: ContentType | 'footer'
   slug: string | null
   /** Package-relative path such as ./assets/cover.webp or assets/covers/a.webp */
   packageRelativeAsset: string
@@ -31,8 +31,8 @@ export function buildContentAssetPath(
 ): string {
   const key = contentAssetKey(input.packageRelativeAsset)
   const hashed = insertContentHash(key, input.contentHash)
-  if (input.type === 'home') {
-    return `/assets/content/home/${hashed}`
+  if (input.type === 'home' || input.type === 'footer') {
+    return `/assets/content/${input.type}/${hashed}`
   }
   if (!input.slug) {
     throw new Error(`Content type ${input.type} requires a slug for assets`)

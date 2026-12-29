@@ -41,6 +41,12 @@ assert.equal((home.match(/data-testid="home-news-row"/g) ?? []).length, 4)
 assert.match(home, /--palette-base:#001F42/)
 assert.match(home, /syn-hero__text-brand/)
 assert.doesNotMatch(home, /href="\/(zh|en)\//)
+assert.match(home, /class="syn-nav-footer"/)
+assert.match(home, /class="syn-nav-footer__content"/)
+assert.match(home, /class="syn-nav-footer"[\s\S]*?class="syn-socials"/)
+assert.match(home, /class="syn-nav-footer"[\s\S]*?class="syn-divider"/)
+assert.match(home, /class="syn-nav-footer"[\s\S]*?class="syn-language-switcher"/)
+assert.doesNotMatch(home, /syn-rail__sep/)
 
 const alato = readFileSync(
   resolve(dist, 'releases/alato-ef-ost/index.html'),

@@ -268,6 +268,30 @@ Follow <Social icon="/assets/icons/x.svg" href="https://x.com/synctrol" label="X
     )
   })
 
+  it('compiles navigation footer components', () => {
+    expect(
+      compileMarkdownToRenderUnits(
+        `<SocialLinks />
+
+<Divider />
+
+<LanguageSwitcher />`,
+      ),
+    ).toEqual([
+      { type: 'component', name: 'SocialLinks', props: {}, children: [] },
+      { type: 'component', name: 'Divider', props: {}, children: [] },
+      { type: 'component', name: 'LanguageSwitcher', props: {}, children: [] },
+    ])
+    expect(
+      compileMarkdownToRenderUnits('Switch <LanguageSwitcher /> now.').length,
+    ).toBe(1)
+    expectDiagnostic(
+      'Inline <SocialLinks /> is not allowed.',
+      'INVALID_COMPONENT_PLACEMENT',
+      /must be used as a block component/,
+    )
+  })
+
   it('rejects retired components, formatters and raw HTML', () => {
     expectDiagnostic('<AlbumArtwork />', 'UNKNOWN_COMPONENT', /AlbumArtwork/)
     expectDiagnostic(

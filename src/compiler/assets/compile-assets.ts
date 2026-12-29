@@ -24,6 +24,7 @@ import { resolveThemeAsset } from './theme-pipeline.js'
 
 function packageIdentity(pkg: AssetPackageSource): string {
   if (pkg.type === 'home') return 'home'
+  if (pkg.type === 'footer') return 'footer'
   if (!pkg.slug) {
     throw new Error(`Package type ${pkg.type} requires slug for asset identity`)
   }

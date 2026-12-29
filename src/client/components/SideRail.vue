@@ -2,10 +2,9 @@
 import { computed } from 'vue'
 import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
-import LanguageTag from './LanguageTag.vue'
+import NavFooter from './NavFooter.vue'
 import SiteBrand from './SiteBrand.vue'
 import SiteNav from './SiteNav.vue'
-import SocialLinks from './SocialLinks.vue'
 
 const context = useSynctrol()
 const homeHref = computed(() =>
@@ -24,9 +23,7 @@ const homeHref = computed(() =>
     </a>
     <SiteNav variant="rail" />
     <div class="syn-rail__bottom">
-      <SocialLinks />
-      <span class="syn-rail__sep" aria-hidden="true" />
-      <LanguageTag />
+      <NavFooter />
     </div>
   </aside>
 </template>

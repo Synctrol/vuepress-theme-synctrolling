@@ -16,6 +16,8 @@ export const CONTENT_COMPONENTS = new Set([
   'Notice',
   'Accordion',
   'Divider',
+  'LanguageSwitcher',
+  'SocialLinks',
   'Figure',
   'Member',
   'Social',

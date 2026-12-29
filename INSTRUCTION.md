@@ -65,6 +65,9 @@ my-site/
     │       ├── content.yml
     │       ├── zh.md
     │       └── en.md
+    ├── footer/
+    │   ├── zh.md
+    │   └── en.md
     └── pages/
         └── about/
             ├── content.yml
@@ -228,7 +231,7 @@ export default defineUserConfig({
 - 每个路由的 `index.html`（单一 URL，不生成 `/zh/`、`/en/` 语言页面副本）
 - `404.html`
 - `assets/global/...`：配置目录中声明的全局品牌/背景/SEO 资源（带内容哈希）
-- `assets/content/{type}/{slug}/...`（`home` 为 `assets/content/home/...`）：内容包资源（带内容哈希）
+- `assets/content/{type}/{slug}/...`（`home` 为 `assets/content/home/...`，导航页脚为 `assets/content/footer/...`）：内容包与页脚资源（带内容哈希）
 - `sitemap.xml`（sitemap 索引）与 `sitemap.{locale}.xml`（由 `feeds.sitemap` 控制）
 - `rss.{locale}.xml`（由 `feeds.rss` 控制）
 - `synctrol-csp.json`（根据页面实际使用的 `OnlinePlayer` 汇总 `frame-src` / `media-src` / `connect-src`）
@@ -538,7 +541,7 @@ socialLinks: {
 ```
 
 - `label` 支持 `Multilanguage`；`icon` 支持全局资产相对路径、根路径或 URL；`url` 为非空字符串。
-- 渲染为侧幕底部与移动端抽屉底部图标链接，固定 `target="_blank" rel="noopener noreferrer"`。
+- 通过 `<SocialLinks />` 组件渲染为图标外链行，固定 `target="_blank" rel="noopener noreferrer"`；默认导航页脚包含 `<SocialLinks />`，也可以在 `content/footer/<locale>.md` 中移动到任意位置。
 
 `seo`：
 
@@ -585,6 +588,7 @@ socialLinks: {
 - 内容包不能嵌套：`content.yml` 目录内不能再有另一个含 `content.yml` 的目录。
 - 同目录下的 `{localeKey}.md` 是该语言的 Markdown 正文（例如 `zh.md`、`en.md`）；文件名必须对应 `options.locales` 中的 key。
 - `book.yml` 只允许出现在 `release` 包中。
+- `content/footer/` 是导航栏页脚的特殊目录，不是内容包：它不需要也不应放 `content.yml`，按语言读取 `footer/<locale>.md`（见 4.8）。
 - 必须恰好有一个可发布的 Home 包（`type: home`）；缺失或存在多个会报错。
 - `slug` 相同的同类型（release / news / page）包视为冲突；不同内容类型可以共用 slug。
 - 所有诊断错误会中止构建；未知字段、未知 markdown 组件、缺失资源、路由冲突都不会被静默忽略。
@@ -855,6 +859,35 @@ gift:
 - 每项：`id`（必填非空且在 items 中唯一）、`title`（必填 Multilanguage）、`desc?`（Multilanguage）、`covers?`（非空字符串数组，指向包内资源）、`copyright?`（string）。
 - 未知字段报错。
 
+### 4.8 导航栏页脚（`content/footer/<locale>.md`）
+
+桌面侧幕底部与移动端抽屉底部共用同一个可配置页脚，来源是内容根下的 `content/footer/<localeKey>.md`：
+
+```text
+content/
+└── footer/
+    ├── zh.md
+    └── en.md
+```
+
+例如 `content/footer/zh.md` 与 `content/footer/en.md` 都可以写：
+
+```md
+<SocialLinks />
+
+<Divider />
+
+<LanguageSwitcher />
+```
+
+规则：
+
+- 文件名使用 `options.locales` 的 key（`zh.md`、`en.md`）；文件是纯 Markdown 片段，**不需要** frontmatter，也不写 `content.yml`，不会生成页面路由。
+- 页脚 Markdown 支持标准 Markdown、`content/footer/assets/...` 包内资源（输出到 `/assets/content/footer/...`）以及第 5 节白名单组件；最常用的是 `<SocialLinks />`（当前 `socialLinks` 配置）、`<Divider />`（页脚分割线）与 `<LanguageSwitcher />`（当前语言切换）。
+- 若存在任意 locale 页脚文件，必须提供 `mainLocale` 对应的 `footer/<mainLocale>.md`；缺失其他语言页脚时回退到 `mainLocale` 页脚；空文件表示该语言不显示页脚内容。
+- 若没有任何页脚 Markdown 文件（或 `content/footer/` 不存在），保留默认页脚：`<SocialLinks />` + `<Divider />` + `<LanguageSwitcher />`，不破坏未配置页脚的旧站点。
+- 页脚同时渲染在桌面侧幕底部（`.syn-rail__bottom`）与移动端抽屉底部（`.syn-drawer__bottom`）；内容右对齐。`<Divider />` 在页脚内的分割线宽度为桌面 `80px`、移动抽屉 `144px`。在页脚中写普通文字/链接也会按右对齐的辅助文字样式渲染。
+
 ## 5. Markdown 与内容组件
 
 ### 5.1 Markdown 语法与限制
@@ -881,7 +914,9 @@ gift:
 | `Box` | block | 无 | 通用细框容器，可包含 Markdown 与其他组件 |
 | `Notice` | block | `type?`: `info` / `warning` / `success`（默认 `info`）、`title?` string | 提示块，正文放在标签内 |
 | `Accordion` | block | `label` 必填非空 string、`open?` boolean（默认 `false`） | 可折叠面板，`<details>` 语义；正文放在标签内 |
-| `Divider` | block | 无 | 水平分隔线；可放可选标签文字 |
+| `Divider` | block | 无 | 水平分隔线；可放可选标签文字；位于 `.syn-nav-footer` 内时作为页脚分割线（桌面 80px / 抽屉 144px） |
+| `LanguageSwitcher` | block / inline | 无 | 当前语言切换按钮：显示当前 locale 的 `label`，点击按 `locales` 顺序循环切换；仅配置一个语言时禁用；常用于 `content/footer/<locale>.md` |
+| `SocialLinks` | block | 无 | 读取主题 `socialLinks.items` 渲染社交图标外链行；新窗口打开；常用于 `content/footer/<locale>.md` |
 | `Figure` | block | `src` 必填 asset、`alt?` string、`caption?` string | 图片与说明文字；`src` 为包内资源时哈希输出 |
 | `Member` | block | `name` 必填非空 string、`avatar` 必填 asset | 横向成员卡：头像（桌面 112px / 移动 78px）、姓名、Markdown 简介；插槽内的 `Social` 自动归入底部社交行（与正文同段的混排 `Social` 保留在正文）；无社交时不渲染社交行 |
 | `Social` | block / inline | `icon` 必填 asset、`href` 必填 link、`label` 必填非空 string | 通用社交图标外链；图标用 CSS mask + 当前色着色；`http(s)` 自动新窗口打开；可独立使用或嵌入 `Member` |
@@ -961,7 +996,7 @@ gift:
 
 这一节帮助 AI/维护者判断哪些属于固定主题行为，不应尝试用配置改变：
 
-- **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航、社交、语言标签），左侧全幅舞台；移动端顶栏 + 全屏抽屉。无旧顶栏/底栏/音效/音乐/主题切换按钮。
+- **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航与可配置页脚），左侧全幅舞台；移动端顶栏 + 全屏抽屉（底部同样渲染页脚）。页脚默认包含社交图标、分割线与语言标签，来源为 `content/footer/<locale>.md`（见 4.8）。无旧顶栏/底栏/音效/音乐/主题切换按钮。
 - **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect: light` 时加深色 Logo 浅色辉光并提亮侧幕/移动端顶栏遮罩；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
 - **首页四模块**：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格 + 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（首页 Markdown 正文）。
 - **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
@@ -1017,6 +1052,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 | `INVALID_BACKDROP` | `backdrop` 不是支持扩展名的媒体路径 |
 | `INVALID_LOGO_EFFECT` | `logoEffect` 只允许 `none` / `light` |
 | `INVALID_HINT` | `hint` 不是字符串或缺少 `mainLocale` 的 locale map |
+| `MISSING_FOOTER_MAIN_LOCALE` / `INVALID_FOOTER` | `content/footer/` 存在其他语言 Markdown 但缺少 `mainLocale.md`；或 `content/footer` 不是目录/无法读取 |
 | `INVALID_PATH` / `UNROUTABLE_SEGMENT` / `HOME_PATH_REMAP` | `path` 必须 `/xxx/` 形式（非根）、不含 query/hash；slug/路由段含禁用字符或以 `_` 开头；Home 不能改路径 |
 | `DUPLICATE_SLUG` / 路由冲突 | 同类型重复 slug，或自定义路径/集合页冲突 |
 | `MISSING_FRONTMATTER` / `MISSING_TITLE` / `MISSING_DESCRIPTION` | 语言 md 缺少 `---` frontmatter、title，或 Home 缺少 description |
@@ -1032,7 +1068,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 1. `siteUrl` 为无路径、无尾斜杠的 `https://` origin；`base` 与部署路径一致。
 2. `mainLocale` 在 `locales` 中；每个 locale 的 `lang`、`label` 完整；非 zh/en 提供完整 `messages`。
 3. 提供全局 `palette`（四色 hex）、`brand`（3 个资产）、`background.src`（受支持媒体扩展名）、完整 `seo`。
-4. `content/` 下恰好一个 Home；`content/definitions.yml` 存在且声明所有 news tags。
+4. `content/` 下恰好一个 Home；`content/definitions.yml` 存在且声明所有 news tags；如需配置导航页脚，准备 `content/footer/<locale>.md`（包含主语言）并用 `<SocialLinks />`、`<Divider />`、`<LanguageSwitcher />` 组合。
 5. 每个内容包有 `content.yml` 与至少主语言 `{mainLocale}.md`；frontmatter 只有 `title` / `description` / `draft`。
 6. Release 有 `date` 与完整 `palette`；图片/背景使用包内 `./assets/...`；需要暗色 Logo 时设置 `logoEffect: light`。
 7. 组件只用第 5 节白名单与合法属性/嵌套；不要在 Markdown 写原始 HTML 标签。

@@ -226,6 +226,18 @@ export interface LocaleMarkdown {
   body: string
 }
 
+export interface FooterLocaleMarkdown {
+  /** Absolute path to the footer Markdown file. */
+  filePath: string
+  /** Raw Markdown body (no frontmatter required). */
+  body: string
+}
+
+export interface FooterContent {
+  dir: string
+  locales: Partial<Record<LocaleKey, FooterLocaleMarkdown>>
+}
+
 /** Flattened package shape consumed by the route compiler. */
 export interface RouteContentPackage {
   /** Absolute package directory. */

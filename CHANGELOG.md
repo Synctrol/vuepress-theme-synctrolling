@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- 新增导航栏页脚配置：`content/footer/<locale>.md` 可按语言提供页脚 Markdown；新增 `<SocialLinks />`、`<LanguageSwitcher />` 页脚组件并与 `<Divider />` 一起同时渲染在桌面侧幕与移动端抽屉底部；未配置页脚文件时保留原默认页脚。
+
 ### Changed
 
 - 仓库 `README.md` 精简为内部使用声明与 `INSTRUCTION.md` 入口；完整安装、配置、部署与内容模型说明迁移到 `INSTRUCTION.md`；移除 `docs/` 目录与其中的原型/历史设计文档。

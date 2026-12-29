@@ -18,11 +18,11 @@ TypeScript（NodeNext ESM）+ Vue 3 `<script setup>` + VuePress 2 + markdown-it 
 | 路径 | 职责 |
 | --- | --- |
 | `src/shared/` | 主题选项类型与校验、内容/Book 类型、调色板、媒体类型、多语言、页面数据、RenderUnit、消息文案、OnlinePlayer URL 解析 |
-| `src/compiler/content/` | Markdown 与自定义组件解析/校验、RenderUnit 编译、链接与资源改写、页面数据组装 |
+| `src/compiler/content/` | Markdown 与自定义组件解析/校验、`content/footer/<locale>.md` 加载、RenderUnit 编译、链接与资源改写、页面数据组装 |
 | `src/compiler/assets/` | 内容包与全局资源哈希管线、Markdown 资源提取、旧 public 镜像检查 |
 | `src/compiler/seo/`、`src/compiler/feeds/` | canonical/Open Graph/hreflang/JSON-LD、分语言 sitemap 与 RSS |
 | `src/compiler/theme.ts` | VuePress 主题入口：编译内容、生成页面数据、写入 SEO/feeds 与 `synctrol-csp.json` |
-| `src/client/components/` | `LocaleContent`（Markdown RenderUnit 渲染）、页面模板、壳层、专辑/内容组件 |
+| `src/client/components/` | `LocaleContent`（Markdown RenderUnit 渲染）、`NavFooter`（侧幕/抽屉页脚）、页面模板、壳层、专辑/内容组件 |
 | `src/client/layouts/`、`src/client/composables/`、`src/client/i18n/` | 布局壳层、Synctrol 上下文、页内语言状态与 head 同步 |
 | `src/client/media/`、`src/client/navigation/`、`src/client/assets/` | 调色板/滚动遮罩纯函数、内部链接拦截、内容资产解析辅助 |
 | `src/client/styles/` | `tokens.css`、`typography.css`、`shell.css`、`components.css`、`article.css`、`release.css`、`news.css`、`background.css` |
@@ -121,6 +121,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 
 - 四种内容类型：`home` / `release` / `news` / `page`；全站恰好一个可发布 Home；内容包是含 `content.yml` 的普通目录，不能嵌套；`book.yml` 仅允许放在 `release` 包；`{locale}.md` 对应 `options.locales` key。
 - `content.yml`、frontmatter、`book.yml`、`definitions.yml` 字段集合固定且严格校验；`definitions.yml` 只允许 `tags`，news 引用的 tag 必须已声明。
+- 导航页脚由 `content/footer/<locale>.md`（纯 Markdown，无 frontmatter/`content.yml`）配置，不是路由内容包；存在页脚文件时必须包含 `mainLocale` 文件，缺失其他语言回退 `mainLocale`；完全不存在页脚文件时回退默认页脚（`<SocialLinks />` + `<Divider />` + `<LanguageSwitcher />`）。页脚资源输出到 `/assets/content/footer/`。
 - 默认路由：`/`、`/{release.urlSegment}/`、`/{release.urlSegment}/{slug}/`、`/{news.urlSegment}/`、`/{news.articleUrlSegment}/{slug}/`、`/{news.urlSegment}/{tags.urlSegment}/...`、`/{pageSlug}/`；集合分页从 `/page/2/` 起；`content.yml` 的 `path` 可覆盖非 Home 详情路径。
 - 草稿与回退：manifest/frontmatter `draft` 生效；非主语言缺失或草稿回退主语言并 `isFallback`/`noindex`；`showDrafts` 控制草稿是否可见；Home 不可发布时构建报错。
 - 作品（release）展示字段在 `content.yml`：`hint`、`logo`、`palette`（必填四色）、`backdrop`（缺省回退 `artwork`）、`logoEffect`（`none`/`light`）；`cover` 用于列表/OG，`artwork` 用于方图/详情主视觉；`book.title` 存在时覆盖展示标题。
@@ -128,7 +129,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 
 ### 壳层、页面与交互
 
-- 桌面右侧固定 `240px` 半透明侧幕（品牌 Logo、导航、社交图标、语言标签）；移动端顶部条（菜单左、站点 Logo 右）与全屏抽屉（关闭左、站点 Logo 右，专辑页也始终显示社团 Logo）。
+- 桌面右侧固定 `240px` 半透明侧幕（品牌 Logo、导航、可配置页脚）；移动端顶部条（菜单左、站点 Logo 右）与全屏抽屉（关闭左、站点 Logo 右，专辑页也始终显示社团 Logo）；侧幕底部与抽屉底部共用 `NavFooter`，内容由 `content/footer/<locale>.md`（默认 `<SocialLinks />` + `<Divider />` + `<LanguageSwitcher />`）渲染。
 - 首页四模块固定顺序：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格，启用索引时 7 专辑 + 1 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（Home Markdown 正文）。
 - 专辑详情页：模板组装封面、本地化标题、`hint`、右上角专辑 Logo/标题回退；进入专辑切换整站 `palette` 与 `backdrop`，离开恢复；`logoEffect: light` 为深色 Logo 增加浅色辉光并提亮侧幕/移动端顶栏遮罩。
 - 专辑桌面端悬停专辑 Logo 480ms 后切换显示社团 Logo，移出恢复（`AlbumBrandSlot.vue` 中 `SITE_PREVIEW_DELAY_MS`），仅桌面宽度生效；手机端不受影响。
@@ -137,9 +138,9 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 
 ### Markdown 组件白名单
 
-- 通用：`Button`、`ButtonGroup`、`Box`、`Notice`、`Accordion`、`Divider`、`Figure`、`Member`、`Social`。
+- 通用：`Button`、`ButtonGroup`、`Box`、`Notice`、`Accordion`、`Divider`、`LanguageSwitcher`、`SocialLinks`、`Figure`、`Member`、`Social`。
 - 专辑/播放：`TabView`、`TabPanel`、`AlbumTracklist`、`AlbumCredit`、`GiftItem`、`OnlinePlayer`。
-- 结构约束：`Button` 仅单段非交互 inline 内容且不可嵌套组件/链接；`ButtonGroup` 只直接包含 `Button`；`TabView` 只直接包含 `TabPanel`，`TabPanel` 只允许在 `TabView` 内；`Social` 可 block/inline 且无子组件；其余块级组件不能内联在段落中。
+- 结构约束：`Button` 仅单段非交互 inline 内容且不可嵌套组件/链接；`ButtonGroup` 只直接包含 `Button`；`TabView` 只直接包含 `TabPanel`，`TabPanel` 只允许在 `TabView` 内；`Social` 与 `LanguageSwitcher` 可 block/inline 且无子组件；`SocialLinks` 仅 block 且无子组件；其余块级组件不能内联在段落中。
 - `Member` 插槽中的 `Social`（直接子级或只含 `Social` 的段落）自动归入底部社交行，混排正文的 `Social` 留在正文；头像与图标都经过资源/链接解析，`Social` 图标以 CSS mask 用当前色着色。
 - 组件的新增、删除、prop 变更或结构约束变更必须同步：`component-schema.ts`、`CONTENT_COMPONENTS`、`LocaleContent.vue`、组件实现、样式、测试与 `INSTRUCTION.md`。
 

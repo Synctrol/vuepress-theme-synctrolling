@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -930,6 +930,106 @@ describe('single-URL localized compiler pipeline', () => {
     expect(contentMap['./assets/sample.mp3']).toMatch(
       /^\/docs\/assets\/content\/page\/about\/sample\./,
     )
+  })
+
+  it('compiles content/footer locale Markdown and footer assets into page data', () => {
+    const site = makeSite()
+    const footerDir = join(site.sourceDir, 'content', 'footer')
+    write(
+      join(footerDir, 'zh.md'),
+      `中文页脚\n\n<SocialLinks />\n\n<Divider />\n\n<LanguageSwitcher />\n\n<Figure src="./assets/footer.png" alt="Footer" />`,
+    )
+    write(
+      join(footerDir, 'en.md'),
+      `English footer\n\n<LanguageSwitcher />`,
+    )
+    writeBytes(join(footerDir, 'assets', 'footer.png'), Buffer.from('footer-png'))
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/docs/',
+    })
+    expect(built.footer?.locales.zh?.filePath).toBe(join(footerDir, 'zh.md'))
+    expect(
+      built.site.pages.some((page) => page.url.routePath === '/footer/'),
+    ).toBe(false)
+
+    const assetSources = selectAssetPackageSources({
+      compiledPackages: built.compiledPackages,
+      packages: built.packages,
+      pages: built.site.pages,
+      footer: built.footer,
+    })
+    const assetManifest = compileAssets({
+      packages: assetSources,
+      themeOptions: options,
+      configDir: site.configDir,
+      themeAssetsRoot: site.configDir,
+      themeAssetPaths: [],
+      base: '/docs/',
+      destDir: site.destDir,
+    })
+    expect(
+      assetManifest.contentPublicPaths.footer?.['./assets/footer.png'],
+    ).toMatch(
+      /^\/docs\/assets\/content\/footer\/footer\.[0-9a-f]{8}\.png$/,
+    )
+    expect(
+      existsSync(
+        join(
+          site.destDir,
+          'assets/content/footer',
+          assetManifest.contentPublicPaths.footer!['./assets/footer.png']!
+            .split('/')
+            .at(-1)!,
+        ),
+      ),
+    ).toBe(true)
+
+    const compiled = built.site.pages.find((page) => page.identity === 'home')!
+    const data = buildPageDataForPage({
+      compiled,
+      allPages: built.site.pages,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      assetManifest,
+      options,
+      definitions: built.definitions,
+      footer: built.footer,
+      base: '/docs/',
+    })
+    expect(data.footer?.zh).toEqual([
+      { type: 'paragraph', children: [{ type: 'text', text: '中文页脚' }] },
+      { type: 'component', name: 'SocialLinks', props: {}, children: [] },
+      { type: 'component', name: 'Divider', props: {}, children: [] },
+      { type: 'component', name: 'LanguageSwitcher', props: {}, children: [] },
+      {
+        type: 'component',
+        name: 'Figure',
+        props: {
+          src: expect.stringMatching(
+            /^\/docs\/assets\/content\/footer\/footer\.[0-9a-f]{8}\.png$/,
+          ),
+          alt: 'Footer',
+        },
+        children: [],
+        propTargets: {
+          src: {
+            kind: 'asset',
+            href: expect.stringMatching(
+              /^\/docs\/assets\/content\/footer\/footer\./,
+            ),
+          },
+        },
+      },
+    ])
+    expect(data.footer?.en).toEqual([
+      { type: 'paragraph', children: [{ type: 'text', text: 'English footer' }] },
+      { type: 'component', name: 'LanguageSwitcher', props: {}, children: [] },
+    ])
+    expect(JSON.stringify(data)).not.toContain('/docs/docs/')
   })
 
 })

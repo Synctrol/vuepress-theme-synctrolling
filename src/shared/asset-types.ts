@@ -33,11 +33,13 @@ export interface AssetManifest {
 /** Subset of Plan 03 LocaleMarkdown used for Markdown asset scanning. */
 export type AssetLocaleMarkdown = Pick<LocaleMarkdown, 'filePath' | 'body'>
 
+export type AssetContentType = ContentType | 'footer'
+
 export interface AssetPackageSource {
-  /** Absolute package directory (contains content.yml) */
+  /** Absolute package directory (contains content.yml or footer Markdown) */
   packageDir: string
-  type: ContentType
-  /** null for Home — emits /assets/content/home/… */
+  type: AssetContentType
+  /** null for Home/Footer — emits /assets/content/home/… or /assets/content/footer/… */
   slug: string | null
   /** Package-relative refs already known from manifest/book (./assets/…) */
   declaredPaths: string[]

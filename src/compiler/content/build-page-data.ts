@@ -43,6 +43,7 @@ import type {
   Book,
   CompiledContentPackage,
   ContentDefinitions,
+  FooterContent,
   LocaleKey,
   Multilanguage,
   RouteContentPackage,
@@ -65,6 +66,7 @@ export interface BuildPageDataInput {
   assetManifest: AssetManifest
   options: ResolvedSynctrolThemeOptions
   definitions: ContentDefinitions
+  footer?: FooterContent
   base?: string
 }
 
@@ -221,6 +223,7 @@ export function buildPageDataForPage(
     assetManifest,
     options,
     definitions,
+    footer,
     base = '/',
   } = input
   const mainLocale = options.mainLocale
@@ -388,6 +391,31 @@ export function buildPageDataForPage(
     unitCache.set(key, rewritten)
     return rewritten
   }
+
+  const footerUnitCache = new Map<string, RenderUnit[]>()
+  const footerUnitsFor = (locale: LocaleKey): RenderUnit[] => {
+    const source = footer?.locales[locale] ?? footer?.locales[mainLocale]
+    if (source === undefined) return []
+    const cached = footerUnitCache.get(source.filePath)
+    if (cached !== undefined) return cached
+    const compiledUnits = compileMarkdownToRenderUnitsCached(source.body, {
+      path: source.filePath,
+    })
+    const rewritten = resolveRenderUnitLinks(compiledUnits, {
+      base,
+      knownRoutes,
+      resolveContentAsset: (ref) =>
+        resolveContentRef(assetManifest, 'footer', ref),
+    })
+    footerUnitCache.set(source.filePath, rewritten)
+    return rewritten
+  }
+  const footerUnits =
+    footer === undefined
+      ? undefined
+      : (Object.fromEntries(
+          localeKeys.map((locale) => [locale, footerUnitsFor(locale)]),
+        ) as Record<LocaleKey, RenderUnit[]>)
 
   const releaseIndexPage = pageByIdentity.get('release-index')
   const newsIndexPage = pageByIdentity.get('news-index')
@@ -889,6 +917,7 @@ export function buildPageDataForPage(
     },
     locales,
     contentAssets,
+    ...(footerUnits === undefined ? {} : { footer: footerUnits }),
     ...(albumData === undefined ? {} : { album: albumData }),
   }
 }

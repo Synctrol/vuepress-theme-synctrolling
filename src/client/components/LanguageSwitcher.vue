@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useSynctrol } from '../composables/useSynctrol.js'
 
+defineOptions({ name: 'LanguageSwitcher' })
+
 const context = useSynctrol()
 const currentLabel = computed(
   () =>
@@ -21,13 +23,13 @@ function cycleLocale(): void {
 <template>
   <button
     type="button"
-    class="syn-language-tag"
+    class="syn-language-switcher"
     :aria-label="`${context.messages.value.language}: ${currentLabel}`"
     :disabled="context.localeKeys.length < 2"
     @click="cycleLocale"
   >
     <svg
-      class="syn-language-tag__icon"
+      class="syn-language-switcher__icon"
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"

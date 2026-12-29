@@ -56,6 +56,16 @@ function collectPageOnlinePlayers(
       usageMap.set(`${usage.type}\u0000${usage.link}`, usage)
     }
   }
+  if (data.footer !== undefined) {
+    for (const units of Object.values(data.footer)) {
+      for (const usage of scanOnlinePlayers(
+        units,
+        `${page.packagePath ?? page.url.routePath}:footer`,
+      )) {
+        usageMap.set(`${usage.type}\u0000${usage.link}`, usage)
+      }
+    }
+  }
 }
 
 export function synctrolTheme(options: SynctrolThemeOptions) {
@@ -104,6 +114,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         compiledPackages: built.compiledPackages,
         packages: built.packages,
         pages: built.site.pages,
+        ...(built.footer === undefined ? {} : { footer: built.footer }),
       })
 
       assetManifest = compileAssets({
@@ -182,6 +193,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           assetManifest,
           options: resolved,
           definitions: built.definitions,
+          ...(built.footer === undefined ? {} : { footer: built.footer }),
           base: app.options.base,
         })
         collectPageOnlinePlayers(data, usageMap, compiled)

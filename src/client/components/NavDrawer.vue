@@ -3,10 +3,9 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
 import { createFocusTrap, type FocusTrap } from '../a11y/focus-trap.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
-import LanguageTag from './LanguageTag.vue'
+import NavFooter from './NavFooter.vue'
 import SiteBrand from './SiteBrand.vue'
 import SiteNav from './SiteNav.vue'
-import SocialLinks from './SocialLinks.vue'
 
 const context = useSynctrol()
 const homeHref = computed(() =>
@@ -108,9 +107,7 @@ onBeforeUnmount(() => {
       </div>
       <SiteNav variant="drawer" />
       <div class="syn-drawer__bottom">
-        <SocialLinks />
-        <span class="syn-rail__sep" aria-hidden="true" />
-        <LanguageTag />
+        <NavFooter />
       </div>
       </div>
     </div>

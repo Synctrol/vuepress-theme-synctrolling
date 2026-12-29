@@ -123,6 +123,19 @@ describe('INSTRUCTION theme documentation', () => {
     expect(instruction).toContain('Noto Sans SC')
   })
 
+  it('documents configurable navigation footer Markdown', () => {
+    for (const term of [
+      'content/footer/<locale>.md',
+      'content/footer/assets/...',
+      '<SocialLinks />',
+      '<Divider />',
+      '<LanguageSwitcher />',
+      '/assets/content/footer/',
+    ]) {
+      expect(instruction, term).toContain(term)
+    }
+  })
+
   it('documents maintainer and showcase commands', () => {
     for (const term of [
       'npm test',
