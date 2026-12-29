@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PageBackground } from '../../shared/page-data.js'
-import { backdropObjectPosition } from '../media/backdrop.js'
+import {
+  backdropObjectPosition,
+  computeBackdropObjectPosition,
+} from '../media/backdrop.js'
 import { computeVeilOpacity } from '../media/veil.js'
 
 interface OverlayLayer {
@@ -11,6 +14,8 @@ interface OverlayLayer {
   state: 'entering' | 'active' | 'leaving'
   loaded: boolean
   failed: boolean
+  /** Computed CSS object-position for the flush viewport box. */
+  position?: string
 }
 
 const props = defineProps<{
@@ -31,6 +36,11 @@ const globalVideo = ref<HTMLVideoElement | null>(null)
 const rootElement = ref<HTMLElement | null>(null)
 let pauseGate: { layerId: number; generation: number; elapsed: boolean } | null =
   null
+let layoutFrame: number | undefined
+let layoutScheduled = false
+let heroObserver: ResizeObserver | undefined
+let rootObserver: ResizeObserver | undefined
+let observedHero: HTMLElement | null = null
 
 function copyBackground(background: PageBackground): PageBackground {
   return {
@@ -45,10 +55,98 @@ function copyBackground(background: PageBackground): PageBackground {
   }
 }
 
-function overlayMediaStyle(background: PageBackground): {
-  objectPosition: string
-} {
+function overlayMediaStyle(
+  background: PageBackground,
+  layer?: OverlayLayer,
+): { objectPosition: string } {
+  if (layer?.position !== undefined) {
+    return { objectPosition: layer.position }
+  }
   return { objectPosition: backdropObjectPosition(background.backdropCenter) }
+}
+
+function observeAlbumHero(hero: HTMLElement): void {
+  if (observedHero === hero) return
+  if (observedHero !== null) heroObserver?.unobserve(observedHero)
+  observedHero = hero
+  heroObserver?.observe(hero)
+}
+
+function layoutAlbumBackdrops(): void {
+  layoutFrame = undefined
+  layoutScheduled = false
+  if (typeof window === 'undefined') return
+  const root = rootElement.value
+  if (root === null) return
+  const hero = root.ownerDocument.querySelector<HTMLElement>('.syn-album-hero')
+  if (hero === null) return
+  observeAlbumHero(hero)
+
+  const rootRect = root.getBoundingClientRect()
+  const viewportWidth = rootRect.width || window.innerWidth
+  const viewportHeight = rootRect.height || window.innerHeight
+  const heroRect = hero.getBoundingClientRect()
+  if (
+    viewportWidth <= 0 ||
+    viewportHeight <= 0 ||
+    heroRect.width <= 0 ||
+    heroRect.height <= 0
+  ) {
+    return
+  }
+  const heroDocumentCenterY =
+    heroRect.top + (window.scrollY || 0) + heroRect.height / 2
+
+  for (const layer of overlayLayers.value) {
+    const element = root.querySelector<HTMLElement>(
+      `.syn-bg-overlay[data-layer-id="${layer.id}"]`,
+    )
+    if (element === null) continue
+    const media = element.querySelector<HTMLImageElement | HTMLVideoElement>(
+      '.syn-bg-media',
+    )
+    if (media === null) continue
+    const mediaWidth =
+      media.tagName === 'IMG'
+        ? (media as HTMLImageElement).naturalWidth
+        : (media as HTMLVideoElement).videoWidth
+    const mediaHeight =
+      media.tagName === 'IMG'
+        ? (media as HTMLImageElement).naturalHeight
+        : (media as HTMLVideoElement).videoHeight
+    const mediaRect = media.getBoundingClientRect()
+    const boxWidth = mediaRect.width || viewportWidth
+    const boxHeight = mediaRect.height || viewportHeight
+    const heroCenterX =
+      heroRect.left + heroRect.width / 2 - mediaRect.left
+    const heroCenterY = heroDocumentCenterY - mediaRect.top
+    const position = computeBackdropObjectPosition({
+      viewportWidth: boxWidth,
+      viewportHeight: boxHeight,
+      heroCenterX,
+      heroCenterY,
+      mediaWidth,
+      mediaHeight,
+      center: layer.background.backdropCenter,
+    })
+    if (position === undefined) continue
+    layer.position = `${position.xPercent}% ${position.yPercent}%`
+    element.dataset.layoutReady = 'true'
+  }
+}
+
+function scheduleAlbumBackdropLayout(): void {
+  if (typeof window === 'undefined' || layoutScheduled) return
+  if (typeof window.requestAnimationFrame !== 'function') {
+    layoutAlbumBackdrops()
+    return
+  }
+  layoutScheduled = true
+  layoutFrame = window.requestAnimationFrame(() => {
+    layoutFrame = undefined
+    layoutScheduled = false
+    layoutAlbumBackdrops()
+  })
 }
 
 const hasOverlay = computed(
@@ -211,24 +309,65 @@ onMounted(() => {
   updateViewport()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', updateViewport, { passive: true })
+  window.addEventListener('resize', scheduleAlbumBackdropLayout, {
+    passive: true,
+  })
   mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.value = mediaQuery.matches
   mediaQuery.addEventListener('change', onMediaQueryChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
+  if (typeof ResizeObserver !== 'undefined') {
+    heroObserver = new ResizeObserver(scheduleAlbumBackdropLayout)
+    rootObserver = new ResizeObserver(scheduleAlbumBackdropLayout)
+    if (rootElement.value !== null) rootObserver.observe(rootElement.value)
+  }
   globalPending.value = true
   syncHydratedGlobalMedia()
   if (reducedMotion.value || document.hidden) pauseAllVideos()
   else if (hasOverlay.value) pauseGlobalVideo()
   syncHydratedOverlayMedia()
+  scheduleAlbumBackdropLayout()
 })
 
 onBeforeUnmount(() => {
   clearTimers()
+  if (
+    layoutFrame !== undefined &&
+    typeof window !== 'undefined' &&
+    typeof window.cancelAnimationFrame === 'function'
+  ) {
+    window.cancelAnimationFrame(layoutFrame)
+  }
+  layoutFrame = undefined
+  heroObserver?.disconnect()
+  rootObserver?.disconnect()
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', updateViewport)
+  window.removeEventListener('resize', scheduleAlbumBackdropLayout)
   mediaQuery?.removeEventListener('change', onMediaQueryChange)
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
+
+watch(
+  () =>
+    overlayLayers.value
+      .map((layer) => `${layer.id}:${layer.background.src}`)
+      .join('|'),
+  () => scheduleAlbumBackdropLayout(),
+)
+
+watch(
+  () => {
+    const center = props.background.backdropCenter
+    return [
+      props.background.src,
+      props.background.kind,
+      center?.[0],
+      center?.[1],
+    ] as const
+  },
+  () => scheduleAlbumBackdropLayout(),
+)
 
 watch(
   () =>
@@ -347,6 +486,7 @@ function onGlobalError(): void {
 function onOverlayLoaded(layer: OverlayLayer): void {
   layer.loaded = true
   layer.failed = false
+  scheduleAlbumBackdropLayout()
   if (
     pauseGate !== null &&
     pauseGate.elapsed &&
@@ -454,7 +594,7 @@ const veilOpacity = computed(() =>
       v-for="layer in overlayLayers"
       :key="layer.id"
       :data-layer-id="layer.id"
-      :data-layout-ready="layer.loaded ? 'true' : undefined"
+      :data-layout-ready="layer.position !== undefined ? 'true' : undefined"
       class="syn-bg-layer syn-bg-overlay"
       :class="`is-${layer.state}`"
     >
@@ -462,13 +602,14 @@ const veilOpacity = computed(() =>
         v-if="layer.background.kind === 'video'"
         class="syn-bg-media"
         :src="layer.background.src"
-        :style="overlayMediaStyle(layer.background)"
+        :style="overlayMediaStyle(layer.background, layer)"
         :autoplay="!reducedMotion"
         muted
         loop
         playsinline
         preload="metadata"
         @error="onOverlayError(layer)"
+        @loadedmetadata="scheduleAlbumBackdropLayout"
         @loadeddata="onOverlayLoaded(layer)"
         @canplay="onOverlayLoaded(layer)"
       />
@@ -476,7 +617,7 @@ const veilOpacity = computed(() =>
         v-else
         class="syn-bg-media"
         :src="layer.background.src"
-        :style="overlayMediaStyle(layer.background)"
+        :style="overlayMediaStyle(layer.background, layer)"
         alt=""
         decoding="async"
         fetchpriority="high"

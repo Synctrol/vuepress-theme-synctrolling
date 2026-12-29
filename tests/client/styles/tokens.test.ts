@@ -163,7 +163,8 @@ describe('design tokens and CSS contracts', () => {
 
   it('defines fixed card and media background transitions with reduced-motion support', () => {
     const blob = readStyle('background.css')
-    expect(blob).toMatch(/\.syn-bg-overlay \.syn-bg-media\s*\{[^}]*top: 0;[^}]*left: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*transform: none;/)
+    expect(blob).toMatch(/\.syn-bg-overlay \.syn-bg-media\s*\{[^}]*top: 0;[^}]*left: calc\(-1 \* var\(--syn-rail-width\)\);[^}]*width: calc\(100% \+ var\(--syn-rail-width\)\);[^}]*height: 100%;[^}]*transform: none;/)
+    expect(blob).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-bg-overlay \.syn-bg-media\s*\{[^}]*left: 0;[^}]*width: 100%;/)
     expect(blob).not.toMatch(/\.syn-bg-overlay \.syn-bg-media\s*\{[^}]*scale\(/)
 
     const background = readStyle('background.css')

@@ -274,38 +274,97 @@ describe('MediaBackground', () => {
     }
   })
 
-  it('uses backdropCenter as object-position on the full-viewport overlay without scaling', async () => {
-    const wrapper = mount(MediaBackground, {
-      props: {
-        background: {
-          src: '/backdrop.webp',
-          kind: 'image',
-          backdropCenter: [0.1, 0.3],
-        },
-        globalBackground: { src: '/global.webp', kind: 'image' },
-        scrollVeil: true,
-      },
+  it('positions the flush full-viewport overlay toward the hero center without resizing it', async () => {
+    const hero = document.createElement('section')
+    hero.className = 'syn-album-hero'
+    Object.defineProperty(hero, 'getBoundingClientRect', {
+      value: () => ({
+        left: 0,
+        top: 0,
+        right: 1200,
+        bottom: 900,
+        width: 1200,
+        height: 900,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
     })
-    const layer = wrapper.find('.syn-bg-overlay').element as HTMLElement
-    expect(layer.dataset.layoutReady).toBeUndefined()
-    const image = wrapper.find('.syn-bg-overlay img')
-      .element as HTMLImageElement
-    expect(image.style.objectPosition).toBe('10% 30%')
-    expect(image.style.width).toBe('')
-    expect(image.style.height).toBe('')
-    expect(image.style.left).toBe('')
-    expect(image.style.top).toBe('')
-    expect(image.style.transform).toBe('')
+    document.body.appendChild(hero)
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: {
+            src: '/backdrop.webp',
+            kind: 'image',
+            backdropCenter: [0.3, 0.6],
+          },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          scrollVeil: true,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const layer = wrapper.find('.syn-bg-overlay').element as HTMLElement
+      expect(layer.dataset.layoutReady).toBeUndefined()
+      const image = wrapper.find('.syn-bg-overlay img')
+        .element as HTMLImageElement
+      Object.defineProperty(image, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: -240,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1680,
+          height: 900,
+          x: -240,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(image, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(image, 'naturalHeight', { value: 1000 })
+      await image.dispatchEvent(new Event('load'))
+      await nextTick()
 
-    await image.dispatchEvent(new Event('load'))
-    await nextTick()
-    expect(layer.dataset.layoutReady).toBe('true')
-
-    const globalImage = wrapper.find('.syn-bg-global img')
-      .element as HTMLImageElement
-    expect(globalImage.style.objectPosition).toBe('')
-    expect(globalImage.style.left).toBe('')
-    wrapper.unmount()
+      expect(layer.dataset.layoutReady).toBe('true')
+      expect(image.style.objectPosition).toMatch(
+        /^50% 71\.5384615384615[34]%$/,
+      )
+      expect(image.style.width).toBe('')
+      expect(image.style.height).toBe('')
+      expect(image.style.left).toBe('')
+      expect(image.style.top).toBe('')
+      expect(image.style.transform).toBe('')
+      const globalImage = wrapper.find('.syn-bg-global img')
+        .element as HTMLImageElement
+      expect(globalImage.style.left).toBe('')
+      wrapper.unmount()
+    } finally {
+      raf.mockRestore()
+      hero.remove()
+    }
   })
 
   it('does not clear a loaded new instance when an old same-URL instance errors', async () => {

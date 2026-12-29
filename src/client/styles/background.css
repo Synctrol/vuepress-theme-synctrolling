@@ -90,12 +90,15 @@ a {
   filter: saturate(0.96) contrast(1) brightness(0.94);
 }
 
-/* Album overlays are flush with the viewport: object-fit: cover supplies the
-   only scaling; backdropCenter only pans via object-position. */
+/* Album overlays use a virtual box on desktop: a hypothetical rail-width
+   region is added to the left so the box spans from -rail to the viewport's
+   right edge, centred on the album hero. Mobile has its nav on top, so the
+   box is simply the viewport. object-fit: cover supplies the only scaling;
+   backdropCenter only pans via object-position. */
 .syn-bg-overlay .syn-bg-media {
   top: 0;
-  left: 0;
-  width: 100%;
+  left: calc(-1 * var(--syn-rail-width));
+  width: calc(100% + var(--syn-rail-width));
   height: 100%;
   max-width: none;
   max-height: none;
@@ -155,6 +158,13 @@ a {
       rgba(var(--base-rgb), 0.46) 100%
     );
   transition: opacity 0.15s linear;
+}
+
+@media (max-width: 900px) {
+  .syn-bg-overlay .syn-bg-media {
+    left: 0;
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

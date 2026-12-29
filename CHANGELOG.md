@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-30
+
+### Fixed
+
+- 专辑页 backdrop 重心计算补齐桌面端左侧等宽侧幕的虚拟区域（盒从左 -rail 到视口右缘，中心对齐 `.syn-album-hero`），移动端仍直接以视口为盒；`backdropCenter` 仅通过 `object-position` 在溢出内对齐重心，不额外缩放。
+
 ## [0.4.5] - 2026-12-30
 
 ### Fixed
