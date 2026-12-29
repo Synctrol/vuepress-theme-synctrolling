@@ -768,7 +768,8 @@ function parseInlineTokens(
   return root
 }
 
-const FENCE_LINE_RE = /^[ \t]*(`{3,}|~{3,})/
+const FENCE_OPEN_RE = /^(`{3,}|~{3,})/
+const FENCE_CLOSE_RE = /^(`{3,}|~{3,})[ \t]*$/
 const COMPONENT_CANDIDATE_RE = /^<\/?[A-Z]/
 
 interface LogicalLine {
@@ -776,7 +777,6 @@ interface LogicalLine {
   body: string
   indent: number
   componentChunks: NamedTagChunk[] | null
-  verbatim: boolean
   parentFrame?: ComponentFrame
 }
 
@@ -885,59 +885,78 @@ function prepareComponentLines(
 ): string {
   const rawLines = markdown.replace(/\r\n/g, '\n').split('\n')
   const logical: LogicalLine[] = []
-  let fence: string | null = null
+  let fence: { char: string; length: number } | null = null
   let inComment = false
   const indentStack: number[] = []
 
   for (let i = 0; i < rawLines.length; i += 1) {
     const line = rawLines[i]!
     const { indent, body } = countIndent(line)
-
-    if (!inComment) {
-      const commentStart = line.indexOf('<!--')
-      if (commentStart !== -1 && line.indexOf('-->', commentStart + 4) === -1) {
-        inComment = true
-      }
-    } else if (line.includes('-->')) {
-      inComment = false
-    }
-
-    const fenceMatch = !inComment ? FENCE_LINE_RE.exec(line) : null
-    if (fence !== null) {
-      const closingMatch = !inComment ? /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line) : null
-      if (closingMatch !== null) {
-        const marker = closingMatch[1]!
-        if (marker[0] === fence[0] && marker.length >= fence.length) {
-          fence = null
-        }
-      }
-      logical.push({
-        raw: line,
-        body,
-        indent,
-        componentChunks: null,
-        verbatim: true,
-      })
-      continue
-    }
-
-    if (fenceMatch !== null) {
-      fence = fenceMatch[1]!
-      logical.push({
-        raw: line,
-        body,
-        indent,
-        componentChunks: null,
-        verbatim: true,
-      })
-      continue
-    }
-
     const topIndent = indentStack[indentStack.length - 1]
     const relativeIndent =
       topIndent === undefined ? indent : indent - topIndent
+
+    if (fence !== null) {
+      const closingMatch = FENCE_CLOSE_RE.exec(body)
+      if (
+        closingMatch !== null &&
+        relativeIndent <= 3 &&
+        closingMatch[1]![0] === fence.char &&
+        closingMatch[1]!.length >= fence.length
+      ) {
+        fence = null
+      }
+      logical.push({
+        raw: line,
+        body,
+        indent,
+        componentChunks: null,
+      })
+      continue
+    }
+
+    if (inComment) {
+      if (line.includes('-->')) inComment = false
+      logical.push({
+        raw: line,
+        body,
+        indent,
+        componentChunks: null,
+      })
+      continue
+    }
+
+    const commentStart = line.indexOf('<!--')
     if (
-      !inComment &&
+      commentStart !== -1 &&
+      line.indexOf('-->', commentStart + 4) === -1
+    ) {
+      inComment = true
+      logical.push({
+        raw: line,
+        body,
+        indent,
+        componentChunks: null,
+      })
+      continue
+    }
+
+    if (relativeIndent <= 3) {
+      const fenceMatch = FENCE_OPEN_RE.exec(body)
+      if (fenceMatch !== null) {
+        const marker = fenceMatch[1]!
+        fence = { char: marker[0]!, length: marker.length }
+        logical.push({
+          raw: line,
+          body,
+          indent,
+          componentChunks: null,
+        })
+        continue
+      }
+    }
+
+    if (
       relativeIndent < 4 &&
       COMPONENT_CANDIDATE_RE.test(body)
     ) {
@@ -967,7 +986,6 @@ function prepareComponentLines(
         body: combinedBody,
         indent,
         componentChunks,
-        verbatim: false,
       })
       if (componentChunks !== null) {
         for (const chunk of componentChunks) {
@@ -985,7 +1003,6 @@ function prepareComponentLines(
       body,
       indent,
       componentChunks: null,
-      verbatim: false,
     })
   }
 
@@ -1041,7 +1058,7 @@ function prepareComponentLines(
     if (entry.componentChunks !== null) {
       const indent = Math.max(0, entry.indent - dedent)
       outLine = `${' '.repeat(indent)}${entry.body}`
-    } else if (entry.verbatim || dedent === 0) {
+    } else if (dedent === 0) {
       outLine = entry.raw
     } else {
       outLine = dedentRawText(entry.raw, dedent)

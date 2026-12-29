@@ -668,6 +668,144 @@ comment -->`),
     ])
   })
 
+  it('keeps fenced code semantics inside naturally indented nested components', () => {
+    expect(
+      compileMarkdownToRenderUnits(`<Box>
+  <Notice>
+    \`\`\`ts
+    const x = 1
+    \`\`\`
+  </Notice>
+</Box>`),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'Notice',
+            props: {},
+            children: [
+              {
+                type: 'code',
+                language: 'ts',
+                content: 'const x = 1',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+
+    expect(
+      compileMarkdownToRenderUnits(`<TabView>
+  <TabPanel label="Code">
+    \`\`\`ts
+      const a = 1
+    const b = 2
+    \`\`\`
+  </TabPanel>
+</TabView>`),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'TabView',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'TabPanel',
+            props: { label: 'Code' },
+            children: [
+              {
+                type: 'code',
+                language: 'ts',
+                content: '  const a = 1\nconst b = 2',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+
+    expect(
+      compileMarkdownToRenderUnits(`<Box>
+  <Notice>
+    \`\`\`md
+  <Figure src="./assets/no.png"/>
+    \`\`\`
+    <Divider/>
+  </Notice>
+</Box>`),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'Notice',
+            props: {},
+            children: [
+              {
+                type: 'code',
+                language: 'md',
+                content: '<Figure src="./assets/no.png"/>',
+              },
+              {
+                type: 'component',
+                name: 'Divider',
+                props: {},
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+    ])
+
+    expect(
+      compileMarkdownToRenderUnits(`<Box>
+  <Notice>
+    \`\`\`md
+<!--
+    \`\`\`
+  </Notice>
+</Box>
+
+<Divider/>`),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'Notice',
+            props: {},
+            children: [
+              {
+                type: 'code',
+                language: 'md',
+                content: '<!--',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'component',
+        name: 'Divider',
+        props: {},
+        children: [],
+      },
+    ])
+  })
+
   it('rewrites asset props and recursive children', () => {
     const units = compileMarkdownToRenderUnits(
       `![x](./assets/a.webp)\n\n<Figure src="./assets/b.webp" />`,

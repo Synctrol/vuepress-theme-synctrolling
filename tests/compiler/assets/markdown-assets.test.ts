@@ -134,6 +134,18 @@ describe('extractMarkdownAssetRefs', () => {
     ).toEqual(['./assets/only.pdf'])
   })
 
+  it('never collects fenced Figure examples inside nested components', () => {
+    expect(
+      extractMarkdownAssetRefs(`<Box>
+  <Notice>
+    \`\`\`md
+  <Figure src="./assets/no.png"/>
+    \`\`\`
+  </Notice>
+</Box>`),
+    ).toEqual([])
+  })
+
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {
