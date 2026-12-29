@@ -116,4 +116,39 @@ describe('LocaleContent', () => {
     expect(links[1]!.attributes('data-syn-route')).toBeUndefined()
   })
 
+
+  it('refuses unsafe URLs on the client as well as during compilation', () => {
+    const context = makeContext()
+    const wrapper = mount(LocaleContent, {
+      props: {
+        units: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'link',
+                href: 'javascript:alert(1)',
+                children: [{ type: 'text', text: 'Bad' }],
+              },
+            ],
+          },
+          {
+            type: 'component',
+            name: 'Button',
+            props: { href: 'javascript:alert(1)' },
+            children: [
+              {
+                type: 'paragraph',
+                children: [{ type: 'text', text: 'Bad button' }],
+              },
+            ],
+          },
+        ],
+      },
+      ...provideContext(context),
+    })
+    expect(wrapper.find('a[href^="javascript:"]').exists()).toBe(false)
+    expect(wrapper.find('.syn-button').element.tagName).toBe('BUTTON')
+  })
+
 })

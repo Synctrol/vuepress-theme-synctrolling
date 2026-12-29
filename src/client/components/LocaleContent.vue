@@ -6,6 +6,7 @@ import type {
   LinkTarget,
   RenderUnit,
 } from '../../shared/render-unit.js'
+import { safeLinkHref } from '../../shared/url-policy.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import Accordion from './Accordion.vue'
 import AlbumCredit from './release/AlbumCredit.vue'
@@ -56,11 +57,12 @@ function renderInline(units: InlineUnit[]): Array<VNode | string> {
         return h('del', renderInline(unit.children))
       case 'code':
         return h('code', unit.text)
-      case 'link':
+      case 'link': {
+        const href = safeLinkHref(unit.href)
         return h(
           'a',
           {
-            href: unit.href,
+            ...(href === undefined ? {} : { href }),
             ...(unit.title === undefined ? {} : { title: unit.title }),
             ...(unit.target?.routePath === undefined
               ? {}
@@ -69,6 +71,7 @@ function renderInline(units: InlineUnit[]): Array<VNode | string> {
           },
           renderInline(unit.children),
         )
+      }
       case 'image':
         return h('img', {
           src: unit.src,
