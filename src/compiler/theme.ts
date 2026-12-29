@@ -17,7 +17,7 @@ import type { RouteContentPackage } from '../shared/types.js'
 import { compileAssets } from './assets/compile-assets.js'
 import { createDevAssetPlugin } from './assets/dev-assets.js'
 import {
-  detectStaleLegacyPublicMirrorFiles,
+  inspectLegacyPublicMirror,
   pruneLegacyMirrorOutput,
 } from './assets/legacy-public-mirror.js'
 import type { AssetManifest } from '../shared/asset-types.js'
@@ -121,13 +121,18 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           app.options.base,
         ),
       )
-      const staleLegacyFiles = detectStaleLegacyPublicMirrorFiles(
+      const legacyMirror = inspectLegacyPublicMirror(
         app.dir.public(),
         assetManifest.assets.map((asset) => asset.assetPath),
       )
-      if (staleLegacyFiles.length > 0) {
+      if (legacyMirror.stale.length > 0) {
         console.warn(
-          `[vuepress-theme-synctrolling] legacy .vuepress/public content mirror detected; these stale files will be excluded from output: ${staleLegacyFiles.join(', ')}. Remove .vuepress/public/assets/content after upgrading.`,
+          `[vuepress-theme-synctrolling] legacy .vuepress/public content mirror detected; these stale files will be excluded from output: ${legacyMirror.stale.join(', ')}. Remove .vuepress/public/assets/content after upgrading.`,
+        )
+      }
+      if (legacyMirror.unverified.length > 0) {
+        console.warn(
+          `[vuepress-theme-synctrolling] unverified files under .vuepress/public/assets/content were left untouched: ${legacyMirror.unverified.join(', ')}`,
         )
       }
 
