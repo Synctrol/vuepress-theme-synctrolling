@@ -77,10 +77,82 @@ const OPEN_TAG_RE = /^<([A-Za-z][\w.-]*)(?=[\s/>])/
 
 const MAX_PARSE_DEPTH = 16
 
+function isEscapedBacktick(text: string, index: number): boolean {
+  let count = 0
+  for (let cursor = index - 1; cursor >= 0 && text[cursor] === '\\'; cursor -= 1) {
+    count += 1
+  }
+  return count % 2 === 1
+}
+
+function backtickRunLength(text: string, index: number): number {
+  let end = index
+  while (end < text.length && text[end] === '`') end += 1
+  return end - index
+}
+
+function findClosingBacktickRun(
+  text: string,
+  from: number,
+  ticks: number,
+): { start: number; end: number } | null {
+  let cursor = from
+  while (cursor < text.length) {
+    const found = text.indexOf('`', cursor)
+    if (found === -1) return null
+    const length = backtickRunLength(text, found)
+    if (length === ticks) {
+      return { start: found, end: found + length }
+    }
+    cursor = found + length
+  }
+  return null
+}
+
+function scanInlineCodeLine(
+  line: string,
+  openTicks: number | null,
+): { masked: string; ticks: number | null } {
+  const chars = line.split('')
+  const mask = (start: number, end: number): void => {
+    for (let cursor = start; cursor < end; cursor += 1) chars[cursor] = ' '
+  }
+  let index = 0
+  let ticks = openTicks
+  if (ticks !== null) {
+    const close = findClosingBacktickRun(line, 0, ticks)
+    if (close === null) {
+      mask(0, line.length)
+      return { masked: chars.join(''), ticks }
+    }
+    mask(0, close.end)
+    index = close.end
+    ticks = null
+  }
+  while (index < line.length) {
+    const start = line.indexOf('`', index)
+    if (start === -1) break
+    if (isEscapedBacktick(line, start)) {
+      index = start + 1
+      continue
+    }
+    const run = backtickRunLength(line, start)
+    const close = findClosingBacktickRun(line, start + run, run)
+    if (close === null) {
+      mask(start, line.length)
+      ticks = run
+      break
+    }
+    mask(start, close.end)
+    index = close.end
+  }
+  return { masked: chars.join(''), ticks }
+}
+
 function splitHtmlChunks(
   source: string,
   path: string | undefined,
-  options: { lenient?: boolean } = {},
+  options: { lenient?: boolean; skipInlineCode?: boolean } = {},
 ): TagChunk[] {
   const chunks: TagChunk[] = []
   let index = 0
@@ -103,6 +175,18 @@ function splitHtmlChunks(
       )
     }
     const lt = source.indexOf('<', index)
+    if (options.skipInlineCode === true) {
+      let backtick = source.indexOf('`', index)
+      while (backtick !== -1 && isEscapedBacktick(source, backtick)) {
+        backtick = source.indexOf('`', backtick + 1)
+      }
+      if (backtick !== -1 && (lt === -1 || backtick < lt)) {
+        const run = backtickRunLength(source, backtick)
+        const close = findClosingBacktickRun(source, backtick + run, run)
+        index = close === null ? backtick + run : close.end
+        continue
+      }
+    }
     if (lt === -1) break
 
     if (source.startsWith('<!--', lt)) {
@@ -243,7 +327,10 @@ function parseComponentTagLine(
   options: { lenient?: boolean } = {},
 ): NamedTagChunk[] | null {
   if (!line.trimStart().startsWith('<')) return null
-  const chunks = splitHtmlChunks(line, path, options)
+  const chunks = splitHtmlChunks(line, path, {
+    ...options,
+    skipInlineCode: true,
+  })
   const componentChunks: NamedTagChunk[] = []
   let hasComponent = false
   for (const chunk of chunks) {
@@ -836,10 +923,25 @@ function dedentRawText(raw: string, columns: number): string {
     .join('\n')
 }
 
-function needsComponentTagContinuation(text: string): boolean {
+function needsComponentTagContinuation(
+  text: string,
+  options: { skipInlineCode?: boolean } = {},
+): boolean {
   let index = 0
   while (index < text.length) {
     const lt = text.indexOf('<', index)
+    if (options.skipInlineCode === true) {
+      let backtick = text.indexOf('`', index)
+      while (backtick !== -1 && isEscapedBacktick(text, backtick)) {
+        backtick = text.indexOf('`', backtick + 1)
+      }
+      if (backtick !== -1 && (lt === -1 || backtick < lt)) {
+        const run = backtickRunLength(text, backtick)
+        const close = findClosingBacktickRun(text, backtick + run, run)
+        index = close === null ? text.length : close.end
+        continue
+      }
+    }
     if (lt === -1) return false
     if (text.startsWith('<!--', lt)) {
       const end = text.indexOf('-->', lt + 4)
@@ -887,6 +989,7 @@ function prepareComponentLines(
   const logical: LogicalLine[] = []
   let fence: { char: string; length: number } | null = null
   let inComment = false
+  let inlineCodeTicks: number | null = null
   const indentStack: number[] = []
 
   for (let i = 0; i < rawLines.length; i += 1) {
@@ -926,10 +1029,30 @@ function prepareComponentLines(
       continue
     }
 
-    const commentStart = line.indexOf('<!--')
+    if (relativeIndent <= 3) {
+      const fenceMatch = FENCE_OPEN_RE.exec(body)
+      if (fenceMatch !== null) {
+        const marker = fenceMatch[1]!
+        fence = { char: marker[0]!, length: marker.length }
+        inlineCodeTicks = null
+        logical.push({
+          raw: line,
+          body,
+          indent,
+          componentChunks: null,
+        })
+        continue
+      }
+    }
+
+    const startedInInlineCode = inlineCodeTicks !== null
+    const scanned = scanInlineCodeLine(line, inlineCodeTicks)
+    inlineCodeTicks = scanned.ticks
+
+    const commentStart = scanned.masked.indexOf('<!--')
     if (
       commentStart !== -1 &&
-      line.indexOf('-->', commentStart + 4) === -1
+      scanned.masked.indexOf('-->', commentStart + 4) === -1
     ) {
       inComment = true
       logical.push({
@@ -941,29 +1064,15 @@ function prepareComponentLines(
       continue
     }
 
-    if (relativeIndent <= 3) {
-      const fenceMatch = FENCE_OPEN_RE.exec(body)
-      if (fenceMatch !== null) {
-        const marker = fenceMatch[1]!
-        fence = { char: marker[0]!, length: marker.length }
-        logical.push({
-          raw: line,
-          body,
-          indent,
-          componentChunks: null,
-        })
-        continue
-      }
-    }
-
     if (
+      !startedInInlineCode &&
       relativeIndent < 4 &&
       COMPONENT_CANDIDATE_RE.test(body)
     ) {
       const consumedRaw = [line]
       let combinedBody = body
       while (
-        needsComponentTagContinuation(combinedBody) &&
+        needsComponentTagContinuation(combinedBody, { skipInlineCode: true }) &&
         i + 1 < rawLines.length
       ) {
         i += 1
@@ -971,7 +1080,7 @@ function prepareComponentLines(
         consumedRaw.push(continuationRaw)
         combinedBody = `${combinedBody} ${continuationRaw.trim()}`
       }
-      if (needsComponentTagContinuation(combinedBody)) {
+      if (needsComponentTagContinuation(combinedBody, { skipInlineCode: true })) {
         diagnostic(
           'MALFORMED_HTML',
           `Unterminated HTML tag near ${JSON.stringify(combinedBody.slice(0, 40))}`,

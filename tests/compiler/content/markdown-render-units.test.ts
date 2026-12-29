@@ -601,6 +601,82 @@ comment -->`),
     ])
   })
 
+
+  it('skips inline and fenced code while preprocessing component-like tags', () => {
+    expect(
+      compileMarkdownToRenderUnits('<Button href="/x">`<Box`</Button>'),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Button',
+        props: { href: '/x' },
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'code', text: '<Box' }],
+          },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '<Button href="/x">`<!DOCTYPE html>`</Button>',
+      ),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Button',
+        props: { href: '/x' },
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'code', text: '<!DOCTYPE html>' }],
+          },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits('`code\n<Box>\ncode`'),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [{ type: 'code', text: 'code <Box> code' }],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '```md\n<Box>\n<!DOCTYPE html>\n```',
+      ),
+    ).toEqual([
+      {
+        type: 'code',
+        language: 'md',
+        content: '<Box>\n<!DOCTYPE html>',
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        '<Notice title="Tip">`<Box` and `<!DOCTYPE>`</Notice>',
+      ),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Notice',
+        props: { title: 'Tip' },
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'code', text: '<Box' },
+              { type: 'text', text: ' and ' },
+              { type: 'code', text: '<!DOCTYPE>' },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
   it('rejects reverse interactive nesting and multiple Button paragraphs', () => {
     expectDiagnostic(
       '[<Button href="/about/">inner</Button>](/news/)',
