@@ -2,9 +2,32 @@ export type ComponentPropSpec =
   | {
       type: 'string'
       required?: boolean
-      values?: readonly string[]
+      nonEmpty?: boolean
     }
   | { type: 'boolean' }
+  | {
+      type: 'enum'
+      values: readonly string[]
+      required?: boolean
+    }
+  | {
+      type: 'asset'
+      required?: boolean
+      nonEmpty?: boolean
+    }
+  | {
+      type: 'link'
+      required?: boolean
+      nonEmpty?: boolean
+    }
+
+export type ComponentPlacement = 'block' | 'inline' | 'both'
+
+export interface ComponentStructureSpec {
+  placement: ComponentPlacement
+  allowedParents?: readonly string[]
+  allowedChildren?: readonly string[]
+}
 
 /**
  * Explicit Markdown component prop contract. Unknown, missing required, or
@@ -15,33 +38,33 @@ export const COMPONENT_PROP_SPECS: Record<
   Record<string, ComponentPropSpec>
 > = {
   Button: {
-    href: { type: 'string' },
+    href: { type: 'link' },
     arrow: { type: 'boolean' },
   },
   ButtonGroup: {
     align: {
-      type: 'string',
+      type: 'enum',
       values: ['left', 'center', 'right', 'stretch'],
     },
   },
   Box: {},
   Notice: {
-    type: { type: 'string', values: ['info', 'warning', 'success'] },
+    type: { type: 'enum', values: ['info', 'warning', 'success'] },
     title: { type: 'string' },
   },
   Accordion: {
-    label: { type: 'string', required: true },
+    label: { type: 'string', required: true, nonEmpty: true },
     open: { type: 'boolean' },
   },
   Divider: {},
   Figure: {
-    src: { type: 'string', required: true },
+    src: { type: 'asset', required: true, nonEmpty: true },
     alt: { type: 'string' },
     caption: { type: 'string' },
   },
   TabView: {},
   TabPanel: {
-    label: { type: 'string', required: true },
+    label: { type: 'string', required: true, nonEmpty: true },
   },
   AlbumTracklist: {
     showArtist: { type: 'boolean' },
@@ -49,11 +72,39 @@ export const COMPONENT_PROP_SPECS: Record<
   },
   AlbumCredit: {},
   GiftItem: {
-    id: { type: 'string', required: true },
+    id: { type: 'string', required: true, nonEmpty: true },
   },
   OnlinePlayer: {
-    type: { type: 'string', required: true },
-    link: { type: 'string', required: true },
+    type: { type: 'string', required: true, nonEmpty: true },
+    link: { type: 'link', required: true, nonEmpty: true },
     label: { type: 'string' },
   },
+}
+
+export const COMPONENT_STRUCTURE_SPECS: Record<
+  string,
+  ComponentStructureSpec
+> = {
+  Button: { placement: 'both', allowedChildren: [] },
+  ButtonGroup: {
+    placement: 'block',
+    allowedChildren: ['Button'],
+  },
+  Box: { placement: 'block' },
+  Notice: { placement: 'block' },
+  Accordion: { placement: 'block' },
+  Divider: { placement: 'both' },
+  Figure: { placement: 'both' },
+  TabView: {
+    placement: 'block',
+    allowedChildren: ['TabPanel'],
+  },
+  TabPanel: {
+    placement: 'block',
+    allowedParents: ['TabView'],
+  },
+  AlbumTracklist: { placement: 'block' },
+  AlbumCredit: { placement: 'block' },
+  GiftItem: { placement: 'block' },
+  OnlinePlayer: { placement: 'block' },
 }

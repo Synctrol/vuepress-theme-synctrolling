@@ -70,6 +70,27 @@ describe('extractMarkdownAssetRefs', () => {
       ),
     ).toEqual(['./assets/封面 图.webp'])
   })
+
+  it('only collects asset-typed component props', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        `<Notice title="assets/missing">Text</Notice>
+
+<Figure src="./assets/ok.png" alt="assets/missing" caption="assets/also-missing" />
+
+<Accordion label="assets/missing">Text</Accordion>`,
+      ),
+    ).toEqual(['./assets/ok.png'])
+  })
+
+  it('ignores component-like examples inside code fences within components', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        '<Box>\n```md\n<Figure src="./assets/no.png" />\n```\n</Box>',
+      ),
+    ).toEqual([])
+  })
+
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {

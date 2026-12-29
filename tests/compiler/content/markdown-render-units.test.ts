@@ -370,4 +370,193 @@ Text with ~~removed~~ markup.`,
       },
     ])
   })
+
+  it('diagnoses malformed HTML constructs instead of recursing forever', () => {
+    expectDiagnostic('<!-- comment', 'MALFORMED_HTML', /Unterminated HTML comment/)
+    expectDiagnostic('<!DOCTYPE html>', 'RAW_HTML_NOT_ALLOWED', /declaration/)
+    expectDiagnostic('<?xml version="1.0"?>', 'RAW_HTML_NOT_ALLOWED', /processing instruction/)
+    expectDiagnostic('<Divider', 'MALFORMED_HTML', /Unterminated HTML tag|Malformed HTML tag/)
+    expectDiagnostic('<Box attr="x>', 'MALFORMED_HTML', /Unterminated HTML tag/)
+  })
+
+  it('respects code, autolink and reference contexts inside components', () => {
+    expect(
+      compileMarkdownToRenderUnits('<Box>\n`<Divider/>`\n</Box>'),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'paragraph',
+            children: [{ type: 'code', text: '<Divider/>' }],
+          },
+        ],
+      },
+    ])
+
+    expect(
+      compileMarkdownToRenderUnits(
+        '<Box>\n```md\n<Figure src="./assets/no.png" />\n```\n</Box>',
+      ),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'code',
+            language: 'md',
+            content: '<Figure src="./assets/no.png" />',
+          },
+        ],
+      },
+    ])
+
+    const autolink = compileMarkdownToRenderUnits(
+      '<Box>\n<https://example.com>\n</Box>',
+    )
+    expect(autolink).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'link',
+                href: 'https://example.com',
+                children: [{ type: 'text', text: 'https://example.com' }],
+              },
+            ],
+          },
+        ],
+      },
+    ])
+
+    const references = compileMarkdownToRenderUnits(
+      `<Box>
+[link][ref]
+
+![image][img]
+</Box>
+
+[ref]: /target/
+[img]: ./assets/pic.png
+`,
+    )
+    expect(references).toEqual([
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'link',
+                href: '/target/',
+                children: [{ type: 'text', text: 'link' }],
+              },
+            ],
+          },
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'image',
+                src: './assets/pic.png',
+                alt: 'image',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
+  it('normalizes kebab-case props and validates schema semantics', () => {
+    expect(
+      compileMarkdownToRenderUnits(
+        '<AlbumTracklist show-artist="false" :show-desc="true" />',
+      ),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'AlbumTracklist',
+        props: { showArtist: false, showDesc: true },
+        children: [],
+      },
+    ])
+    expectDiagnostic(
+      '<Button href="javascript:alert(1)">Click</Button>',
+      'UNSAFE_LINK_URL',
+      /Unsafe/,
+    )
+    expect(compileMarkdownToRenderUnits('[bad](javascript:alert(1))')).toEqual([
+      {
+        type: 'paragraph',
+        children: [{ type: 'text', text: '[bad](javascript:alert(1))' }],
+      },
+    ])
+    expectDiagnostic(
+      '<Figure src="" />',
+      'INVALID_COMPONENT_PROP',
+      /non-empty/,
+    )
+    expectDiagnostic(
+      '<Accordion label="A" label="B">Body</Accordion>',
+      'DUPLICATE_COMPONENT_PROP',
+      /Duplicate prop "label"/,
+    )
+    expectDiagnostic(
+      '<AlbumTracklist showArtist="true" :showArtist="false" />',
+      'DUPLICATE_COMPONENT_PROP',
+      /Duplicate prop "showArtist"/,
+    )
+    expectDiagnostic(
+      '<Notice __proto__="x">Body</Notice>',
+      'INVALID_COMPONENT_PROP',
+      /Invalid prop name/,
+    )
+    expectDiagnostic(
+      '<Notice constructor="x">Body</Notice>',
+      'UNKNOWN_COMPONENT_PROP',
+      /Unknown prop "constructor"/,
+    )
+  })
+
+  it('enforces component placement and child boundaries', () => {
+    expectDiagnostic(
+      'a <Box>b</Box> c',
+      'INVALID_COMPONENT_PLACEMENT',
+      /<Box> must be used as a block/,
+    )
+    expectDiagnostic(
+      '<TabPanel label="Orphan">Body</TabPanel>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /must be placed inside <TabView>/,
+    )
+    expectDiagnostic(
+      '<TabView>\n<Box>Not a panel</Box>\n</TabView>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /does not allow child component <Box>/,
+    )
+    expectDiagnostic(
+      '<ButtonGroup>\n<Box>Bad</Box>\n</ButtonGroup>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /does not allow child component <Box>/,
+    )
+    expect(
+      compileMarkdownToRenderUnits(
+        '<TabView>\n<TabPanel label="One">\n<OnlinePlayer type="audio" link="/media/a.mp3" />\n</TabPanel>\n</TabView>',
+      ),
+    ).toHaveLength(1)
+  })
+
 })

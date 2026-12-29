@@ -8,6 +8,7 @@ import type {
   InlineUnit,
   RenderUnit,
 } from '../../shared/render-unit.js'
+import { COMPONENT_PROP_SPECS } from '../content/component-schema.js'
 import { canonicalAssetRef } from './asset-ref.js'
 
 // Quoted or unquoted: ./ ../ / relatives, plus bare package assets/ refs
@@ -30,14 +31,17 @@ function isPackageAssetTarget(target: string): boolean {
 }
 
 function collectComponentRefs(
+  name: string,
   props: ComponentProps,
   refs: string[],
 ): void {
-  for (const value of Object.values(props)) {
+  const specs = COMPONENT_PROP_SPECS[name]
+  if (specs === undefined) return
+  for (const [key, value] of Object.entries(props)) {
     if (typeof value !== 'string') continue
-    if (!isPackageAssetTarget(value)) continue
-    const target = canonicalAssetRef(value)
-    if (!refs.includes(target)) refs.push(target)
+    const spec = Object.hasOwn(specs, key) ? specs[key] : undefined
+    if (spec?.type !== 'asset') continue
+    addRef(value, refs)
   }
 }
 
@@ -57,7 +61,7 @@ function collectInlineRefs(inline: readonly InlineUnit[], refs: string[]): void 
         collectInlineRefs(unit.children, refs)
         break
       case 'component':
-        collectComponentRefs(unit.props, refs)
+        collectComponentRefs(unit.name, unit.props, refs)
         collectInlineRefs(unit.inlineChildren, refs)
         break
       default:
@@ -95,7 +99,7 @@ function collectRenderUnitRefs(
         }
         break
       case 'component':
-        collectComponentRefs(unit.props, refs)
+        collectComponentRefs(unit.name, unit.props, refs)
         collectRenderUnitRefs(unit.children, refs)
         break
       default:
