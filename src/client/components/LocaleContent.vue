@@ -94,8 +94,11 @@ function renderInline(units: InlineUnit[]): Array<VNode | string> {
 }
 
 function unwrapForButton(children: RenderUnit[]): Array<VNode | string> {
-  if (children.length === 1 && children[0]!.type === 'paragraph') {
-    return renderInline(children[0]!.children) as Array<VNode | string>
+  if (children.length === 0) return []
+  if (children.every((child) => child.type === 'paragraph')) {
+    return children.flatMap((child) =>
+      child.type === 'paragraph' ? renderInline(child.children) : [],
+    )
   }
   return renderBlocks(children)
 }

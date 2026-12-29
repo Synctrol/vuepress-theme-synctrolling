@@ -508,6 +508,7 @@ function createMarkdown() {
       const line = state.src.slice(lineStart, lineEnd)
       const path =
         typeof state.env?.path === 'string' ? state.env.path : undefined
+      if (!/^<\/?[A-Z]/.test(line)) return false
       const chunks = parseComponentTagLine(line, path)
       if (chunks === null) return false
       if (silent) return true
@@ -626,6 +627,13 @@ function parseInlineTokens(
           inlineChildren: [],
         })
       } else {
+        if (frames.length >= MAX_PARSE_DEPTH) {
+          diagnostic(
+            'MARKDOWN_RECURSION_LIMIT',
+            'Markdown component nesting exceeded the maximum depth',
+            path,
+          )
+        }
         frames.push({ kind: 'component', name, props, children: [] })
       }
     }
@@ -741,17 +749,108 @@ function parseInlineTokens(
   return root
 }
 
-const FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})/
+const FENCE_LINE_RE = /^\s*(`{3,}|~{3,})/
+const COMPONENT_CANDIDATE_RE = /^<\/?[A-Z]/
+const COMPONENT_WITH_TEXT_RE = /^<[A-Z]/
 
-function isolateComponentTagLines(
+interface LogicalLine {
+  body: string
+  indent: number
+  componentChunks: NamedTagChunk[] | null
+  parentFrame?: ComponentFrame
+}
+
+interface ComponentFrame {
+  name: string | null
+  openIndent: number
+  childComponentIndents: number[]
+  dedent: number
+}
+
+function countIndent(line: string): { indent: number; body: string } {
+  let indent = 0
+  let index = 0
+  while (index < line.length) {
+    const char = line[index]!
+    if (char === ' ') {
+      indent += 1
+      index += 1
+    } else if (char === '\t') {
+      indent += 4
+      index += 1
+    } else {
+      break
+    }
+  }
+  return { indent, body: line.slice(index) }
+}
+
+function needsComponentTagContinuation(text: string): boolean {
+  let index = 0
+  while (index < text.length) {
+    const lt = text.indexOf('<', index)
+    if (lt === -1) return false
+    if (text.startsWith('<!--', lt)) {
+      const end = text.indexOf('-->', lt + 4)
+      if (end === -1) return false
+      index = end + 3
+      continue
+    }
+    if (!/^<\/?[A-Z]/.test(text.slice(lt))) {
+      index = lt + 1
+      continue
+    }
+    let cursor = lt + 1
+    let quote: '"' | "'" | null = null
+    let closed = false
+    while (cursor < text.length) {
+      const char = text[cursor]!
+      if (quote !== null) {
+        if (char === quote) quote = null
+        cursor += 1
+        continue
+      }
+      if (char === '"' || char === "'") {
+        quote = char
+        cursor += 1
+        continue
+      }
+      if (char === '>') {
+        closed = true
+        break
+      }
+      if (char === '<') break
+      cursor += 1
+    }
+    if (!closed) return true
+    index = cursor + 1
+  }
+  return false
+}
+
+function prepareComponentLines(
   markdown: string,
   path: string | undefined,
 ): string {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
-  const output: string[] = []
+  const rawLines = markdown.replace(/\r\n/g, '\n').split('\n')
+  const logical: LogicalLine[] = []
   let fence: string | null = null
-  for (const line of lines) {
-    const fenceMatch = FENCE_LINE_RE.exec(line)
+  let inComment = false
+  const indentStack: number[] = []
+
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i]!
+    if (!inComment) {
+      const commentStart = line.indexOf('<!--')
+      if (commentStart !== -1 && line.indexOf('-->', commentStart + 4) === -1) {
+        inComment = true
+      }
+    } else if (line.includes('-->')) {
+      inComment = false
+    }
+
+    const { indent, body } = countIndent(line)
+    const fenceMatch = !inComment ? FENCE_LINE_RE.exec(body) : null
     if (fenceMatch !== null) {
       const marker = fenceMatch[1]!
       if (fence === null) {
@@ -759,26 +858,140 @@ function isolateComponentTagLines(
       } else if (
         marker[0] === fence[0] &&
         marker.length >= fence.length &&
-        line.slice(fenceMatch[0].length).trim().length === 0
+        body.slice(fenceMatch[0].length).trim().length === 0
       ) {
         fence = null
       }
-      output.push(line)
+      logical.push({ body, indent, componentChunks: null })
       continue
     }
+
+    const topIndent = indentStack[indentStack.length - 1]
+    const relativeIndent =
+      topIndent === undefined ? indent : indent - topIndent
     if (
       fence === null &&
-      /^ {0,3}</.test(line) &&
-      parseComponentTagLine(line, path) !== null
+      !inComment &&
+      relativeIndent < 4 &&
+      COMPONENT_CANDIDATE_RE.test(body)
     ) {
-      if (output.length > 0 && output[output.length - 1] !== '') {
-        output.push('')
+      let combinedBody = body
+      while (
+        needsComponentTagContinuation(combinedBody) &&
+        i + 1 < rawLines.length
+      ) {
+        i += 1
+        const continuation = rawLines[i]!.trim()
+        combinedBody = `${combinedBody} ${continuation}`
       }
-      output.push(line)
+      if (needsComponentTagContinuation(combinedBody)) {
+        diagnostic(
+          'MALFORMED_HTML',
+          `Unterminated HTML tag near ${JSON.stringify(combinedBody.slice(0, 40))}`,
+          path,
+        )
+      }
+      const componentChunks = parseComponentTagLine(combinedBody, path)
+      logical.push({ body: combinedBody, indent, componentChunks })
+      if (componentChunks !== null) {
+        for (const chunk of componentChunks) {
+          if (chunk.kind === 'open') indentStack.push(indent)
+          else if (chunk.kind === 'close' && indentStack.length > 0) {
+            indentStack.pop()
+          }
+        }
+      }
+      continue
+    }
+
+    logical.push({ body, indent, componentChunks: null })
+  }
+
+  // Build component frames and compute a container-relative dedent for each.
+  const root: ComponentFrame = {
+    name: null,
+    openIndent: 0,
+    childComponentIndents: [],
+    dedent: 0,
+  }
+  const frames: ComponentFrame[] = [root]
+  const stack: ComponentFrame[] = [root]
+  for (const entry of logical) {
+    if (entry.componentChunks === null) {
+      entry.parentFrame = stack[stack.length - 1]
+      continue
+    }
+    let assignedParent = false
+    for (const chunk of entry.componentChunks) {
+      if (chunk.kind === 'open') {
+        const parent = stack[stack.length - 1]!
+        parent.childComponentIndents.push(entry.indent)
+        if (!assignedParent) {
+          entry.parentFrame = parent
+          assignedParent = true
+        }
+        const frame: ComponentFrame = {
+          name: chunk.name,
+          openIndent: entry.indent,
+          childComponentIndents: [],
+          dedent: 0,
+        }
+        frames.push(frame)
+        stack.push(frame)
+      } else if (chunk.kind === 'selfclose') {
+        const parent = stack[stack.length - 1]!
+        parent.childComponentIndents.push(entry.indent)
+        if (!assignedParent) {
+          entry.parentFrame = parent
+          assignedParent = true
+        }
+      } else {
+        const top = stack[stack.length - 1]!
+        if (top !== root && top.name === chunk.name) {
+          stack.pop()
+          entry.parentFrame = stack[stack.length - 1]
+          assignedParent = true
+        } else if (!assignedParent) {
+          entry.parentFrame = top
+          assignedParent = true
+        }
+      }
+    }
+  }
+  for (const frame of frames) {
+    let minChildIndent: number | undefined
+    for (const indent of frame.childComponentIndents) {
+      if (minChildIndent === undefined || indent < minChildIndent) {
+        minChildIndent = indent
+      }
+    }
+    frame.dedent = minChildIndent ?? frame.openIndent
+  }
+
+  const output: string[] = []
+  const pushBlank = () => {
+    if (output.length > 0 && output[output.length - 1] !== '') {
+      output.push('')
+    }
+  }
+  for (const entry of logical) {
+    if (entry.body.trim().length === 0) {
       output.push('')
       continue
     }
-    output.push(line)
+    const dedent = entry.parentFrame?.dedent ?? 0
+    const indent = Math.max(0, entry.indent - dedent)
+    const outLine = `${' '.repeat(indent)}${entry.body}`
+    if (entry.componentChunks !== null) {
+      pushBlank()
+      output.push(outLine)
+      output.push('')
+    } else {
+      output.push(outLine)
+    }
+  }
+  while (output.length > 0 && output[output.length - 1] === '') {
+    output.pop()
   }
   return output.join('\n')
 }
@@ -788,7 +1001,7 @@ export function tokenizeMarkdown(
   markdown: string,
   options: { path?: string } = {},
 ): Token[] {
-  const source = isolateComponentTagLines(markdown, options.path)
+  const source = prepareComponentLines(markdown, options.path)
   const env: Record<string, unknown> = {}
   if (options.path !== undefined) env.path = options.path
   return md.parse(source, env)
@@ -825,6 +1038,13 @@ function validateInlineUnits(
         diagnostic(
           'UNSAFE_LINK_URL',
           `Unsafe or empty link URL "${unit.href}"`,
+          path,
+        )
+      }
+      if (parentComponent === 'Button') {
+        diagnostic(
+          'INVALID_COMPONENT_PLACEMENT',
+          '<Button> content cannot contain links',
           path,
         )
       }
@@ -865,7 +1085,15 @@ function validateBlockUnits(
   units: readonly RenderUnit[],
   parentComponent: string | undefined,
   path: string | undefined,
+  depth = 0,
 ): void {
+  if (depth > MAX_PARSE_DEPTH) {
+    diagnostic(
+      'MARKDOWN_RECURSION_LIMIT',
+      'Markdown component nesting exceeded the maximum depth',
+      path,
+    )
+  }
   for (const unit of units) {
     if (unit.type === 'paragraph' || unit.type === 'heading') {
       const childComponents = validateInlineUnits(
@@ -877,10 +1105,10 @@ function validateBlockUnits(
         validateChildComponents(parentComponent, childComponents, path)
       }
     } else if (unit.type === 'blockquote') {
-      validateBlockUnits(unit.children, parentComponent, path)
+      validateBlockUnits(unit.children, parentComponent, path, depth + 1)
     } else if (unit.type === 'list') {
       for (const item of unit.items) {
-        validateBlockUnits(item, parentComponent, path)
+        validateBlockUnits(item, parentComponent, path, depth + 1)
       }
     } else if (unit.type === 'table') {
       for (const cell of unit.head) {
@@ -893,6 +1121,17 @@ function validateBlockUnits(
       }
     } else if (unit.type === 'component') {
       validateComponentStructure(unit.name, parentComponent, false, path)
+      if (unit.name === 'Button') {
+        for (const child of unit.children) {
+          if (child.type !== 'paragraph') {
+            diagnostic(
+              'INVALID_COMPONENT_PLACEMENT',
+              '<Button> only allows non-interactive inline content',
+              path,
+            )
+          }
+        }
+      }
       const spec = COMPONENT_STRUCTURE_SPECS[unit.name]
       const childComponents: string[] = []
       const nonComponentChildren: RenderUnit[] = []
@@ -929,7 +1168,7 @@ function validateBlockUnits(
           )
         }
       }
-      validateBlockUnits(unit.children, unit.name, path)
+      validateBlockUnits(unit.children, unit.name, path, depth + 1)
     }
   }
 }
@@ -1096,6 +1335,13 @@ function convertTokens(
     if (chunk.kind === 'selfclose') {
       pushUnit({ type: 'component', name, props, children: [] })
     } else {
+      if (frames.length >= MAX_PARSE_DEPTH) {
+        diagnostic(
+          'MARKDOWN_RECURSION_LIMIT',
+          'Markdown component nesting exceeded the maximum depth',
+          path,
+        )
+      }
       frames.push({ kind: 'component', name, props, children: [] })
     }
   }

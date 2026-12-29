@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createSSRApp, h } from 'vue'
+import { Window } from 'happy-dom'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -149,6 +152,62 @@ describe('LocaleContent', () => {
     })
     expect(wrapper.find('a[href^="javascript:"]').exists()).toBe(false)
     expect(wrapper.find('.syn-button').element.tagName).toBe('BUTTON')
+  })
+
+
+  it('renders block roots outside paragraphs and hydrates them without invalid nesting', async () => {
+    const context = makeContext()
+    const body = compileMarkdownToRenderUnits(
+      `Before
+
+<Figure src="/assets/a.webp" caption="A" />
+
+<Divider />
+
+<Button href="/news/">Read **more**</Button>
+
+After Link`,
+    )
+    const app = createSSRApp({
+      render: () => h(LocaleContent, { units: body }),
+    })
+    app.provide(SYNCTROL_CONTEXT_KEY, context)
+    app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+    const html = await renderToString(app)
+    const window = new Window()
+    window.document.body.innerHTML = html
+    const document = window.document
+    expect(document.querySelector('figure')?.closest('p')).toBeNull()
+    expect(document.querySelector('.syn-divider')?.closest('p')).toBeNull()
+    const button = document.querySelector('.syn-button')
+    expect(button?.tagName).toBe('A')
+    expect(button?.querySelector('a')).toBeNull()
+    expect(button?.textContent).toContain('Read more')
+    await window.happyDOM.close()
+  })
+
+  it('renders the README TabView example as players during SSR', async () => {
+    const readme = readFileSync(resolve('README.md'), 'utf8')
+    const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
+      (match) => match[1]!,
+    )
+    const example = blocks.find((block) => block.includes('<TabView>'))!
+    const units = compileMarkdownToRenderUnits(example, {
+      path: '/README-example.md',
+    })
+    const context = makeContext()
+    const app = createSSRApp({
+      render: () => h(LocaleContent, { units }),
+    })
+    app.provide(SYNCTROL_CONTEXT_KEY, context)
+    app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+    const html = await renderToString(app)
+    expect(html).toContain('data-testid="tabview"')
+    expect((html.match(/syn-online-player/g) ?? []).length).toBeGreaterThan(0)
+    expect(html).not.toContain('&lt;OnlinePlayer')
+    expect(html).not.toContain('&lt;TabView')
+    expect(html).toContain('iframe')
+    expect(html).toContain('music.163.com')
   })
 
 })

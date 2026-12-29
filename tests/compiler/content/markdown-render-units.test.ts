@@ -346,6 +346,159 @@ Text with ~~removed~~ markup.`,
     )
   })
 
+
+  it('parses naturally indented component containers and preserves extra code indentation', () => {
+    const units = compileMarkdownToRenderUnits(`<TabView>
+  <TabPanel label="Listen">
+    <OnlinePlayer type="netease" link="https://music.163.com/#/album?id=368479005" />
+  </TabPanel>
+  <TabPanel label="Video">
+    <OnlinePlayer type="youtube" link="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />
+  </TabPanel>
+</TabView>`)
+    expect(units).toHaveLength(1)
+    if (units[0]?.type !== 'component' || units[0].name !== 'TabView') {
+      throw new Error('expected TabView component')
+    }
+    expect(units[0].children).toHaveLength(2)
+    expect(
+      units[0].children.map((child) =>
+        child.type === 'component' ? child.name : child.type,
+      ),
+    ).toEqual(['TabPanel', 'TabPanel'])
+    const players = units[0].children.flatMap((panel) =>
+      panel.type === 'component'
+        ? panel.children.filter(
+            (child) => child.type === 'component' && child.name === 'OnlinePlayer',
+          )
+        : [],
+    )
+    expect(players).toHaveLength(2)
+
+    const mixed = compileMarkdownToRenderUnits(`<Box>
+  text
+
+    <Figure src="./assets/code.png" />
+
+  \`\`\`md
+  <Figure src="./assets/fence.png" />
+  \`\`\`
+</Box>`)
+    expect(mixed).toHaveLength(1)
+    const box = mixed[0]!
+    if (box.type !== 'component' || box.name !== 'Box') {
+      throw new Error('expected Box component')
+    }
+    expect(box.children[0]).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'text', text: 'text' }],
+    })
+    expect(box.children[1]).toEqual({
+      type: 'code',
+      content: '<Figure src="./assets/code.png" />',
+    })
+    expect(box.children[2]).toEqual({
+      type: 'code',
+      language: 'md',
+      content: '<Figure src="./assets/fence.png" />',
+    })
+  })
+
+  it('supports multiline component tags, multiline comments and autolinks', () => {
+    expect(
+      compileMarkdownToRenderUnits(`<Figure
+  src="./assets/a.webp"
+  caption="A"
+/>
+
+<Button
+  href="/releases/">
+Go
+</Button>
+
+<!-- multiline
+<Box>
+comment -->`),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Figure',
+        props: { src: './assets/a.webp', caption: 'A' },
+        children: [],
+      },
+      {
+        type: 'component',
+        name: 'Button',
+        props: { href: '/releases/' },
+        children: [
+          { type: 'paragraph', children: [{ type: 'text', text: 'Go' }] },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits('<user+tag@example.com>\n\n<https://example.com>'),
+    ).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'link',
+            href: 'mailto:user+tag@example.com',
+            children: [{ type: 'text', text: 'user+tag@example.com' }],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'link',
+            href: 'https://example.com',
+            children: [{ type: 'text', text: 'https://example.com' }],
+          },
+        ],
+      },
+    ])
+  })
+
+  it('rejects inline block roots and interactive content inside buttons', () => {
+    expectDiagnostic(
+      'a <Figure src="./assets/a.png" /> b',
+      'INVALID_COMPONENT_PLACEMENT',
+      /must be used as a block component/,
+    )
+    expectDiagnostic(
+      'a <Divider/> b',
+      'INVALID_COMPONENT_PLACEMENT',
+      /must be used as a block component/,
+    )
+    expectDiagnostic(
+      '<Button href="/news/">[Nested](/news/)</Button>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /cannot contain links/,
+    )
+    expectDiagnostic(
+      '<Button href="/news/"><Button href="/about/">Nested</Button></Button>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /only allows non-interactive inline content|does not allow child component <Button>|cannot contain links/,
+    )
+    expectDiagnostic(
+      '<Button href="/news/">\n# Heading\n</Button>',
+      'INVALID_COMPONENT_PLACEMENT',
+      /only allows non-interactive inline content/,
+    )
+    expect(
+      compileMarkdownToRenderUnits(
+        'Go <Button href="/releases/">**browse**</Button> now.',
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('guards very deep component nesting without overflowing the stack', () => {
+    const deep = '<Box>\n'.repeat(3500) + '</Box>\n'.repeat(3500)
+    expectDiagnostic(deep, 'MARKDOWN_RECURSION_LIMIT', /maximum depth/)
+  })
+
   it('rewrites asset props and recursive children', () => {
     const units = compileMarkdownToRenderUnits(
       `![x](./assets/a.webp)\n\n<Figure src="./assets/b.webp" />`,
@@ -580,5 +733,7 @@ Text with ~~removed~~ markup.`,
       }),
     ).not.toBe(first)
   })
+
+
 
 })

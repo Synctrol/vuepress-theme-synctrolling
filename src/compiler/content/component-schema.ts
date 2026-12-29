@@ -93,8 +93,8 @@ export const COMPONENT_STRUCTURE_SPECS: Record<
   Box: { placement: 'block' },
   Notice: { placement: 'block' },
   Accordion: { placement: 'block' },
-  Divider: { placement: 'both' },
-  Figure: { placement: 'both' },
+  Divider: { placement: 'block' },
+  Figure: { placement: 'block' },
   TabView: {
     placement: 'block',
     allowedChildren: ['TabPanel'],
