@@ -10,7 +10,7 @@ import {
   provideContext,
 } from '../helpers/context'
 
-function makeReleaseContext() {
+function makeReleaseContext(logoEffect?: 'none' | 'dark' | 'light') {
   const theme = makeTheme()
   const home = makeHomeData(theme)
   const logoView = {
@@ -18,7 +18,7 @@ function makeReleaseContext() {
     date: '2026-12-26',
     displayTitle: 'Masterpiece',
     logo: '/assets/global/logo.hash.png',
-    logoEffect: 'light' as const,
+    ...(logoEffect === undefined ? {} : { logoEffect }),
     showDraftBadge: false,
     draftLabel: '草稿',
   }
@@ -29,7 +29,7 @@ function makeReleaseContext() {
       date: '2026-12-26',
       palette: theme.palette,
       logo: '/assets/global/logo.hash.png',
-      logoEffect: 'light',
+      ...(logoEffect === undefined ? {} : { logoEffect }),
     },
     locales: {
       zh: { ...home.locales.zh!, view: logoView },
@@ -51,7 +51,7 @@ describe('AlbumBrandSlot', () => {
   it('exposes the configured light logo effect to the brand slot', () => {
     const wrapper = mount(
       AlbumBrandSlot,
-      provideContext(makeReleaseContext()),
+      provideContext(makeReleaseContext('light')),
     )
 
     expect(
@@ -61,6 +61,28 @@ describe('AlbumBrandSlot', () => {
     expect(wrapper.find('.syn-album-brand__logo').attributes('src')).toBe(
       '/assets/global/logo.hash.png',
     )
+  })
+
+  it('defaults omitted logoEffect to none and omits the mobile scrim', () => {
+    const wrapper = mount(
+      AlbumBrandSlot,
+      provideContext(makeReleaseContext()),
+    )
+    expect(
+      wrapper.find('.syn-album-brand').attributes('data-logo-effect'),
+    ).toBe('none')
+    expect(wrapper.find('.syn-album-brand-scrim').exists()).toBe(false)
+  })
+
+  it('exposes dark logo effect with its scrim', () => {
+    const wrapper = mount(
+      AlbumBrandSlot,
+      provideContext(makeReleaseContext('dark')),
+    )
+    expect(
+      wrapper.find('.syn-album-brand').attributes('data-logo-effect'),
+    ).toBe('dark')
+    expect(wrapper.find('.syn-album-brand-scrim').exists()).toBe(true)
   })
 
   it('switches to the site logo after hovering the album logo for 480ms on desktop', async () => {
@@ -76,7 +98,7 @@ describe('AlbumBrandSlot', () => {
     )
     const wrapper = mount(
       AlbumBrandSlot,
-      provideContext(makeReleaseContext()),
+      provideContext(makeReleaseContext('light')),
     )
     const logo = wrapper.find('.syn-album-brand__logo')
 
@@ -119,7 +141,7 @@ describe('AlbumBrandSlot', () => {
     )
     const wrapper = mount(
       AlbumBrandSlot,
-      provideContext(makeReleaseContext()),
+      provideContext(makeReleaseContext('light')),
     )
     await wrapper.find('.syn-album-brand__logo').trigger('pointerenter')
     await vi.advanceTimersByTimeAsync(1500)

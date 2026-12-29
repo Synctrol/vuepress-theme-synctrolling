@@ -254,9 +254,12 @@
   text-align: right;
   line-height: 1;
   white-space: nowrap;
-  filter: drop-shadow(0 2px 10px rgba(var(--base-rgb), 0.55));
   transition: filter 0.38s ease;
   animation: syn-brand-in 0.42s ease 0.12s both;
+}
+
+.syn-album-brand[data-logo-effect='dark'] {
+  filter: drop-shadow(0 2px 10px rgba(var(--base-rgb), 0.55));
 }
 
 .syn-album-brand__logo,
@@ -296,7 +299,7 @@
 }
 
 @media (min-width: 901px) {
-  .syn-album-brand.is-scrolled {
+  .syn-album-brand.is-scrolled[data-logo-effect='dark'] {
     filter:
       drop-shadow(0 4px 10px rgba(var(--base-rgb), 0.92))
       drop-shadow(0 12px 26px rgba(var(--base-rgb), 0.78))

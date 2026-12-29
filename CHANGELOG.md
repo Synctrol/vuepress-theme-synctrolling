@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- 调整专辑 `logoEffect`：原 `none` 重命名为 `dark`（保留深色 Logo 阴影与移动端顶部遮罩，不改变 navbar 明暗度）；新增无 Logo 阴影、无移动端顶部遮罩且不改变 navbar 的 `none` 模式并作为默认值；`light` 保持浅色辉光与提亮导航/遮罩。
 - 仓库 `README.md` 精简为内部使用声明与 `INSTRUCTION.md` 入口；完整安装、配置、部署与内容模型说明迁移到 `INSTRUCTION.md`；移除 `docs/` 目录与其中的原型/历史设计文档。
 
 ## [0.4.0] - 2026-12-29

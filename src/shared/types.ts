@@ -98,7 +98,7 @@ export interface DiscoveredPackage {
 
 export type LocalePath = string
 
-export type LogoEffect = 'none' | 'light'
+export type LogoEffect = 'none' | 'dark' | 'light'
 
 export interface ContentManifestBase {
   type: ContentType
@@ -121,7 +121,7 @@ export interface ReleaseManifest extends ContentManifestBase {
   hint?: Multilanguage
   /** Optional album logo image; falls back to the localized title. */
   logo?: string
-  /** Optional light backing for dark album logos. */
+  /** Optional album logo treatment: none (no shadow/scrim), dark (dark shadow + dark mobile scrim), light (light glow + lighter navbar/scrim). */
   logoEffect?: LogoEffect
   /** Required album four-color palette. */
   palette: Palette4

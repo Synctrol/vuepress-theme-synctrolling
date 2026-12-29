@@ -5,6 +5,7 @@ artwork: ./assets/cover.webp
 cover: ./assets/cover.webp
 backdrop: ./assets/cover.webp
 logo: ./assets/logo.png
+logoEffect: dark
 hint:
   zh: '2026.12.26 · 专辑'
   en: '2026.12.26 · Album'

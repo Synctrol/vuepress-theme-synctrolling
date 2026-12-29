@@ -257,7 +257,7 @@ function parseOptionalHint(
   return { ...(value as Record<string, string>) }
 }
 
-const LOGO_EFFECT_VALUES = ['none', 'light'] as const
+const LOGO_EFFECT_VALUES = ['none', 'dark', 'light'] as const
 
 function parseOptionalLogoEffect(
   value: unknown,
@@ -270,7 +270,7 @@ function parseOptionalLogoEffect(
   ) {
     invalid(
       'INVALID_LOGO_EFFECT',
-      'logoEffect must be "none" or "light"',
+      'logoEffect must be "none", "dark", or "light"',
       path,
     )
   }

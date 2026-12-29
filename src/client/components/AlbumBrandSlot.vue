@@ -112,6 +112,7 @@ watch(
 <template>
   <template v-if="brand">
     <div
+      v-if="brand.logoEffect !== 'none'"
       class="syn-album-brand-scrim"
       :class="{ 'is-scrolled': scrolled }"
       aria-hidden="true"

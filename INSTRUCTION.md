@@ -689,7 +689,7 @@ tags:
 | `path` | string | 可选 | 单字符串共享路径覆盖 |
 | `hint` | Multilanguage | 可选 | 专辑页顶部辅助提示（不重复标题） |
 | `logo` | string | 可选 | 专辑 Logo 图片；缺省回退当前语言标题 |
-| `logoEffect` | `'none' \| 'light'` | 默认 `none` | `light` 为深色 Logo 增加浅色辉光并提亮侧幕/移动端顶栏遮罩 |
+| `logoEffect` | `'none' \| 'dark' \| 'light'` | 默认 `none` | `none`：无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗；`dark`：深色 Logo 阴影（滚动加强）与移动端深色顶部遮罩，不改变 navbar 明暗；`light`：浅色辉光、提亮侧幕/移动端顶栏并使用浅色顶部遮罩 |
 | `backdrop` | string | 可选 | 专辑背景媒体（视频/GIF/图片）；缺省回退 `artwork` |
 | `palette` | Palette4 | **必填** | 专辑四色，完整 `base/surface/accent/highlight` 且为合法 hex |
 
@@ -997,7 +997,7 @@ content/
 这一节帮助 AI/维护者判断哪些属于固定主题行为，不应尝试用配置改变：
 
 - **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航与可配置页脚），左侧全幅舞台；移动端顶栏 + 全屏抽屉（底部同样渲染页脚）。页脚默认包含社交图标、分割线与语言标签，来源为 `content/footer/<locale>.md`（见 4.8）。无旧顶栏/底栏/音效/音乐/主题切换按钮。
-- **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect: light` 时加深色 Logo 浅色辉光并提亮侧幕/移动端顶栏遮罩；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
+- **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect` 三态：`none`（默认，无阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影与移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光、提亮侧幕/移动端顶栏并使用浅色遮罩）；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
 - **首页四模块**：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格 + 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（首页 Markdown 正文）。
 - **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
 - **SEO 与订阅**：每页 canonical、Open Graph、所有配置语言的 `hreflang` 与 `og:locale:alternate`（同一 URL）、JSON-LD；草稿/回退页标 `noindex`；`sitemap.xml` 为索引，`sitemap.{locale}.xml` 与 `rss.{locale}.xml` 按语言输出；RSS 只收录非草稿且未回退的 news/release。
@@ -1050,7 +1050,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 | `INVALID_PALETTE` | release 缺少完整四色或 hex 不合法 |
 | `INVALID_DATE` / `INVALID_DATE_ORDER` | 日期必须是真实 `YYYY-MM-DD`，`updated` 不能早于 `date` |
 | `INVALID_BACKDROP` | `backdrop` 不是支持扩展名的媒体路径 |
-| `INVALID_LOGO_EFFECT` | `logoEffect` 只允许 `none` / `light` |
+| `INVALID_LOGO_EFFECT` | `logoEffect` 只允许 `none` / `dark` / `light` |
 | `INVALID_HINT` | `hint` 不是字符串或缺少 `mainLocale` 的 locale map |
 | `MISSING_FOOTER_MAIN_LOCALE` / `INVALID_FOOTER` | `content/footer/` 存在其他语言 Markdown 但缺少 `mainLocale.md`；或 `content/footer` 不是目录/无法读取 |
 | `INVALID_PATH` / `UNROUTABLE_SEGMENT` / `HOME_PATH_REMAP` | `path` 必须 `/xxx/` 形式（非根）、不含 query/hash；slug/路由段含禁用字符或以 `_` 开头；Home 不能改路径 |
@@ -1070,6 +1070,6 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 3. 提供全局 `palette`（四色 hex）、`brand`（3 个资产）、`background.src`（受支持媒体扩展名）、完整 `seo`。
 4. `content/` 下恰好一个 Home；`content/definitions.yml` 存在且声明所有 news tags；如需配置导航页脚，准备 `content/footer/<locale>.md`（包含主语言）并用 `<SocialLinks />`、`<Divider />`、`<LanguageSwitcher />` 组合。
 5. 每个内容包有 `content.yml` 与至少主语言 `{mainLocale}.md`；frontmatter 只有 `title` / `description` / `draft`。
-6. Release 有 `date` 与完整 `palette`；图片/背景使用包内 `./assets/...`；需要暗色 Logo 时设置 `logoEffect: light`。
+6. Release 有 `date` 与完整 `palette`；图片/背景使用包内 `./assets/...`；`logoEffect` 默认 `none`（无阴影/无遮罩/不改 navbar），需要深色阴影用 `dark`，需要浅色辉光用 `light`。
 7. 组件只用第 5 节白名单与合法属性/嵌套；不要在 Markdown 写原始 HTML 标签。
 8. 构建后检查 `dist/`：`index.html`、`404.html`、`assets/`、`sitemap.xml`、`sitemap.{locale}.xml`、`rss.{locale}.xml`、`synctrol-csp.json`。

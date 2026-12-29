@@ -123,7 +123,10 @@ const isAlbum = computed(
   () =>
     data.value?.contentType === 'release' && data.value.album !== undefined,
 )
-const logoEffect = computed(() => data.value?.album?.logoEffect)
+const logoEffect = computed(() => {
+  if (!isAlbum.value) return undefined
+  return data.value?.album?.logoEffect ?? 'none'
+})
 
 const context: SynctrolClientContext = {
   theme,
@@ -194,7 +197,7 @@ onBeforeUnmount(() => {
   <div
     class="syn-app"
     :data-album="isAlbum ? 'true' : 'false'"
-    :data-logo-effect="logoEffect === 'light' ? 'light' : undefined"
+    :data-logo-effect="logoEffect"
     :data-content="data?.contentType ?? 'not-found'"
     :lang="lang"
   >

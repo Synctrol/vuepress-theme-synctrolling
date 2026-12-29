@@ -133,6 +133,23 @@ ${palette}
     expectDiagnostic(invalid, 'INVALID_PALETTE', /palette\.accent/)
   })
 
+  it('accepts none, dark and light logoEffect values and rejects unknown ones', () => {
+    for (const effect of ['none', 'dark', 'light']) {
+      const fixture = writeManifest(
+        `type: release\ndate: 2026-01-01\nlogoEffect: ${effect}\n${palette}`,
+      )
+      const parsed = parseContentManifest(fixture.path, fixture.dir, 'zh')
+      expect(parsed.type).toBe('release')
+      if (parsed.type === 'release') {
+        expect(parsed.logoEffect).toBe(effect)
+      }
+    }
+    const invalid = writeManifest(
+      `type: release\ndate: 2026-01-01\nlogoEffect: bright\n${palette}`,
+    )
+    expectDiagnostic(invalid, 'INVALID_LOGO_EFFECT', /logoEffect/)
+  })
+
   it('rejects unsupported backdrop media and empty asset strings', () => {
     const badBackdrop = writeManifest(
       `type: release\ndate: 2026-01-01\nbackdrop: ./assets/file.txt\n${palette}`,
@@ -145,7 +162,7 @@ ${palette}
     expectDiagnostic(badLogo, 'INVALID_LOGO', /logo/)
 
     const badLogoEffect = writeManifest(
-      `type: release\ndate: 2026-01-01\nlogoEffect: dark\n${palette}`,
+      `type: release\ndate: 2026-01-01\nlogoEffect: bright\n${palette}`,
     )
     expectDiagnostic(
       badLogoEffect,
