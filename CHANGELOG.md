@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
 ### Changed
 
 - 专辑 Logo 容器与 Logo 尺寸规则：桌面端容器高 `110px`、`top: 60px`，社团 Logo `128×128px`；移动端容器保持 `100px` 高；两端 Logo 均等比填充容器可用空间、靠右并垂直居中。
