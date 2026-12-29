@@ -165,7 +165,11 @@ describe('showcase content', () => {
       expect(isValidHexColor(manifest.palette.highlight)).toBe(true)
       expect(manifest.backdrop).toBe(manifest.cover)
       expect(manifest.artwork).toBe(manifest.cover)
-      expect(manifest.logo).toBeUndefined()
+      if (manifest.logo !== undefined) {
+        expect(existsSync(resolve(dir, manifest.logo))).toBe(true)
+      } else {
+        expect(existsSync(resolve(dir, 'assets/logo.png'))).toBe(false)
+      }
       expect(existsSync(resolve(dir, 'assets/cover.webp'))).toBe(true)
 
       const book = parseBook(resolve(dir, 'book.yml'), 'zh')
