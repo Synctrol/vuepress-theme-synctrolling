@@ -988,6 +988,71 @@ comment -->`),
     ])
   })
 
+
+  it('keeps standalone and lazy setext-like lines inside inline code', () => {
+    const inlinePlayer =
+      '<OnlinePlayer type="audio" link="./assets/example.mp3" />'
+    const expectInlineCode = (units: ReturnType<typeof compileMarkdownToRenderUnits>): void => {
+      const json = JSON.stringify(units)
+      expect(json).not.toContain('"name":"OnlinePlayer"')
+      expect(json).toContain('"type":"code"')
+      expect(json).toContain('<OnlinePlayer')
+      expect(json).toContain('start')
+      expect(json).toContain('end')
+    }
+
+    for (const marker of ['--', '=', '==', '===']) {
+      expectInlineCode(
+        compileMarkdownToRenderUnits(
+          `${marker}\n    \`start\n${inlinePlayer}\nend\``,
+        ),
+      )
+    }
+
+    for (const marker of ['--', '=', '==', '===', '====', ' ===']) {
+      expectInlineCode(
+        compileMarkdownToRenderUnits(
+          `- item \`start\n${marker}\n${inlinePlayer}\nend\``,
+        ),
+      )
+    }
+    expectInlineCode(
+      compileMarkdownToRenderUnits(
+        `1. item \`start\n  ===\n${inlinePlayer}\nend\``,
+      ),
+    )
+
+    for (const marker of ['--', '=', '==', '===', '====', ' ===', '  ===', '   ===']) {
+      expectInlineCode(
+        compileMarkdownToRenderUnits(
+          `> quote \`start\n${marker}\n${inlinePlayer}\nend\``,
+        ),
+      )
+    }
+
+    for (const body of [
+      `> > quote \`start\n> x\n${inlinePlayer}\nend\``,
+      `> > quote \`start\nx\n${inlinePlayer}\nend\``,
+    ]) {
+      expectInlineCode(compileMarkdownToRenderUnits(body))
+    }
+
+    const alignedList = compileMarkdownToRenderUnits(
+      `- item \`start\n  ===\n${inlinePlayer}\nend\``,
+    )
+    expect(JSON.stringify(alignedList)).toContain('"type":"heading"')
+    expect(JSON.stringify(alignedList)).toContain('"name":"OnlinePlayer"')
+    const alignedQuote = compileMarkdownToRenderUnits(
+      `> quote \`start\n> ===\n${inlinePlayer}\nend\``,
+    )
+    expect(JSON.stringify(alignedQuote)).toContain('"type":"heading"')
+    expect(JSON.stringify(alignedQuote)).toContain('"name":"OnlinePlayer"')
+    const nestedBoundary = compileMarkdownToRenderUnits(
+      `> > quote \`start\n> > > ${inlinePlayer}\nend\``,
+    )
+    expect(JSON.stringify(nestedBoundary)).toContain('"name":"OnlinePlayer"')
+  })
+
   it('keeps setext heading backticks out of following components', () => {
     expect(
       compileMarkdownToRenderUnits(
