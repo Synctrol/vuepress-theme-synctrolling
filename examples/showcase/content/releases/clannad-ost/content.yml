@@ -4,6 +4,7 @@ date: 2004-08-13
 artwork: ./assets/cover.webp
 cover: ./assets/cover.webp
 backdrop: ./assets/cover.webp
+logo: ./assets/logo.png
 hint:
   zh: '2004.08.13 · 专辑'
   en: '2004.08.13 · Album'

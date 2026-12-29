@@ -4,6 +4,7 @@ date: 2021-03-31
 artwork: ./assets/cover.webp
 cover: ./assets/cover.webp
 backdrop: ./assets/cover.webp
+logo: ./assets/logo.png
 hint:
   zh: '2021.03.31 · 专辑'
   en: '2021.03.31 · Album'
