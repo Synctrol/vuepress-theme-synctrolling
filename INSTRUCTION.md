@@ -969,7 +969,7 @@ gift:
 - **草稿标记**：`showDrafts: true` 时草稿页面/卡片显示本地化 `draft` 文案。
 - **404**：生成 `404.html`，使用当前主题壳层与返回首页文案。
 - **内容语言切换**：初始语言优先级「`synctrol:locale` 本地保存 → 浏览器语言匹配 → `mainLocale`」；切换不刷新、不改 URL，同步更新 `<html lang>`、标题、description、OG、JSON-LD、正文与组件。
-- **测试站点与原型**：`docs/prototypes/index.html`、`prototype.html`、`component-library.html` 为视觉参考；`examples/showcase/` 是完整测试站点（含 CDCat 抓取内容，CC BY-SA 4.0）。
+- **测试站点**：`examples/showcase/` 是完整测试站点（含 CDCat 抓取内容，CC BY-SA 4.0）。
 
 ## 7. 常用指令
 

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- 仓库 `README.md` 精简为内部使用声明与 `INSTRUCTION.md` 入口；完整安装、配置、部署与内容模型说明迁移到 `INSTRUCTION.md`；移除 `docs/` 目录与其中的原型/历史设计文档。
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

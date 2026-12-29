@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/synctrol-logo.png" alt="Synctrol" width="360" />
+  <img src="synctrol-logo.png" alt="Synctrol" width="360" />
 </p>
 
 # vuepress-theme-synctrolling

@@ -131,7 +131,6 @@ describe('INSTRUCTION theme documentation', () => {
       'npm run build:showcase',
       'npm run test:showcase',
       'scripts/scrape-cdcat.mjs',
-      'docs/prototypes/index.html',
       'examples/showcase/',
     ]) {
       expect(instruction, term).toContain(term)

@@ -7,8 +7,8 @@ const readme = readFileSync(resolve('README.md'), 'utf8')
 describe('consumer README', () => {
   it('is a minimal internal-use notice with the Synctrol logo', () => {
     expect(readme).toContain('# vuepress-theme-synctrolling')
-    expect(readme).toMatch(/<img[^>]+src="docs\/synctrol-logo\.png"[^>]+alt="Synctrol"/)
-    expect(existsSync(resolve('docs/synctrol-logo.png'))).toBe(true)
+    expect(readme).toMatch(/<img[^>]+src="synctrol-logo\.png"[^>]+alt="Synctrol"/)
+    expect(existsSync(resolve('synctrol-logo.png'))).toBe(true)
     expect(readme).toContain('内部使用')
     expect(readme).toContain('技术支持')
     expect(readme).toContain('Issue')
