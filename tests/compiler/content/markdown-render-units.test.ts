@@ -677,6 +677,60 @@ comment -->`),
     ])
   })
 
+
+  it('does not let unpaired backticks in earlier blocks hide later components', () => {
+    expect(
+      compileMarkdownToRenderUnits('    const tick = "`";\n\n<Box>\n  <Notice>\n    <Button href="./assets/only.pdf">Download</Button>\n  </Notice>\n</Box>\n\n<TabView>\n  <TabPanel label="MySample">\n    <OnlinePlayer type="audio" link="./assets/take.mp3" />\n  </TabPanel>\n</TabView>'),
+    ).toEqual([
+      { type: 'code', content: 'const tick = "`";' },
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'Notice',
+            props: {},
+            children: [
+              {
+                type: 'component',
+                name: 'Button',
+                props: { href: './assets/only.pdf' },
+                children: [
+                  {
+                    type: 'paragraph',
+                    children: [{ type: 'text', text: 'Download' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'component',
+        name: 'TabView',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'TabPanel',
+            props: { label: 'MySample' },
+            children: [
+              {
+                type: 'component',
+                name: 'OnlinePlayer',
+                props: { type: 'audio', link: './assets/take.mp3' },
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
   it('rejects reverse interactive nesting and multiple Button paragraphs', () => {
     expectDiagnostic(
       '[<Button href="/about/">inner</Button>](/news/)',

@@ -189,6 +189,88 @@ try {
       pluginContent,
     )
   }
+  // Unpaired backticks in earlier blocks must not hide later components or
+  // package assets during a real Vite build.
+  const e01Site = createSite()
+  const e01AboutDir = join(e01Site, 'content/pages/about')
+  mkdirSync(join(e01AboutDir, 'assets'), { recursive: true })
+  writeFileSync(join(e01AboutDir, 'assets/only.pdf'), 'e01-pdf')
+  writeFileSync(join(e01AboutDir, 'assets/take.mp3'), 'e01-mp3')
+  const readmeSource = readFileSync(join(root, 'README.md'), 'utf8')
+  const readmeExample = [...readmeSource.matchAll(/```md\n([\s\S]*?)```/g)]
+    .map((match) => match[1])
+    .find((block) => block.includes('<TabView>'))
+  assert.ok(readmeExample, 'README TabView example must exist')
+  const e01Prefixes = [
+    '    const tick = "`";',
+    'A lone ` backtick in a normal paragraph.',
+    '<!-- comment with ` backtick -->',
+    '<!-- multiline comment\nwith ` backtick\n-->',
+    '<Notice title="Title with ` backtick">Prefix notice</Notice>',
+    'Escaped \\` backtick stays literal.',
+    '```ts\nconst tick = "`";\n```',
+  ]
+  const e01Suffix = `${readmeExample}
+
+<Box>
+  <Notice>
+    <Button href="./assets/only.pdf">Download</Button>
+  </Notice>
+</Box>
+
+<TabView>
+  <TabPanel label="MySample">
+    <OnlinePlayer type="audio" link="./assets/take.mp3" />
+  </TabPanel>
+</TabView>`
+  const e01AboutPath = join(e01AboutDir, 'zh.md')
+  const e01Body = e01Prefixes
+    .map((prefix) => `${prefix}\n\n${e01Suffix}`)
+    .join('\n\n')
+  writeFileSync(
+    e01AboutPath,
+    `${readFileSync(e01AboutPath, 'utf8').trim()}\n\n${e01Body}\n`,
+  )
+  buildSite(e01Site)
+  const e01Dist = join(e01Site, '.vuepress/dist')
+  const e01Html = readFileSync(join(e01Dist, 'about/index.html'), 'utf8')
+  assert.equal(
+    (e01Html.match(/class="syn-online-player"/g) ?? []).length,
+    e01Prefixes.length * 3,
+    'every prefix must keep README players and the package audio player',
+  )
+  assert.equal(
+    (e01Html.match(/class="syn-button"/g) ?? []).length,
+    e01Prefixes.length,
+    'every prefix must keep the nested package PDF Button',
+  )
+  assert.doesNotMatch(
+    e01Html,
+    /&lt;(?:TabView|TabPanel|OnlinePlayer|Button|Box|Notice)/,
+  )
+  const e01PdfPath = /\/assets\/content\/page\/about\/(only\.[0-9a-f]{8}\.pdf)/.exec(
+    e01Html,
+  )?.[1]
+  const e01Mp3Path = /\/assets\/content\/page\/about\/(take\.[0-9a-f]{8}\.mp3)/.exec(
+    e01Html,
+  )?.[1]
+  assert.ok(e01PdfPath, 'hashed PDF URL must appear in HTML')
+  assert.ok(e01Mp3Path, 'hashed MP3 URL must appear in HTML')
+  assert.equal(
+    existsSync(join(e01Dist, 'assets/content/page/about', e01PdfPath)),
+    true,
+  )
+  assert.equal(
+    existsSync(join(e01Dist, 'assets/content/page/about', e01Mp3Path)),
+    true,
+  )
+  const e01Csp = JSON.parse(
+    readFileSync(join(e01Dist, 'synctrol-csp.json'), 'utf8'),
+  )
+  assert.ok(e01Csp['frame-src'].includes('https://music.163.com'))
+  assert.ok(e01Csp['frame-src'].includes('https://www.youtube.com'))
+  assert.ok(e01Csp['media-src'].includes("'self'"))
+
   // Public mirror symlinks at any ancestor must fail with a clear diagnostic
   // instead of silently republishing an external stale cover.
   for (const [level, expectedLink] of [

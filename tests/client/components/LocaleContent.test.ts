@@ -219,6 +219,44 @@ After Link`,
     expect(html).not.toContain('&lt;Notice')
   })
 
+
+  it('renders README players and nested Button after unpaired backtick prefixes during SSR', async () => {
+    const readme = readFileSync(resolve('README.md'), 'utf8')
+    const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(
+      (match) => match[1]!,
+    )
+    const example = blocks.find((block) => block.includes('<TabView>'))!
+    const prefixes = [
+      '    const tick = "`";',
+      'A lone ` backtick in a normal paragraph.',
+      '<!-- comment with ` backtick -->',
+      '<!-- multiline comment\nwith ` backtick\n-->',
+      '<Notice title="Title with ` backtick">Prefix notice</Notice>',
+      'Escaped \\` backtick stays literal.',
+      '```ts\nconst tick = "`";\n```',
+    ]
+    for (const prefix of prefixes) {
+      const units = compileMarkdownToRenderUnits(`${prefix}\n\n${example}\n\n<Box>\n  <Notice>\n    <Button href="./assets/only.pdf">Download</Button>\n  </Notice>\n</Box>\n\n<TabView>\n  <TabPanel label="MySample">\n    <OnlinePlayer type="audio" link="./assets/take.mp3" />\n  </TabPanel>\n</TabView>`, {
+        path: '/SSR-E01.md',
+      })
+      const context = makeContext()
+      const app = createSSRApp({
+        render: () => h(LocaleContent, { units }),
+      })
+      app.provide(SYNCTROL_CONTEXT_KEY, context)
+      app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+      const html = await renderToString(app)
+      expect(html).toContain('data-testid="tabview"')
+      expect((html.match(/class="syn-online-player"/g) ?? []).length).toBe(3)
+      expect(html).toContain('class="syn-button"')
+      expect(html).toContain('Download')
+      expect(html).not.toContain('&lt;TabView')
+      expect(html).not.toContain('&lt;TabPanel')
+      expect(html).not.toContain('&lt;OnlinePlayer')
+      expect(html).not.toContain('&lt;Button')
+    }
+  })
+
   it('renders the README TabView example as players during SSR', async () => {
     const readme = readFileSync(resolve('README.md'), 'utf8')
     const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(

@@ -146,6 +146,35 @@ describe('extractMarkdownAssetRefs', () => {
     ).toEqual([])
   })
 
+
+  it('collects assets after unpaired backticks in separate Markdown blocks', () => {
+    const prefixes = [
+      '    const tick = "`";',
+      'A lone ` backtick in a normal paragraph.',
+      '<!-- comment with ` backtick -->',
+      '<!-- multiline comment\nwith ` backtick\n-->',
+      '<Notice title="Title with ` backtick">Prefix notice</Notice>',
+      'Escaped \\` backtick stays literal.',
+      '```ts\nconst tick = "`";\n```',
+    ]
+    const suffix = `<Box>
+  <Notice>
+    <Button href="./assets/only.pdf">Download</Button>
+  </Notice>
+</Box>
+
+<TabView>
+  <TabPanel label="MySample">
+    <OnlinePlayer type="audio" link="./assets/take.mp3" />
+  </TabPanel>
+</TabView>`
+    for (const prefix of prefixes) {
+      expect(
+        extractMarkdownAssetRefs(`${prefix}\n\n${suffix}`),
+      ).toEqual(['./assets/only.pdf', './assets/take.mp3'])
+    }
+  })
+
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {

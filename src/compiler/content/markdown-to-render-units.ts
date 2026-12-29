@@ -109,44 +109,125 @@ function findClosingBacktickRun(
   return null
 }
 
+interface InlineCodeScanResult {
+  ticks: number | null
+  opensCommentBlock: boolean
+}
+
+function isTagStartAt(line: string, index: number): boolean {
+  if (line[index] !== '<') return false
+  const next = line[index + 1]
+  if (next === undefined) return false
+  if (next === '/' || next === '!' || next === '?') {
+    return /[A-Za-z]/.test(line[index + 2] ?? '')
+  }
+  return /[A-Za-z]/.test(next)
+}
+
 function scanInlineCodeLine(
   line: string,
   openTicks: number | null,
-): { masked: string; ticks: number | null } {
-  const chars = line.split('')
-  const mask = (start: number, end: number): void => {
-    for (let cursor = start; cursor < end; cursor += 1) chars[cursor] = ' '
-  }
+  options: { canContinueAcrossLines: (ticks: number) => boolean },
+): InlineCodeScanResult {
   let index = 0
   let ticks = openTicks
   if (ticks !== null) {
     const close = findClosingBacktickRun(line, 0, ticks)
     if (close === null) {
-      mask(0, line.length)
-      return { masked: chars.join(''), ticks }
+      return { ticks, opensCommentBlock: false }
     }
-    mask(0, close.end)
     index = close.end
     ticks = null
   }
   while (index < line.length) {
-    const start = line.indexOf('`', index)
-    if (start === -1) break
-    if (isEscapedBacktick(line, start)) {
-      index = start + 1
+    const char = line[index]!
+    if (char === '`') {
+      if (isEscapedBacktick(line, index)) {
+        index += 1
+        continue
+      }
+      const run = backtickRunLength(line, index)
+      const close = findClosingBacktickRun(line, index + run, run)
+      if (close !== null) {
+        index = close.end
+        continue
+      }
+      if (options.canContinueAcrossLines(run)) {
+        return { ticks: run, opensCommentBlock: false }
+      }
+      index += run
       continue
     }
-    const run = backtickRunLength(line, start)
-    const close = findClosingBacktickRun(line, start + run, run)
-    if (close === null) {
-      mask(start, line.length)
-      ticks = run
-      break
+    if (line.startsWith('<!--', index)) {
+      const end = line.indexOf('-->', index + 4)
+      if (end === -1) {
+        return { ticks: null, opensCommentBlock: true }
+      }
+      index = end + 3
+      continue
     }
-    mask(start, close.end)
-    index = close.end
+    if (char === '<' && isTagStartAt(line, index)) {
+      let cursor = index + 1
+      let quote: '"' | "'" | null = null
+      let closed = false
+      while (cursor < line.length) {
+        const current = line[cursor]!
+        if (quote !== null) {
+          if (current === quote) quote = null
+          cursor += 1
+          continue
+        }
+        if (current === '"' || current === "'") {
+          quote = current
+          cursor += 1
+          continue
+        }
+        if (current === '>') {
+          closed = true
+          cursor += 1
+          break
+        }
+        cursor += 1
+      }
+      index = closed ? cursor : line.length
+      continue
+    }
+    index += 1
   }
-  return { masked: chars.join(''), ticks }
+  return { ticks, opensCommentBlock: false }
+}
+
+function isInlineCodeBlockBoundary(
+  line: string,
+  relativeIndent: number,
+): boolean {
+  if (line.trim().length === 0) return true
+  if (relativeIndent > 3) return false
+  if (FENCE_OPEN_RE.exec(line.trimStart()) !== null) return true
+  const trimmed = line.trimStart()
+  if (trimmed.startsWith('<!--')) return true
+  if (/^#{1,6}(?:[ \t]|$)/.test(trimmed)) return true
+  if (/^>/.test(trimmed)) return true
+  if (/^(?:[-*+]\s+|\d+[.)]\s+)/.test(trimmed)) return true
+  if (/^(?:[-*_][ \t]*){3,}$/.test(trimmed)) return true
+  return false
+}
+
+function hasClosingBacktickBeforeBlockEnd(
+  rawLines: readonly string[],
+  fromIndex: number,
+  ticks: number,
+  topIndent: number | undefined,
+): boolean {
+  for (let index = fromIndex; index < rawLines.length; index += 1) {
+    const line = rawLines[index]!
+    const { indent } = countIndent(line)
+    const relativeIndent =
+      topIndent === undefined ? indent : indent - topIndent
+    if (isInlineCodeBlockBoundary(line, relativeIndent)) return false
+    if (findClosingBacktickRun(line, 0, ticks) !== null) return true
+  }
+  return false
 }
 
 function splitHtmlChunks(
@@ -1045,16 +1126,35 @@ function prepareComponentLines(
       }
     }
 
+    if (line.trim().length === 0) {
+      inlineCodeTicks = null
+      logical.push({
+        raw: line,
+        body,
+        indent,
+        componentChunks: null,
+      })
+      continue
+    }
+
     const startedInInlineCode = inlineCodeTicks !== null
-    const scanned = scanInlineCodeLine(line, inlineCodeTicks)
+    const scanned: InlineCodeScanResult =
+      inlineCodeTicks === null && relativeIndent >= 4
+        ? { ticks: null, opensCommentBlock: false }
+        : scanInlineCodeLine(line, inlineCodeTicks, {
+            canContinueAcrossLines: (ticks) =>
+              hasClosingBacktickBeforeBlockEnd(
+                rawLines,
+                i + 1,
+                ticks,
+                topIndent,
+              ),
+          })
     inlineCodeTicks = scanned.ticks
 
-    const commentStart = scanned.masked.indexOf('<!--')
-    if (
-      commentStart !== -1 &&
-      scanned.masked.indexOf('-->', commentStart + 4) === -1
-    ) {
+    if (scanned.opensCommentBlock) {
       inComment = true
+      inlineCodeTicks = null
       logical.push({
         raw: line,
         body,
