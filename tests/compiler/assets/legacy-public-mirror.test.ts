@@ -263,4 +263,64 @@ describe('legacy public content mirror migration', () => {
     expect(existsSync(outsideCandidate.path)).toBe(true)
   })
 
+
+  it('reports public mirror symlinks at every ancestor and inside the migrated tree', () => {
+    const cases = [
+      { level: 'assets', expected: '/assets' },
+      { level: 'content', expected: '/assets/content' },
+      { level: 'release', expected: '/assets/content/release' },
+      { level: 'removed', expected: '/assets/content/release/removed' },
+    ] as const
+    for (const item of cases) {
+      const publicDir = mkdtempSync(join(tmpdir(), 'synctrol-public-link-'))
+      const externalDir = mkdtempSync(join(tmpdir(), 'synctrol-external-link-'))
+      const content = `legacy-${item.level}`
+      const hash = hashFileContents(Buffer.from(content))
+      const coverName = `cover.${hash}.webp`
+      const externalCover = join(
+        externalDir,
+        item.level === 'removed' ? '' : item.level === 'release' ? 'release' : item.level === 'content' ? 'content' : 'assets',
+        ...(item.level === 'removed'
+          ? []
+          : item.level === 'release'
+            ? ['removed']
+            : item.level === 'content'
+              ? ['release', 'removed']
+              : ['content', 'release', 'removed']),
+        coverName,
+      )
+      writeFile(externalCover, content)
+
+      if (item.level === 'assets') {
+        symlinkSync(join(externalDir, 'assets'), join(publicDir, 'assets'))
+      } else if (item.level === 'content') {
+        mkdirSync(join(publicDir, 'assets'), { recursive: true })
+        symlinkSync(
+          join(externalDir, 'content'),
+          join(publicDir, 'assets', 'content'),
+        )
+      } else if (item.level === 'release') {
+        mkdirSync(join(publicDir, 'assets', 'content'), { recursive: true })
+        symlinkSync(
+          join(externalDir, 'release'),
+          join(publicDir, 'assets', 'content', 'release'),
+        )
+      } else {
+        mkdirSync(join(publicDir, 'assets', 'content', 'release'), {
+          recursive: true,
+        })
+        symlinkSync(
+          join(externalDir, 'removed'),
+          join(publicDir, 'assets', 'content', 'release', 'removed'),
+        )
+      }
+
+      const inspection = inspectLegacyPublicMirror(publicDir, [])
+      expect(inspection.unsafeLinks).toContain(item.expected)
+      expect(inspection.stale).toEqual([])
+      expect(inspection.staleCandidates).toEqual([])
+      expect(existsSync(externalCover)).toBe(true)
+    }
+  })
+
 })

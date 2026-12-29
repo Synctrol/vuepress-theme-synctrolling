@@ -127,6 +127,11 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         app.dir.public(),
         assetManifest.assets.map((asset) => asset.assetPath),
       )
+      if (legacyMirror.unsafeLinks.length > 0) {
+        throw new Error(
+          `[vuepress-theme-synctrolling] cannot safely inspect legacy public mirror because symlinks were found at: ${legacyMirror.unsafeLinks.join(', ')}. Replace these symlinks with real files or remove the legacy .vuepress/public/assets/content mirror before building.`,
+        )
+      }
       if (legacyMirror.stale.length > 0) {
         console.warn(
           `[vuepress-theme-synctrolling] legacy .vuepress/public mirror candidates detected; these verified stale files will be excluded from output: ${legacyMirror.stale.join(', ')}. Review and remove only these files from .vuepress/public/assets/content after upgrading.`,

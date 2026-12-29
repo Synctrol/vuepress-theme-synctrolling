@@ -76,11 +76,15 @@ function createSite({ base = '/', addBrochure = false } = {}) {
   return work
 }
 
-function buildSite(work) {
-  const result = spawnSync(process.execPath, [vuepressCli, 'build', work], {
+function spawnBuildSite(work) {
+  return spawnSync(process.execPath, [vuepressCli, 'build', work], {
     cwd: root,
     encoding: 'utf8',
   })
+}
+
+function buildSite(work) {
+  const result = spawnBuildSite(work)
   if (result.status !== 0) {
     throw new Error(`vuepress build failed:\n${result.stdout}\n${result.stderr}`)
   }
@@ -185,6 +189,78 @@ try {
       pluginContent,
     )
   }
+  // Public mirror symlinks at any ancestor must fail with a clear diagnostic
+  // instead of silently republishing an external stale cover.
+  for (const [level, expectedLink] of [
+    ['assets', '/assets'],
+    ['content', '/assets/content'],
+    ['release', '/assets/content/release'],
+    ['removed', '/assets/content/release/removed'],
+  ]) {
+    const symlinkSite = createSite()
+    const publicRoot = join(symlinkSite, '.vuepress/public')
+    const externalRoot = mkdtempSync(join(tmpdir(), 'synctrol-public-link-'))
+    workDirs.push(externalRoot)
+    const hash = createHash('sha256').update('symlink-mirror').digest('hex').slice(0, 8)
+    const coverName = `cover.${hash}.webp`
+    const relativeCover =
+      level === 'removed'
+        ? coverName
+        : level === 'release'
+          ? `release/removed/${coverName}`
+          : level === 'content'
+            ? `content/release/removed/${coverName}`
+            : `assets/content/release/removed/${coverName}`
+    const externalSource = join(externalRoot, relativeCover)
+    mkdirSync(join(externalSource, '..'), { recursive: true })
+    writeFileSync(externalSource, 'symlink-mirror')
+
+    if (level === 'assets') {
+      rmSync(join(publicRoot, 'assets'), { recursive: true, force: true })
+      symlinkSync(join(externalRoot, 'assets'), join(publicRoot, 'assets'), 'dir')
+    } else if (level === 'content') {
+      symlinkSync(
+        join(externalRoot, 'content'),
+        join(publicRoot, 'assets/content'),
+        'dir',
+      )
+    } else if (level === 'release') {
+      mkdirSync(join(publicRoot, 'assets/content'), { recursive: true })
+      symlinkSync(
+        join(externalRoot, 'release'),
+        join(publicRoot, 'assets/content/release'),
+        'dir',
+      )
+    } else {
+      mkdirSync(join(publicRoot, 'assets/content/release'), { recursive: true })
+      symlinkSync(
+        join(externalRoot, 'removed'),
+        join(publicRoot, 'assets/content/release/removed'),
+        'dir',
+      )
+    }
+
+    const result = spawnBuildSite(symlinkSite)
+    assert.notEqual(result.status, 0, `symlink at ${level} must fail the build`)
+    const output = `${result.stdout}\n${result.stderr}`
+    assert.ok(
+      output.includes(`symlinks were found at: ${expectedLink}.`),
+      `expected clear symlink diagnostic for ${level}, got:\n${output}`,
+    )
+    assert.equal(
+      existsSync(
+        join(
+          symlinkSite,
+          '.vuepress/dist/assets/content/release/removed',
+          coverName,
+        ),
+      ),
+      false,
+      'stale cover from symlinked public mirror must not be published',
+    )
+    assert.equal(existsSync(externalSource), true, 'public source must be preserved')
+  }
+
   console.log('test-edge-builds: ok')
 } finally {
   for (const dir of workDirs) rmSync(dir, { recursive: true, force: true })

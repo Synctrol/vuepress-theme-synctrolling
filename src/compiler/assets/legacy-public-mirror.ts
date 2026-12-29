@@ -117,6 +117,44 @@ export interface LegacyPublicMirrorInspection {
   stale: string[]
   unverified: string[]
   staleCandidates: LegacyMirrorCandidate[]
+  unsafeLinks: string[]
+}
+
+function walkMirrorDirectory(
+  directory: string,
+  publicDir: string,
+  files: string[],
+  unsafeLinks: string[],
+): void {
+  let stat
+  try {
+    stat = lstatSync(directory)
+  } catch {
+    return
+  }
+  if (stat.isSymbolicLink()) {
+    unsafeLinks.push(`/${toPosix(relative(publicDir, directory))}`)
+    return
+  }
+  if (!stat.isDirectory()) return
+  for (const name of readdirSync(directory)) {
+    const full = join(directory, name)
+    let childStat
+    try {
+      childStat = lstatSync(full)
+    } catch {
+      continue
+    }
+    if (childStat.isSymbolicLink()) {
+      unsafeLinks.push(`/${toPosix(relative(publicDir, full))}`)
+      continue
+    }
+    if (childStat.isDirectory()) {
+      walkMirrorDirectory(full, publicDir, files, unsafeLinks)
+    } else if (childStat.isFile()) {
+      files.push(full)
+    }
+  }
 }
 
 export function inspectLegacyPublicMirror(
@@ -126,11 +164,49 @@ export function inspectLegacyPublicMirror(
   const current = new Set(
     [...currentAssetPaths].map((path) => path.replace(/^\/+/, '')),
   )
-  const contentDir = join(publicDir, 'assets', 'content')
+  const unsafeLinks: string[] = []
+  let contentDir: string | null = publicDir
+  for (const segment of ['', 'assets', 'content']) {
+    if (segment !== '') contentDir = join(contentDir!, segment)
+    if (!existsSync(contentDir!)) {
+      contentDir = null
+      break
+    }
+    let stat
+    try {
+      stat = lstatSync(contentDir!)
+    } catch {
+      contentDir = null
+      break
+    }
+    if (stat.isSymbolicLink()) {
+      unsafeLinks.push(
+        segment === ''
+          ? '/'
+          : `/${toPosix(relative(publicDir, contentDir!))}`,
+      )
+      contentDir = null
+      break
+    }
+    if (!stat.isDirectory()) {
+      contentDir = null
+      break
+    }
+  }
+  if (contentDir === null) {
+    return {
+      stale: [],
+      unverified: [],
+      staleCandidates: [],
+      unsafeLinks: unsafeLinks.sort(),
+    }
+  }
+  const files: string[] = []
+  walkMirrorDirectory(contentDir, publicDir, files, unsafeLinks)
   const stale: string[] = []
   const unverified: string[] = []
   const staleCandidates: LegacyMirrorCandidate[] = []
-  for (const file of walkRegularFiles(contentDir)) {
+  for (const file of files) {
     const classification = classifyMirrorFile(publicDir, file, current)
     const rel = `/${toPosix(relative(publicDir, file))}`
     if (classification.status === 'stale') {
@@ -146,7 +222,8 @@ export function inspectLegacyPublicMirror(
   stale.sort()
   unverified.sort()
   staleCandidates.sort((left, right) => left.path.localeCompare(right.path))
-  return { stale, unverified, staleCandidates }
+  unsafeLinks.sort()
+  return { stale, unverified, staleCandidates, unsafeLinks }
 }
 
 export function detectStaleLegacyPublicMirrorFiles(
