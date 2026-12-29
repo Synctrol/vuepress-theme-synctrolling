@@ -6,6 +6,7 @@ import type {
   CompileAssetsOptions,
   ResolvedAsset,
 } from '../../shared/asset-types.js'
+import { canonicalAssetRef } from './asset-ref.js'
 import { buildContentAssetPath, contentAssetKey } from './content-path.js'
 import {
   buildAssetAbsoluteUrl,
@@ -65,7 +66,10 @@ function resolveContentAssetFile(input: {
   siteUrl: string
   publicDir: string
 }): ResolvedAsset {
-  const sourcePath = resolveSafePath(input.resolveRoot, input.relativeRef)
+  const sourcePath = resolveSafePath(
+    input.resolveRoot,
+    canonicalAssetRef(input.relativeRef),
+  )
   assertNotVuepressPublic(sourcePath, input.publicDir)
   const buffer = readFileSync(sourcePath)
   const contentHash = hashFileContents(buffer)
@@ -96,20 +100,6 @@ function writeAsset(destDir: string, asset: ResolvedAsset): void {
   copyFileSync(asset.sourcePath, outputPath)
 }
 
-/**
- * Content assets appear as static `src` attributes in compiled page
- * templates; the bundler resolves absolute `/assets/...` URLs against the
- * public dir at build time, so mirror content assets there as well.
- * Global and theme assets are only referenced through runtime bindings
- * or metadata and never need the public copy.
- */
-function mirrorContentAsset(publicDir: string, asset: ResolvedAsset): void {
-  if (asset.kind !== 'content') return
-  const outputPath = join(publicDir, asset.assetPath.replace(/^\//, ''))
-  mkdirSync(dirname(outputPath), { recursive: true })
-  copyFileSync(asset.sourcePath, outputPath)
-}
-
 export function compileAssets(
   options: CompileAssetsOptions,
 ): AssetManifest {
@@ -125,18 +115,18 @@ export function compileAssets(
     seenSources.add(asset.sourcePath)
     registry.register(asset)
     writeAsset(options.destDir, asset)
-    mirrorContentAsset(publicDir, asset)
     return asset
   }
 
   for (const pkg of options.packages) {
     const identity = packageIdentity(pkg)
+    const packageRoot = realpathSync(pkg.packageDir)
     const declared = new Set<string>(pkg.declaredPaths)
 
     for (const ref of declared) {
       const resolved = resolveContentAssetFile({
-        resolveRoot: pkg.packageDir,
-        packageDir: pkg.packageDir,
+        resolveRoot: packageRoot,
+        packageDir: packageRoot,
         type: pkg.type,
         slug: pkg.slug,
         relativeRef: ref,
@@ -147,7 +137,7 @@ export function compileAssets(
       const unique = registerUnique(resolved)
       registry.registerContent(identity, ref, unique)
       const key = contentAssetKey(
-        relative(pkg.packageDir, unique.sourcePath).replace(/\\/g, '/'),
+        relative(packageRoot, unique.sourcePath).replace(/\\/g, '/'),
       )
       registry.registerContent(identity, `./assets/${key}`, unique)
     }
@@ -155,10 +145,12 @@ export function compileAssets(
     for (const markdown of pkg.localeMarkdown) {
       assertNoRawHtmlRelativeAssets(markdown.body, markdown.filePath)
       const markdownRoot = dirname(markdown.filePath)
-      for (const ref of extractMarkdownAssetRefs(markdown.body)) {
+      for (const ref of extractMarkdownAssetRefs(markdown.body, {
+        path: markdown.filePath,
+      })) {
         const resolved = resolveContentAssetFile({
           resolveRoot: markdownRoot,
-          packageDir: pkg.packageDir,
+          packageDir: packageRoot,
           type: pkg.type,
           slug: pkg.slug,
           relativeRef: ref,
@@ -169,7 +161,7 @@ export function compileAssets(
         const unique = registerUnique(resolved)
         registry.registerContent(identity, ref, unique)
         const key = contentAssetKey(
-          relative(pkg.packageDir, unique.sourcePath).replace(/\\/g, '/'),
+          relative(packageRoot, unique.sourcePath).replace(/\\/g, '/'),
         )
         registry.registerContent(identity, `./assets/${key}`, unique)
       }

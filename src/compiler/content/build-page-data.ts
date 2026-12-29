@@ -45,6 +45,7 @@ import type {
   Multilanguage,
   RouteContentPackage,
 } from '../../shared/types.js'
+import { canonicalAssetRef } from '../assets/asset-ref.js'
 import {
   compileMarkdownToRenderUnits,
   rewriteRenderUnitAssets,
@@ -101,8 +102,18 @@ function resolveContentRef(
 ): string | undefined {
   if (ref === undefined) return undefined
   const map = manifest.contentPublicPaths[identity] ?? {}
-  const normalized = ref.startsWith('./') ? ref : `./${ref}`
-  return map[ref] ?? map[normalized] ?? (ref.startsWith('/') ? ref : undefined)
+  const canonical = canonicalAssetRef(ref)
+  const withoutDot = canonical.startsWith('./')
+    ? canonical.slice(2)
+    : canonical
+  const withDot = `./${withoutDot}`
+  return (
+    map[ref] ??
+    map[canonical] ??
+    map[withoutDot] ??
+    map[withDot] ??
+    (ref.startsWith('/') ? ref : undefined)
+  )
 }
 
 interface ResolvedReleaseAssets {

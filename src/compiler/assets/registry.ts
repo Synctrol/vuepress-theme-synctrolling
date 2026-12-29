@@ -1,7 +1,19 @@
 import type { ResolvedAsset } from '../../shared/asset-types.js'
+import { canonicalAssetRef } from './asset-ref.js'
 
 function normalizeRef(ref: string): string {
-  return ref.replace(/^\.\//, '').replace(/\\/g, '/')
+  return canonicalAssetRef(ref).replace(/^\.\//, '')
+}
+
+function aliasesForRef(ref: string): string[] {
+  const canonical = canonicalAssetRef(ref)
+  const aliases = new Set<string>()
+  for (const value of [ref, canonical]) {
+    const normalized = normalizeRef(value)
+    aliases.add(normalized)
+    aliases.add(`./${normalized}`)
+  }
+  return [...aliases]
 }
 
 export class AssetRegistry {
@@ -24,16 +36,16 @@ export class AssetRegistry {
       map = new Map()
       this.contentMaps.set(packageIdentity, map)
     }
-    const key = normalizeRef(relativeRef)
-    map.set(key, asset.publicPath)
-    map.set(`./${key}`, asset.publicPath)
+    for (const key of aliasesForRef(relativeRef)) {
+      map.set(key, asset.publicPath)
+    }
   }
 
   registerGlobal(relativeRef: string, asset: ResolvedAsset): void {
     this.register(asset)
-    const key = normalizeRef(relativeRef)
-    this.globalMap.set(key, asset.publicPath)
-    this.globalMap.set(`./${key}`, asset.publicPath)
+    for (const key of aliasesForRef(relativeRef)) {
+      this.globalMap.set(key, asset.publicPath)
+    }
   }
 
   getBySource(sourcePath: string): ResolvedAsset | undefined {
@@ -46,11 +58,11 @@ export class AssetRegistry {
   ): string | undefined {
     const map = this.contentMaps.get(packageIdentity)
     if (!map) return undefined
-    return (
-      map.get(relativeRef) ??
-      map.get(normalizeRef(relativeRef)) ??
-      map.get(`./${normalizeRef(relativeRef)}`)
-    )
+    for (const key of aliasesForRef(relativeRef)) {
+      const found = map.get(key)
+      if (found !== undefined) return found
+    }
+    return undefined
   }
 
   toManifest(): {

@@ -1,11 +1,14 @@
 import { fail } from '../diagnostics.js'
-
-const MARKDOWN_LINK_RE =
-  /!?\[(?:[^\]]*)\]\((?<target><[^>]+>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/g
-
-// Asset refs passed as component props, e.g. <Figure src="./assets/x.png" />
-const COMPONENT_ASSET_PROP_RE =
-  /<[A-Z][\w]*(?:\s+[^>]*?)?\s[\w-]+\s*=\s*"(?<prop>(?:\.\.?\/|assets\/)[^"]*)"/g
+import {
+  compileMarkdownToRenderUnits,
+  tokenizeMarkdown,
+} from '../content/markdown-to-render-units.js'
+import type {
+  ComponentProps,
+  InlineUnit,
+  RenderUnit,
+} from '../../shared/render-unit.js'
+import { canonicalAssetRef } from './asset-ref.js'
 
 // Quoted or unquoted: ./ ../ / relatives, plus bare package assets/ refs
 const RAW_HTML_RELATIVE_ATTR_RE =
@@ -14,38 +17,100 @@ const RAW_HTML_RELATIVE_ATTR_RE =
 // PascalCase Vue component tags (Button, ButtonGroup, ...) are not raw
 // HTML; their props may carry root-absolute hrefs. Strip tag lines before
 // scanning so component props never trip the raw-HTML asset guard.
-const VUE_COMPONENT_TAG_RE = /<\/?[A-Z][\w]*(?:\s+[^>]*)?>/g
-
-function normalizeTarget(raw: string): string {
-  const trimmed = raw.trim()
-  if (trimmed.startsWith('<') && trimmed.endsWith('>')) {
-    return trimmed.slice(1, -1).trim()
-  }
-  return trimmed
-}
+const VUE_COMPONENT_TAG_RE =
+  /<\/?[A-Z][\w]*(?:\s+(?:"[^"]*"|'[^']*'|[^>"'])*)?\s*\/?>/g
 
 /** Only package asset paths enter the content pipeline. */
 function isPackageAssetTarget(target: string): boolean {
   if (!target) return false
-  const normalized = target.replace(/\\/g, '/')
+  const normalized = target.trim().replace(/\\/g, '/')
   return (
     normalized.startsWith('./assets/') || normalized.startsWith('assets/')
   )
 }
 
-export function extractMarkdownAssetRefs(body: string): string[] {
+function collectComponentRefs(
+  props: ComponentProps,
+  refs: string[],
+): void {
+  for (const value of Object.values(props)) {
+    if (typeof value !== 'string') continue
+    if (!isPackageAssetTarget(value)) continue
+    const target = canonicalAssetRef(value)
+    if (!refs.includes(target)) refs.push(target)
+  }
+}
+
+function collectInlineRefs(inline: readonly InlineUnit[], refs: string[]): void {
+  for (const unit of inline) {
+    switch (unit.type) {
+      case 'image':
+        addRef(unit.src, refs)
+        break
+      case 'link':
+        addRef(unit.href, refs)
+        collectInlineRefs(unit.children, refs)
+        break
+      case 'emphasis':
+      case 'strong':
+      case 'strikethrough':
+        collectInlineRefs(unit.children, refs)
+        break
+      case 'component':
+        collectComponentRefs(unit.props, refs)
+        collectInlineRefs(unit.inlineChildren, refs)
+        break
+      default:
+        break
+    }
+  }
+}
+
+function addRef(raw: string, refs: string[]): void {
+  if (!isPackageAssetTarget(raw)) return
+  const target = canonicalAssetRef(raw)
+  if (!refs.includes(target)) refs.push(target)
+}
+
+function collectRenderUnitRefs(
+  units: readonly RenderUnit[],
+  refs: string[],
+): void {
+  for (const unit of units) {
+    switch (unit.type) {
+      case 'paragraph':
+      case 'heading':
+        collectInlineRefs(unit.children, refs)
+        break
+      case 'blockquote':
+        collectRenderUnitRefs(unit.children, refs)
+        break
+      case 'list':
+        for (const item of unit.items) collectRenderUnitRefs(item, refs)
+        break
+      case 'table':
+        for (const cell of unit.head) collectInlineRefs(cell, refs)
+        for (const row of unit.rows) {
+          for (const cell of row) collectInlineRefs(cell, refs)
+        }
+        break
+      case 'component':
+        collectComponentRefs(unit.props, refs)
+        collectRenderUnitRefs(unit.children, refs)
+        break
+      default:
+        break
+    }
+  }
+}
+
+export function extractMarkdownAssetRefs(
+  body: string,
+  options: { path?: string } = {},
+): string[] {
+  const units = compileMarkdownToRenderUnits(body, options)
   const refs: string[] = []
-  for (const match of body.matchAll(MARKDOWN_LINK_RE)) {
-    const target = normalizeTarget(match.groups?.target ?? '')
-    if (!isPackageAssetTarget(target)) continue
-    if (!refs.includes(target)) refs.push(target)
-  }
-  // Asset refs passed as PascalCase component props (e.g. cover="...")
-  for (const match of body.matchAll(COMPONENT_ASSET_PROP_RE)) {
-    const target = match.groups?.prop ?? ''
-    if (!isPackageAssetTarget(target)) continue
-    if (!refs.includes(target)) refs.push(target)
-  }
+  collectRenderUnitRefs(units, refs)
   return refs
 }
 
@@ -53,16 +118,29 @@ export function assertNoRawHtmlRelativeAssets(
   body: string,
   markdownPath: string,
 ): void {
-  const withoutComponentTags = body.replace(VUE_COMPONENT_TAG_RE, '')
-  RAW_HTML_RELATIVE_ATTR_RE.lastIndex = 0
-  const match = RAW_HTML_RELATIVE_ATTR_RE.exec(withoutComponentTags)
-  if (!match) return
-  const value =
-    match.groups?.quoted ?? match.groups?.unquoted ?? match[2] ?? match[3] ?? ''
-  fail({
-    severity: 'error',
-    code: 'ASSET_RAW_HTML_RELATIVE',
-    message: `Raw HTML relative asset attributes are not allowed (${value}). Use Markdown image/link syntax so assets enter the package pipeline.`,
-    path: markdownPath,
-  })
+  const tokens = tokenizeMarkdown(body)
+  const rawHtml: string[] = []
+  for (const token of tokens) {
+    if (token.type === 'html_block') {
+      rawHtml.push(token.content)
+    } else if (token.type === 'inline') {
+      for (const child of token.children ?? []) {
+        if (child.type === 'html_inline') rawHtml.push(child.content)
+      }
+    }
+  }
+  for (const fragment of rawHtml) {
+    const withoutComponentTags = fragment.replace(VUE_COMPONENT_TAG_RE, '')
+    RAW_HTML_RELATIVE_ATTR_RE.lastIndex = 0
+    const match = RAW_HTML_RELATIVE_ATTR_RE.exec(withoutComponentTags)
+    if (!match) continue
+    const value =
+      match.groups?.quoted ?? match.groups?.unquoted ?? match[2] ?? match[3] ?? ''
+    fail({
+      severity: 'error',
+      code: 'ASSET_RAW_HTML_RELATIVE',
+      message: `Raw HTML relative asset attributes are not allowed (${value}). Use Markdown image/link syntax so assets enter the package pipeline.`,
+      path: markdownPath,
+    })
+  }
 }

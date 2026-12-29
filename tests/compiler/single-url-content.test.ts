@@ -48,9 +48,13 @@ function makeSite(): {
   )
 
   write(join(content, 'home', 'content.yml'), 'type: home\n')
+  writeBytes(
+    join(content, 'home', 'assets', '\u5c01\u9762 \u56fe.webp'),
+    Buffer.from('home-cover'),
+  )
   write(
     join(content, 'home', 'zh.md'),
-    `---\ntitle: \u540c\u6b65\u63a7\u5236\ndescription: \u4e2d\u6587\u9996\u9875\n---\n\n\u5173\u4e8e\u6211\u4eec\u7684\u6b63\u6587\u3002\n\n<Button href="/releases/">\u67e5\u770b\u4f5c\u54c1</Button>\n`,
+    `---\ntitle: \u540c\u6b65\u63a7\u5236\ndescription: \u4e2d\u6587\u9996\u9875\n---\n\n\u5173\u4e8e\u6211\u4eec\u7684\u6b63\u6587\u3002\n\n![\u5c01\u9762](<./assets/\u5c01\u9762 \u56fe.webp>)\n\n<Button href="/releases/">\u67e5\u770b\u4f5c\u54c1</Button>\n`,
   )
   write(
     join(content, 'home', 'en.md'),
@@ -245,6 +249,18 @@ describe('single-URL localized compiler pipeline', () => {
     expect(zhHome.body[0]).toEqual({
       type: 'paragraph',
       children: [{ type: 'text', text: '关于我们的正文。' }],
+    })
+    expect(zhHome.body[1]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'image',
+          src: expect.stringMatching(
+            /^\/assets\/content\/home\/%E5%B0%81%E9%9D%A2%20%E5%9B%BE\.[0-9a-f]{8}\.webp$/,
+          ),
+          alt: '封面',
+        },
+      ],
     })
     const enHome = home.locales.en!
     expect(enHome.title).toBe('Synctrol')

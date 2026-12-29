@@ -1,4 +1,13 @@
-import { existsSync, readdirSync, readFileSync, mkdtempSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -93,6 +102,104 @@ describe('compileAssets', () => {
       ),
     ).toBe(false)
     expect(existsSync(join(destDir, 'CNAME'))).toBe(false)
+  })
+
+  it('does not mirror content assets into .vuepress/public', () => {
+    const work = mkdtempSync(join(tmpdir(), 'synctrol-assets-mirror-'))
+    const configDir = join(work, '.vuepress')
+    cpSync(join(fixtureRoot, '.vuepress'), configDir, { recursive: true })
+    rmSync(join(configDir, 'public', 'assets'), {
+      recursive: true,
+      force: true,
+    })
+    const destDir = join(work, 'dist')
+    const manifest = compileAssets({
+      packages: packages(),
+      themeOptions: themeOptions(),
+      configDir,
+      themeAssetsRoot: join(fixtureRoot, 'theme-assets'),
+      themeAssetPaths: ['./grid.svg'],
+      base: '/',
+      destDir,
+    })
+    expect(existsSync(join(configDir, 'public', 'assets'))).toBe(false)
+    for (const asset of manifest.assets.filter(
+      (item) => item.kind === 'content',
+    )) {
+      expect(existsSync(join(destDir, asset.assetPath.slice(1)))).toBe(true)
+    }
+  })
+
+  it('handles percent-encoded and Unicode asset refs consistently', () => {
+    const work = mkdtempSync(join(tmpdir(), 'synctrol-assets-unicode-'))
+    const packageDir = join(work, 'home')
+    mkdirSync(join(packageDir, 'assets'), { recursive: true })
+    writeFileSync(join(packageDir, 'assets', '封面 图.webp'), 'cover')
+    const destDir = join(work, 'dist')
+    const manifest = compileAssets({
+      packages: [
+        {
+          packageDir,
+          type: 'home',
+          slug: null,
+          declaredPaths: [],
+          localeMarkdown: [
+            {
+              filePath: join(packageDir, 'zh.md'),
+              body: [
+                '![封面](./assets/封面 图.webp)',
+                '',
+                "<Figure src='./assets/封面 图.webp' caption=\"Cover\" />",
+              ].join('\n'),
+            },
+          ],
+        },
+      ],
+      themeOptions: themeOptions({
+        seo: {
+          name: 'Synctrol',
+          description: 'd',
+          defaultImage: '/images/og.png',
+          organization: { name: 'Synctrol', logo: '/images/logo.png' },
+          collections: {
+            release: { title: 'R', description: 'r' },
+            news: { title: 'N', description: 'n' },
+          },
+        },
+        socialLinks: { items: [] },
+        brand: {
+          logo: '/images/logo.svg',
+          mobileLogo: '/images/mobile-logo.svg',
+          textBrand: '/images/text-brand.png',
+        },
+        background: { src: '/media/yoku.mp4' },
+        release: {
+          urlSegment: 'releases',
+          index: { enabled: true, pagination: 12 },
+        },
+      }),
+      configDir: join(fixtureRoot, '.vuepress'),
+      themeAssetsRoot: join(fixtureRoot, 'theme-assets'),
+      themeAssetPaths: [],
+      base: '/docs/',
+      destDir,
+    })
+    const publicPath =
+      manifest.contentPublicPaths.home['./assets/封面 图.webp']
+    expect(publicPath).toMatch(
+      /^\/docs\/assets\/content\/home\/%E5%B0%81%E9%9D%A2%20%E5%9B%BE\.[0-9a-f]{8}\.webp$/,
+    )
+    expect(
+      manifest.contentPublicPaths.home['assets/封面 图.webp'],
+    ).toBe(publicPath)
+    const asset = manifest.assets.find((item) =>
+      item.sourcePath.endsWith('封面 图.webp'),
+    )
+    expect(asset).toBeDefined()
+    expect(asset?.publicPath).toBe(publicPath)
+    expect(asset?.absoluteUrl).toMatch(/^https:\/\/synctrol\.com\/docs\//)
+    expect(asset?.absoluteUrl).toContain('%E5%B0%81%E9%9D%A2%20%E5%9B%BE')
+    expect(existsSync(join(destDir, asset!.assetPath.slice(1)))).toBe(true)
   })
 
   it('does not hash root-absolute global option refs', () => {

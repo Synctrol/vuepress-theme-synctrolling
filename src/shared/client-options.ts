@@ -62,25 +62,35 @@ function copyNavigation(
   }
 }
 
+type ResolveGlobalAssetRef = (ref: string) => string
+
 function copySocialLinks(
   socialLinks: SocialLinksOptions,
+  resolveGlobalAssetRef: ResolveGlobalAssetRef,
 ): SocialLinksOptions {
   return {
     items: socialLinks.items.map((item) => ({
       label: copyMultilanguage(item.label),
-      icon: item.icon,
+      icon: resolveGlobalAssetRef(item.icon),
       url: item.url,
     })),
   }
 }
 
-function copyRelease(release: ReleaseOptions): ReleaseOptions {
+function copyRelease(
+  release: ReleaseOptions,
+  resolveGlobalAssetRef: ResolveGlobalAssetRef,
+): ReleaseOptions {
   return {
     urlSegment: release.urlSegment,
     index: { ...release.index },
     ...(release.artworkPlaceholder === undefined
       ? {}
-      : { artworkPlaceholder: release.artworkPlaceholder }),
+      : {
+          artworkPlaceholder: resolveGlobalAssetRef(
+            release.artworkPlaceholder,
+          ),
+        }),
   }
 }
 
@@ -98,9 +108,10 @@ function copyNews(news: NewsOptions): NewsOptions {
 
 function copyBackground(
   background: MediaBackgroundConfig,
+  resolveGlobalAssetRef: ResolveGlobalAssetRef,
 ): MediaBackgroundConfig {
   return {
-    src: background.src,
+    src: resolveGlobalAssetRef(background.src),
     ...(background.credits === undefined
       ? {}
       : { credits: copyMultilanguage(background.credits) }),
@@ -165,7 +176,17 @@ function assertJsonSafe(
 
 export function toClientThemeOptions(
   resolved: ResolvedSynctrolThemeOptions,
+  globalPublicPaths: Record<string, string> = {},
 ): ClientSynctrolThemeOptions {
+  const resolveGlobalAssetRef: ResolveGlobalAssetRef = (ref) => {
+    const normalized = ref.replace(/^\.\//, '')
+    return (
+      globalPublicPaths[ref] ??
+      globalPublicPaths[normalized] ??
+      globalPublicPaths[`./${normalized}`] ??
+      ref
+    )
+  }
   const clientOptions: ClientSynctrolThemeOptions = {
     siteUrl: resolved.siteUrl,
     mainLocale: resolved.mainLocale,
@@ -178,14 +199,14 @@ export function toClientThemeOptions(
       highlight: resolved.palette.highlight,
     },
     brand: {
-      logo: resolved.brand.logo,
-      mobileLogo: resolved.brand.mobileLogo,
-      textBrand: resolved.brand.textBrand,
+      logo: resolveGlobalAssetRef(resolved.brand.logo),
+      mobileLogo: resolveGlobalAssetRef(resolved.brand.mobileLogo),
+      textBrand: resolveGlobalAssetRef(resolved.brand.textBrand),
     },
-    background: copyBackground(resolved.background),
+    background: copyBackground(resolved.background, resolveGlobalAssetRef),
     navigation: copyNavigation(resolved.navigation),
-    socialLinks: copySocialLinks(resolved.socialLinks),
-    release: copyRelease(resolved.release),
+    socialLinks: copySocialLinks(resolved.socialLinks, resolveGlobalAssetRef),
+    release: copyRelease(resolved.release, resolveGlobalAssetRef),
     news: copyNews(resolved.news),
   }
 

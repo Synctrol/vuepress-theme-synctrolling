@@ -32,6 +32,44 @@ describe('extractMarkdownAssetRefs', () => {
     const body = '![A](./assets/a.webp) ![B](./assets/a.webp)'
     expect(extractMarkdownAssetRefs(body)).toEqual(['./assets/a.webp'])
   })
+
+  it('extracts single-quoted component props and reference-style images', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        "<Figure src='./assets/single.png' caption=\"Single\" />",
+      ),
+    ).toEqual(['./assets/single.png'])
+    expect(
+      extractMarkdownAssetRefs(
+        '![Reference image][cover]\n\n[cover]: ./assets/referenced.webp',
+      ),
+    ).toEqual(['./assets/referenced.webp'])
+  })
+
+  it('ignores Markdown image examples inside code blocks and inline code', () => {
+    const body = [
+      '```md',
+      '![Example](./assets/example.webp)',
+      '```',
+      '',
+      'Inline `![Example](./assets/inline.webp)` is not an image.',
+    ].join('\n')
+    expect(extractMarkdownAssetRefs(body)).toEqual([])
+    expect(() =>
+      assertNoRawHtmlRelativeAssets(
+        `${body}\n\n\`\`\`html\n<img src="./assets/example.webp">\n\`\`\`\n`,
+        '/content/home/zh.md',
+      ),
+    ).not.toThrow()
+  })
+
+  it('normalizes percent-encoded and Unicode asset refs to one canonical path', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        '![封面](./assets/%E5%B0%81%E9%9D%A2%20%E5%9B%BE.webp)\n\n<Figure src="./assets/封面 图.webp" />',
+      ),
+    ).toEqual(['./assets/封面 图.webp'])
+  })
 })
 
 describe('assertNoRawHtmlRelativeAssets', () => {
@@ -56,7 +94,7 @@ describe('assertNoRawHtmlRelativeAssets', () => {
   it('extracts package asset refs passed as component props', () => {
     expect(
       extractMarkdownAssetRefs(
-        '<NewAlbumReleased title="X" background="./assets/new-album.svg" />',
+        "<Figure src='./assets/new-album.svg' caption=\"X\" />",
       ),
     ).toEqual(['./assets/new-album.svg'])
   })

@@ -69,6 +69,12 @@ assert.ok(
   'JSON-LD album name should parse with quotes intact',
 )
 
+const notFound = readFileSync(resolve(dist, '404.html'), 'utf8')
+assert.doesNotMatch(notFound, /src="\.\/media\/yoku\.mp4"/)
+assert.doesNotMatch(notFound, /url\(&quot;\.\/assets\/logo\.png/)
+assert.match(notFound, /\/assets\/global\/yoku\.[0-9a-f]{8}\.mp4/)
+assert.match(notFound, /\/assets\/global\/logo\.[0-9a-f]{8}\.png/)
+
 const album = readFileSync(resolve(dist, 'releases/masterpiece/index.html'), 'utf8')
 assert.match(album, /data-testid="release-detail-root"/)
 assert.match(album, /data-testid="album-tracklist"/)

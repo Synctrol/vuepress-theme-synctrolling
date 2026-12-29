@@ -82,6 +82,40 @@ describe('client theme options', () => {
     expect(JSON.parse(JSON.stringify(clientOptions))).toEqual(clientOptions)
   })
 
+  it('rewrites global asset refs to hashed public paths for 404/fallback rendering', () => {
+    const resolved = resolveThemeOptions({
+      ...base,
+      socialLinks: {
+        items: [{ label: 'GitHub', icon: './assets/github.svg', url: 'https://github.com' }],
+      },
+      release: {
+        urlSegment: 'releases',
+        index: { enabled: true, pagination: 12 },
+        artworkPlaceholder: './assets/placeholder.svg',
+      },
+    })
+    const clientOptions = toClientThemeOptions(resolved, {
+      './assets/logo.svg': '/assets/global/logo.12345678.svg',
+      './assets/mobile-logo.png': '/assets/global/mobile-logo.12345678.png',
+      './assets/text-brand.png': '/assets/global/text-brand.12345678.png',
+      './media/yoku.mp4': '/assets/global/yoku.12345678.mp4',
+      './assets/github.svg': '/assets/global/github.12345678.svg',
+      './assets/placeholder.svg': '/assets/global/placeholder.12345678.svg',
+    })
+    expect(clientOptions.brand).toEqual({
+      logo: '/assets/global/logo.12345678.svg',
+      mobileLogo: '/assets/global/mobile-logo.12345678.png',
+      textBrand: '/assets/global/text-brand.12345678.png',
+    })
+    expect(clientOptions.background.src).toBe('/assets/global/yoku.12345678.mp4')
+    expect(clientOptions.socialLinks.items[0]?.icon).toBe(
+      '/assets/global/github.12345678.svg',
+    )
+    expect(clientOptions.release.artworkPlaceholder).toBe(
+      '/assets/global/placeholder.12345678.svg',
+    )
+  })
+
   it('rejects retained nested functions instead of dropping them during serialization', () => {
     const resolved = resolveThemeOptions(base)
     ;(

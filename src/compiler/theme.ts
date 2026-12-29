@@ -18,6 +18,7 @@ import type { CompiledPage } from '../shared/route-types.js'
 import type { HeadTag } from '../shared/seo/types.js'
 import type { RouteContentPackage } from '../shared/types.js'
 import { compileAssets } from './assets/compile-assets.js'
+import { createDevAssetPlugin } from './assets/dev-assets.js'
 import { selectAssetPackageSources } from './assets/select-asset-package-sources.js'
 import { buildSite, SYNCTROL_CONTENT_DIR, type BuiltSite } from './build-site.js'
 import { writeSynctrolCspJson } from './platforms/write-csp-artifact.js'
@@ -78,6 +79,20 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
     define: {
       __SYNCTROL_THEME_OPTIONS__: clientOptions,
     },
+    extendsBundlerOptions: (bundlerOptions, app): void => {
+      if (!app.env.isDev) return
+      const options = bundlerOptions as {
+        viteOptions?: { plugins?: unknown[] }
+      }
+      options.viteOptions ??= {}
+      options.viteOptions.plugins ??= []
+      options.viteOptions.plugins.push(
+        createDevAssetPlugin({
+          destDir: app.dir.dest(),
+          base: app.options.base,
+        }),
+      )
+    },
     onInitialized: async (app: App): Promise<void> => {
       built = buildSite({
         sourceDir: app.dir.source(),
@@ -104,6 +119,10 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         base: app.options.base,
         destDir: app.dir.dest(),
       })
+      Object.assign(
+        clientOptions,
+        toClientThemeOptions(resolved, assetManifest.globalPublicPaths),
+      )
 
       const seoPackageDirs = new Set(
         built.site.pages.flatMap((page) =>

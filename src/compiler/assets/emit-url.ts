@@ -1,9 +1,16 @@
 import { joinPublicPath } from '../../shared/route-path.js'
 import { assertSiteUrl } from '../site-url.js'
 
+function encodeAssetPath(assetPath: string): string {
+  return assetPath
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+}
+
 export function buildAssetPublicPath(assetPath: string, base: string): string {
   const normalizedAsset = assetPath.startsWith('/') ? assetPath : `/${assetPath}`
-  return joinPublicPath(base, normalizedAsset)
+  return joinPublicPath(base, encodeAssetPath(normalizedAsset))
 }
 
 export function buildAssetAbsoluteUrl(
