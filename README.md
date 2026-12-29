@@ -139,6 +139,7 @@ interface Palette4 {
 - `<OnlinePlayer type="..." link="..." label="..." />`：独立放置时需点击激活；失败时显示文字与外链回退。内置类型：`netease`、`spotify`、`soundcloud`、`youtube`、`bilibili`、`apple_music`、`audio`。
 - `<Button href="...">`、`<ButtonGroup>`：普通外链、购买链接与行动按钮；外部链接自动设置 `target="_blank"` 与 `rel`。
 - 其他内容组件：`<Box>`、`<Notice type="info|warning|success" title="...">`、`<Accordion label="...">`、`<Divider>`、`<Figure src="..." caption="..." />`。
+- 组件属性：字符串属性写 `prop="value"`；布尔属性支持 `prop`、`prop="true|false"` 以及动态绑定语法 `:prop="true|false"`（也支持 `v-bind:prop`）。未知属性、缺失必填属性、错误类型或非法枚举值都会导致构建失败。Markdown 正文支持标准表格与 `~~删除线~~`。
 
 ### 关于我们与内容组件
 

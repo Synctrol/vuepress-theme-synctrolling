@@ -1,0 +1,76 @@
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import LocaleContent from '../../../src/client/components/LocaleContent.vue'
+import {
+  SYNCTROL_CONTEXT_KEY,
+  SYNCTROL_THEME_OPTIONS_KEY,
+} from '../../../src/client/composables/keys'
+import { compileMarkdownToRenderUnits } from '../../../src/compiler/content/markdown-to-render-units'
+import { makeContext, provideContext } from '../helpers/context'
+
+const markdown = `| Name | Value |
+| :--- | ---: |
+| **A** | ~~old~~ |
+
+<Accordion label="More" open="false">Body</Accordion>
+
+<Figure src="/assets/example.webp" caption="A & B" />
+
+<Divider/>
+`
+
+const units = compileMarkdownToRenderUnits(markdown)
+
+describe('LocaleContent', () => {
+  it('renders tables, strikethrough and typed component props on the client', () => {
+    const context = makeContext()
+    const wrapper = mount(LocaleContent, {
+      props: { units },
+      ...provideContext(context),
+    })
+
+    const table = wrapper.find('table')
+    expect(table.exists()).toBe(true)
+    expect(table.findAll('th')).toHaveLength(2)
+    expect(table.find('th').attributes('style')).toContain('text-align: left')
+    expect(table.findAll('th')[1]!.attributes('style')).toContain(
+      'text-align: right',
+    )
+    expect(table.find('tbody strong').text()).toBe('A')
+    expect(table.find('tbody del').text()).toBe('old')
+
+    const details = wrapper.find('details.syn-accordion')
+    expect(details.exists()).toBe(true)
+    expect(details.element.hasAttribute('open')).toBe(false)
+    expect(details.text()).toContain('More')
+    expect(details.text()).toContain('Body')
+
+    const figure = wrapper.find('figure.syn-figure')
+    expect(figure.find('img').attributes('src')).toBe('/assets/example.webp')
+    expect(figure.text()).toContain('A & B')
+    expect(wrapper.find('.syn-divider').exists()).toBe(true)
+  })
+
+  it('renders the same units during SSR', async () => {
+    const context = makeContext()
+    const app = createSSRApp({
+      render: () => h(LocaleContent, { units }),
+    })
+    app.provide(SYNCTROL_CONTEXT_KEY, context)
+    app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+
+    const html = await renderToString(app)
+    expect(html).toContain('<table>')
+    expect(html).toContain('text-align:left')
+    expect(html).toContain('text-align:right')
+    expect(html).toContain('<del>old</del>')
+    expect(html).toContain('class="syn-accordion"')
+    expect(html).not.toContain('class="syn-accordion" open')
+    expect(html).toContain('<figure class="syn-figure"')
+    expect(html).toContain('/assets/example.webp')
+    expect(html).toContain('A &amp; B')
+    expect(html).toContain('class="syn-divider"')
+  })
+})

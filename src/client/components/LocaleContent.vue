@@ -57,6 +57,8 @@ function renderInline(units: InlineUnit[]): Array<VNode | string> {
         return h('em', renderInline(unit.children))
       case 'strong':
         return h('strong', renderInline(unit.children))
+      case 'strikethrough':
+        return h('del', renderInline(unit.children))
       case 'code':
         return h('code', unit.text)
       case 'link':
@@ -159,6 +161,48 @@ function renderBlocks(units: RenderUnit[]): Array<VNode | string> {
         )
       case 'hr':
         return h('hr')
+      case 'table': {
+        const cellStyle = (column: number) => {
+          const align = unit.align[column]
+          return align === null || align === undefined
+            ? undefined
+            : { textAlign: align }
+        }
+        return h(
+          'div',
+          { class: 'syn-table-wrap' },
+          h('table', [
+            h(
+              'thead',
+              h(
+                'tr',
+                unit.head.map((cell, column) =>
+                  h(
+                    'th',
+                    { style: cellStyle(column) },
+                    renderInline(cell),
+                  ),
+                ),
+              ),
+            ),
+            h(
+              'tbody',
+              unit.rows.map((row) =>
+                h(
+                  'tr',
+                  row.map((cell, column) =>
+                    h(
+                      'td',
+                      { style: cellStyle(column) },
+                      renderInline(cell),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        )
+      }
       case 'component':
         return renderComponent(unit.name, unit.props, unit.children, undefined)
     }

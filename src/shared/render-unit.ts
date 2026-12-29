@@ -4,6 +4,7 @@ export type InlineUnit =
   | { type: 'text'; text: string }
   | { type: 'emphasis'; children: InlineUnit[] }
   | { type: 'strong'; children: InlineUnit[] }
+  | { type: 'strikethrough'; children: InlineUnit[] }
   | { type: 'code'; text: string }
   | { type: 'link'; href: string; title?: string; children: InlineUnit[] }
   | { type: 'image'; src: string; alt: string; title?: string }
@@ -26,6 +27,12 @@ export type RenderUnit =
   | { type: 'blockquote'; children: RenderUnit[] }
   | { type: 'code'; language?: string; content: string }
   | { type: 'hr' }
+  | {
+      type: 'table'
+      head: InlineUnit[][]
+      rows: InlineUnit[][][]
+      align: Array<'left' | 'center' | 'right' | null>
+    }
   | {
       type: 'component'
       name: string

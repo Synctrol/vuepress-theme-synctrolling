@@ -6,6 +6,7 @@ import type {
   InlineUnit,
   RenderUnit,
 } from '../../shared/render-unit.js'
+import { COMPONENT_PROP_SPECS } from './component-schema.js'
 
 export const CONTENT_COMPONENTS = new Set([
   'Button',
@@ -58,47 +59,218 @@ interface TagChunk {
   text?: string
 }
 
+const CLOSE_TAG_RE = /^<\/\s*([A-Za-z][\w.-]*)\s*>/
+const OPEN_TAG_RE = /^<([A-Za-z][\w.-]*)/
+
 function splitHtmlChunks(
   source: string,
   path: string | undefined,
 ): TagChunk[] {
   const chunks: TagChunk[] = []
-  const tagPattern =
-    /<!--[\s\S]*?-->|<\/\s*([A-Za-z][\w.-]*)\s*>|<([A-Za-z][\w.-]*)((?:\s+(?:[^<>"']|"[^"]*"|'[^']*')*)?)>/g
-  let lastIndex = 0
-  for (const match of source.matchAll(tagPattern)) {
-    const index = match.index ?? 0
-    if (index > lastIndex) {
-      chunks.push({ kind: 'text', text: source.slice(lastIndex, index) })
+  let index = 0
+  let textStart = 0
+
+  const flushText = (end: number): void => {
+    if (end > textStart) {
+      chunks.push({ kind: 'text', text: source.slice(textStart, end) })
     }
-    lastIndex = index + match[0].length
-    if (match[0].startsWith('<!--')) {
+  }
+
+  while (index < source.length) {
+    const lt = source.indexOf('<', index)
+    if (lt === -1) break
+
+    if (source.startsWith('<!--', lt)) {
+      const commentEnd = source.indexOf('-->', lt + 4)
+      if (commentEnd === -1) {
+        index = lt + 1
+        continue
+      }
+      flushText(lt)
       chunks.push({ kind: 'comment' })
+      index = commentEnd + 3
+      textStart = index
       continue
     }
-    if (match[1] !== undefined) {
-      chunks.push({ kind: 'close', name: match[1] })
+
+    const closeMatch = CLOSE_TAG_RE.exec(source.slice(lt))
+    if (closeMatch !== null) {
+      flushText(lt)
+      chunks.push({ kind: 'close', name: closeMatch[1]! })
+      index = lt + closeMatch[0].length
+      textStart = index
       continue
     }
-    const name = match[2]!
-    let rawAttrs = match[3] ?? ''
+
+    const openMatch = OPEN_TAG_RE.exec(source.slice(lt))
+    if (openMatch === null) {
+      index = lt + 1
+      continue
+    }
+
+    let cursor = lt + openMatch[0].length
+    let quote: '"' | "'" | null = null
+    let tagEnd = -1
+    while (cursor < source.length) {
+      const char = source[cursor]!
+      if (quote !== null) {
+        if (char === quote) quote = null
+        cursor += 1
+        continue
+      }
+      if (char === '"' || char === "'") {
+        quote = char
+        cursor += 1
+        continue
+      }
+      if (char === '>') {
+        tagEnd = cursor
+        break
+      }
+      cursor += 1
+    }
+    if (tagEnd === -1) {
+      index = lt + 1
+      continue
+    }
+
+    flushText(lt)
+    const name = openMatch[1]!
+    let rawAttrs = source.slice(lt + openMatch[0].length, tagEnd)
     const trimmed = rawAttrs.trimEnd()
     let selfClosing = false
     if (trimmed.endsWith('/')) {
       selfClosing = true
       rawAttrs = trimmed.slice(0, -1)
     }
-    const props = parseAttributes(rawAttrs)
     chunks.push({
       kind: selfClosing ? 'selfclose' : 'open',
       name,
-      props,
+      props: parseAttributes(rawAttrs),
     })
+    index = tagEnd + 1
+    textStart = index
   }
-  if (lastIndex < source.length) {
-    chunks.push({ kind: 'text', text: source.slice(lastIndex) })
-  }
+
+  flushText(source.length)
   return chunks
+}
+
+function normalizeComponentProps(
+  name: string,
+  rawProps: ComponentProps,
+  path: string | undefined,
+): ComponentProps {
+  const specs = COMPONENT_PROP_SPECS[name]
+  if (specs === undefined) return rawProps
+  const props: ComponentProps = {}
+  for (const [rawKey, rawValue] of Object.entries(rawProps)) {
+    const isDynamic =
+      rawKey.startsWith(':') || rawKey.startsWith('v-bind:')
+    const key = isDynamic
+      ? rawKey.startsWith('v-bind:')
+        ? rawKey.slice('v-bind:'.length)
+        : rawKey.slice(1)
+      : rawKey
+    if (key.length === 0) {
+      diagnostic(
+        'INVALID_COMPONENT_PROP',
+        `Empty prop name on <${name}>`,
+        path,
+      )
+    }
+    const spec = Object.hasOwn(specs, key) ? specs[key] : undefined
+    if (spec === undefined) {
+      diagnostic(
+        'UNKNOWN_COMPONENT_PROP',
+        `Unknown prop "${key}" on <${name}>; allowed props: ${
+          Object.keys(specs).join(', ') || '(none)'
+        }`,
+        path,
+      )
+    }
+    if (spec.type === 'boolean') {
+      if (isDynamic) {
+        if (rawValue === true) {
+          diagnostic(
+            'INVALID_COMPONENT_PROP',
+            `Dynamic prop "${rawKey}" on <${name}> requires an explicit true or false value`,
+            path,
+          )
+        }
+        const expression = String(rawValue).trim()
+        if (expression !== 'true' && expression !== 'false') {
+          diagnostic(
+            'INVALID_COMPONENT_PROP',
+            `Dynamic prop "${rawKey}" on <${name}> must be true or false`,
+            path,
+          )
+        }
+        props[key] = expression === 'true'
+        continue
+      }
+      if (rawValue === true) {
+        props[key] = true
+        continue
+      }
+      if (typeof rawValue !== 'string') {
+        diagnostic(
+          'INVALID_COMPONENT_PROP',
+          `Invalid boolean value for prop "${key}" on <${name}>; expected true or false`,
+          path,
+        )
+      }
+      const literal = rawValue.trim()
+      if (literal !== 'true' && literal !== 'false') {
+        diagnostic(
+          'INVALID_COMPONENT_PROP',
+          `Invalid boolean value "${rawValue}" for prop "${key}" on <${name}>; expected true or false`,
+          path,
+        )
+      }
+      props[key] = literal === 'true'
+      continue
+    }
+    if (isDynamic) {
+      diagnostic(
+        'INVALID_COMPONENT_PROP',
+        `Dynamic prop "${rawKey}" on <${name}> is only supported for boolean props`,
+        path,
+      )
+    }
+    if (rawValue === true) {
+      diagnostic(
+        'INVALID_COMPONENT_PROP',
+        `Prop "${key}" on <${name}> requires a string value`,
+        path,
+      )
+    }
+    if (typeof rawValue !== 'string') {
+      diagnostic(
+        'INVALID_COMPONENT_PROP',
+        `Prop "${key}" on <${name}> requires a string value`,
+        path,
+      )
+    }
+    if (spec.values !== undefined && !spec.values.includes(rawValue)) {
+      diagnostic(
+        'INVALID_COMPONENT_PROP',
+        `Invalid value "${rawValue}" for prop "${key}" on <${name}>; expected one of ${spec.values.join(', ')}`,
+        path,
+      )
+    }
+    props[key] = rawValue
+  }
+  for (const [key, spec] of Object.entries(specs)) {
+    if ('required' in spec && spec.required && !Object.hasOwn(props, key)) {
+      diagnostic(
+        'MISSING_COMPONENT_PROP',
+        `Missing required prop "${key}" on <${name}>`,
+        path,
+      )
+    }
+  }
+  return props
 }
 
 function assertComponent(
@@ -136,7 +308,12 @@ function flattenInlineText(units: InlineUnit[]): string {
   return units
     .map((unit) => {
       if (unit.type === 'text' || unit.type === 'code') return unit.text
-      if (unit.type === 'link' || unit.type === 'emphasis' || unit.type === 'strong') {
+      if (
+        unit.type === 'link' ||
+        unit.type === 'emphasis' ||
+        unit.type === 'strong' ||
+        unit.type === 'strikethrough'
+      ) {
         return flattenInlineText(unit.children)
       }
       return ''
@@ -149,7 +326,7 @@ function parseInlineTokens(
   path: string | undefined,
 ): InlineUnit[] {
   type Frame =
-    | { kind: 'emphasis' | 'strong'; children: InlineUnit[] }
+    | { kind: 'emphasis' | 'strong' | 'strikethrough'; children: InlineUnit[] }
     | { kind: 'link'; href: string; title?: string; children: InlineUnit[] }
     | {
         kind: 'component'
@@ -201,7 +378,11 @@ function parseInlineTokens(
         continue
       }
       assertComponent(name, path)
-      const props = chunk.props ?? {}
+      const props = normalizeComponentProps(
+        name,
+        chunk.props ?? {},
+        path,
+      )
       if (chunk.kind === 'selfclose') {
         push({
           type: 'component',
@@ -251,6 +432,17 @@ function parseInlineTokens(
         push({ type: 'strong', children: top.children })
         break
       }
+      case 's_open':
+        frames.push({ kind: 'strikethrough', children: [] })
+        break
+      case 's_close': {
+        const top = frames.pop()
+        if (top === undefined || top.kind !== 'strikethrough') {
+          diagnostic('INVALID_MARKUP', 'Unbalanced strikethrough markup', path)
+        }
+        push({ type: 'strikethrough', children: top.children })
+        break
+      }
       case 'link_open': {
         const rawHref = token.attrGet('href')
         const href = rawHref === undefined || rawHref === null ? '' : String(rawHref)
@@ -296,7 +488,11 @@ function parseInlineTokens(
         handleHtml(token)
         break
       default:
-        break
+        diagnostic(
+          'UNSUPPORTED_MARKDOWN',
+          `Unsupported inline Markdown token "${token.type}"`,
+          path,
+        )
     }
   }
 
@@ -304,6 +500,12 @@ function parseInlineTokens(
     diagnostic('INVALID_COMPONENT_MARKUP', 'Unclosed component or inline markup', path)
   }
   return root
+}
+
+/** Tokenize Markdown with the theme's parser configuration. */
+export function tokenizeMarkdown(markdown: string): Token[] {
+  const source = markdown.replace(/\r\n/g, '\n')
+  return md.parse(source, {})
 }
 
 /** Parse a Markdown fragment to render units. */
@@ -319,9 +521,7 @@ export function compileMarkdownToRenderUnits(
       path,
     )
   }
-  const source = markdown.replace(/\r\n/g, '\n')
-  const tokens = md.parse(source, {})
-  return convertTokens(tokens, path)
+  return convertTokens(tokenizeMarkdown(markdown), path)
 }
 
 function convertInlineComponent(
@@ -385,7 +585,7 @@ function convertTokens(
         if (trimmed.length === 0) continue
         // Text inside a component tag on the same line: parse as Markdown
         // fragment unless we are inside a list item being built.
-        const units = convertTokens(md.parse(chunk.text, {}), path)
+        const units = convertTokens(tokenizeMarkdown(chunk.text), path)
         for (const unit of units) pushUnit(unit)
         continue
       }
@@ -415,7 +615,11 @@ function convertTokens(
       const name = chunk.name!
       if (name === 'br') continue
       assertComponent(name, path)
-      const props = chunk.props ?? {}
+      const props = normalizeComponentProps(
+        name,
+        chunk.props ?? {},
+        path,
+      )
       if (chunk.kind === 'selfclose') {
         pushUnit({ type: 'component', name, props, children: [] })
       } else {
@@ -546,9 +750,122 @@ function convertTokens(
         handleHtmlBlock(token.content)
         index += 1
         break
-      default:
+      case 'table_open': {
+        let cursor = index + 1
+        let inHead = true
+        let head: InlineUnit[][] = []
+        let align: Array<'left' | 'center' | 'right' | null> = []
+        const rows: InlineUnit[][][] = []
+        const parseRow = (
+          rowStart: number,
+        ): {
+          cells: InlineUnit[][]
+          aligns: Array<'left' | 'center' | 'right' | null>
+          next: number
+        } => {
+          let rowCursor = rowStart
+          if (tokens[rowCursor]?.type === 'tr_open') rowCursor += 1
+          const cells: InlineUnit[][] = []
+          const aligns: Array<'left' | 'center' | 'right' | null> = []
+          while (
+            rowCursor < tokens.length &&
+            tokens[rowCursor]!.type !== 'tr_close' &&
+            tokens[rowCursor]!.type !== 'table_close'
+          ) {
+            const cellToken = tokens[rowCursor]!
+            if (
+              cellToken.type === 'th_open' ||
+              cellToken.type === 'td_open'
+            ) {
+              const style = cellToken.attrGet('style')
+              const match =
+                typeof style === 'string'
+                  ? /text-align:\s*(left|center|right)/.exec(style)
+                  : null
+              aligns.push(
+                (match?.[1] as 'left' | 'center' | 'right' | undefined) ??
+                  null,
+              )
+              rowCursor += 1
+              const inline =
+                tokens[rowCursor]?.type === 'inline'
+                  ? tokens[rowCursor]!
+                  : undefined
+              if (inline !== undefined) rowCursor += 1
+              if (
+                tokens[rowCursor]?.type === 'th_close' ||
+                tokens[rowCursor]?.type === 'td_close'
+              ) {
+                rowCursor += 1
+              }
+              cells.push(
+                inline === undefined
+                  ? []
+                  : parseInlineTokens(inline.children ?? [], path),
+              )
+              continue
+            }
+            rowCursor += 1
+          }
+          if (tokens[rowCursor]?.type === 'tr_close') rowCursor += 1
+          return { cells, aligns, next: rowCursor }
+        }
+        while (
+          cursor < tokens.length &&
+          tokens[cursor]!.type !== 'table_close'
+        ) {
+          const current = tokens[cursor]!
+          if (current.type === 'thead_open' || current.type === 'thead_close') {
+            inHead = current.type === 'thead_open'
+            cursor += 1
+            continue
+          }
+          if (current.type === 'tbody_open') {
+            inHead = false
+            cursor += 1
+            continue
+          }
+          if (current.type === 'tr_open') {
+            const row = parseRow(cursor)
+            cursor = row.next
+            if (inHead) {
+              head = row.cells
+              align = row.aligns
+            } else {
+              rows.push(row.cells)
+              if (align.length === 0) align = row.aligns
+            }
+            continue
+          }
+          cursor += 1
+        }
+        if (tokens[cursor]?.type === 'table_close') cursor += 1
+        pushUnit({ type: 'table', head, rows, align })
+        index = cursor
+        break
+      }
+      case 'heading_close':
+      case 'paragraph_close':
+      case 'inline':
+      case 'thead_open':
+      case 'thead_close':
+      case 'tbody_open':
+      case 'tbody_close':
+      case 'tr_open':
+      case 'tr_close':
+      case 'th_open':
+      case 'th_close':
+      case 'td_open':
+      case 'td_close':
+      case 'table_close':
         index += 1
         break
+      default:
+        diagnostic(
+          'UNSUPPORTED_MARKDOWN',
+          `Unsupported Markdown token "${token.type}"`,
+          path,
+        )
     }
   }
 
@@ -583,7 +900,11 @@ export function rewriteRenderUnitAssets(
       if (unit.type === 'link') {
         return { ...unit, href: resolve(unit.href) ?? unit.href, children: mapInline(unit.children) }
       }
-      if (unit.type === 'emphasis' || unit.type === 'strong') {
+      if (
+        unit.type === 'emphasis' ||
+        unit.type === 'strong' ||
+        unit.type === 'strikethrough'
+      ) {
         return { ...unit, children: mapInline(unit.children) }
       }
       if (unit.type === 'component') {
@@ -609,6 +930,13 @@ export function rewriteRenderUnitAssets(
         items: unit.items.map((item) => rewriteRenderUnitAssets(item, resolve)),
       }
     }
+    if (unit.type === 'table') {
+      return {
+        ...unit,
+        head: unit.head.map(mapInline),
+        rows: unit.rows.map((row) => row.map(mapInline)),
+      }
+    }
     if (unit.type === 'component') {
       return {
         ...unit,
@@ -627,7 +955,12 @@ export function walkRenderUnits(
 ): void {
   const walkInline = (inline: readonly InlineUnit[]) => {
     for (const unit of inline) {
-      if (unit.type === 'link' || unit.type === 'emphasis' || unit.type === 'strong') {
+      if (
+        unit.type === 'link' ||
+        unit.type === 'emphasis' ||
+        unit.type === 'strong' ||
+        unit.type === 'strikethrough'
+      ) {
         walkInline(unit.children)
       } else if (unit.type === 'component') {
         visitor(unit.name, unit.props)
@@ -642,6 +975,9 @@ export function walkRenderUnits(
       walkRenderUnits(unit.children, visitor)
     } else if (unit.type === 'list') {
       for (const item of unit.items) walkRenderUnits(item, visitor)
+    } else if (unit.type === 'table') {
+      for (const cell of unit.head) walkInline(cell)
+      for (const row of unit.rows) for (const cell of row) walkInline(cell)
     } else if (unit.type === 'component') {
       visitor(unit.name, unit.props)
       walkRenderUnits(unit.children, visitor)

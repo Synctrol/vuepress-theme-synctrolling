@@ -199,6 +199,151 @@ Second panel
     expectDiagnostic('<div>raw</div>', 'RAW_HTML_NOT_ALLOWED', /div/)
   })
 
+  it('treats self-closing tags with or without a space identically', () => {
+    expect(compileMarkdownToRenderUnits('<Divider/>')).toEqual(
+      compileMarkdownToRenderUnits('<Divider />'),
+    )
+    expect(compileMarkdownToRenderUnits('<Divider/>')).toEqual([
+      { type: 'component', name: 'Divider', props: {}, children: [] },
+    ])
+    expect(
+      compileMarkdownToRenderUnits("<Figure src='./assets/q.png' />"),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'Figure',
+        props: { src: './assets/q.png' },
+        children: [],
+      },
+    ])
+  })
+
+  it('compiles GFM tables and strikethrough inline markup', () => {
+    const units = compileMarkdownToRenderUnits(
+      `| Name | Value |
+| :--- | ---: |
+| **A** | ~~old~~ |
+
+Text with ~~removed~~ markup.`,
+    )
+    expect(units).toEqual([
+      {
+        type: 'table',
+        align: ['left', 'right'],
+        head: [
+          [{ type: 'text', text: 'Name' }],
+          [{ type: 'text', text: 'Value' }],
+        ],
+        rows: [
+          [
+            [{ type: 'strong', children: [{ type: 'text', text: 'A' }] }],
+            [
+              {
+                type: 'strikethrough',
+                children: [{ type: 'text', text: 'old' }],
+              },
+            ],
+          ],
+        ],
+      },
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'Text with ' },
+          {
+            type: 'strikethrough',
+            children: [{ type: 'text', text: 'removed' }],
+          },
+          { type: 'text', text: ' markup.' },
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits('| a | b |\n| --- | --- |\n| 1 | 2 |'),
+    ).toEqual([
+      {
+        type: 'table',
+        align: [null, null],
+        head: [[{ type: 'text', text: 'a' }], [{ type: 'text', text: 'b' }]],
+        rows: [
+          [
+            [{ type: 'text', text: '1' }],
+            [{ type: 'text', text: '2' }],
+          ],
+        ],
+      },
+    ])
+  })
+
+  it('normalizes boolean props and Vue-style dynamic bindings', () => {
+    expect(
+      compileMarkdownToRenderUnits(
+        `<AlbumTracklist :showArtist="false" :showDesc="true" />
+
+<Accordion label="More" open="false">Body</Accordion>
+
+<Accordion label="Shorthand" open>Body</Accordion>
+
+<Notice type="warning" title="Note">Body</Notice>`,
+      ),
+    ).toEqual([
+      {
+        type: 'component',
+        name: 'AlbumTracklist',
+        props: { showArtist: false, showDesc: true },
+        children: [],
+      },
+      {
+        type: 'component',
+        name: 'Accordion',
+        props: { label: 'More', open: false },
+        children: [
+          { type: 'paragraph', children: [{ type: 'text', text: 'Body' }] },
+        ],
+      },
+      {
+        type: 'component',
+        name: 'Accordion',
+        props: { label: 'Shorthand', open: true },
+        children: [
+          { type: 'paragraph', children: [{ type: 'text', text: 'Body' }] },
+        ],
+      },
+      {
+        type: 'component',
+        name: 'Notice',
+        props: { type: 'warning', title: 'Note' },
+        children: [
+          { type: 'paragraph', children: [{ type: 'text', text: 'Body' }] },
+        ],
+      },
+    ])
+  })
+
+  it('rejects missing required, unknown and invalid component props', () => {
+    expectDiagnostic('<Figure />', 'MISSING_COMPONENT_PROP', /src/)
+    expectDiagnostic(
+      '<Figure src="./assets/a.webp" unknown="x" />',
+      'UNKNOWN_COMPONENT_PROP',
+      /unknown/,
+    )
+    expectDiagnostic(
+      '<Accordion label="More" open="maybe">Body</Accordion>',
+      'INVALID_COMPONENT_PROP',
+      /boolean/,
+    )
+    expectDiagnostic(
+      '<Notice type="danger">Body</Notice>',
+      'INVALID_COMPONENT_PROP',
+      /expected one of/,
+    )
+    expectDiagnostic(
+      '<TabPanel :label="\'x\'">Body</TabPanel>',
+      'INVALID_COMPONENT_PROP',
+      /only supported for boolean/,
+    )
+  })
+
   it('rewrites asset props and recursive children', () => {
     const units = compileMarkdownToRenderUnits(
       `![x](./assets/a.webp)\n\n<Figure src="./assets/b.webp" />`,
