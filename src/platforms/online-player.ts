@@ -147,10 +147,7 @@ function resolveAppleMusic(link: string): { src: string; origins: string[] } {
     throw new Error('link must be a music.apple.com URL')
   }
   return {
-    src: link.replace(
-      /^https:\/\/music\.apple\.com\//,
-      'https://embed.music.apple.com/',
-    ),
+    src: `https://embed.music.apple.com${url.pathname}${url.search}${url.hash}`,
     origins: ['https://embed.music.apple.com'],
   }
 }
@@ -249,11 +246,6 @@ export function scanOnlinePlayers(
     const link = typeof props.link === 'string' ? props.link : ''
     const label = typeof props.label === 'string' ? props.label : undefined
     try {
-      if (!isOnlinePlayerType(type)) {
-        throw new Error(
-          `unsupported OnlinePlayer type "${type}"; expected one of ${ONLINE_PLAYER_TYPES.join(', ')}`,
-        )
-      }
       resolveOnlinePlayer(type, link, label)
     } catch (error) {
       fail({

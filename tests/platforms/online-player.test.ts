@@ -62,6 +62,14 @@ describe('resolveOnlinePlayer', () => {
       src: 'https://embed.music.apple.com/hk/album/x/6780620464',
       cspOrigins: ['https://embed.music.apple.com'],
     })
+    expect(
+      resolveOnlinePlayer(
+        'apple_music',
+        'HTTPS://MUSIC.APPLE.COM/us/album/x/6780620464?i=123',
+      ),
+    ).toMatchObject({
+      src: 'https://embed.music.apple.com/us/album/x/6780620464?i=123',
+    })
 
     expect(resolveOnlinePlayer('audio', 'https://cdn.example.com/a.mp3')).toMatchObject({
       mode: 'audio',

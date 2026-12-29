@@ -28,7 +28,9 @@ function copyBackground(background: PageBackground): PageBackground {
 }
 
 const hasOverlay = computed(
-  () => props.background.src !== props.globalBackground.src,
+  () =>
+    props.background.src !== props.globalBackground.src ||
+    props.background.kind !== props.globalBackground.kind,
 )
 
 let nextOverlayId = 0
@@ -65,7 +67,7 @@ function pauseGlobalVideo(): void {
 
 function playGlobalVideo(): void {
   const video = globalVideo.value
-  if (video === null || !video.paused) return
+  if (reducedMotion.value || video === null || !video.paused) return
   void video.play().catch(() => {
     // Autoplay may be blocked until a user gesture; keep the video paused.
   })
@@ -108,9 +110,10 @@ watch(
       props.background.src,
       props.background.kind,
       props.globalBackground.src,
+      props.globalBackground.kind,
     ] as const,
-  ([src, , globalSrc]) => {
-    const overlayActive = src !== globalSrc
+  ([src, kind, globalSrc, globalKind]) => {
+    const overlayActive = src !== globalSrc || kind !== globalKind
     const top = overlayLayers.value[overlayLayers.value.length - 1]
 
     if (!overlayActive) {
@@ -130,6 +133,7 @@ watch(
     if (
       top !== undefined &&
       top.background.src === src &&
+      top.background.kind === kind &&
       top.state !== 'leaving'
     ) {
       return
@@ -154,7 +158,8 @@ watch(
     }, 30)
     schedule(() => {
       if (
-        props.background.src !== props.globalBackground.src &&
+        (props.background.src !== props.globalBackground.src ||
+          props.background.kind !== props.globalBackground.kind) &&
         overlayLayers.value.some(
           (layer) => layer.id === next.id && layer.state === 'active',
         )
@@ -187,6 +192,10 @@ function onOverlayError(failed: OverlayLayer): void {
   if (previous !== undefined) previous.state = 'active'
   overlayLayers.value = remaining
   clearTimers()
+  if (previous === undefined) {
+    playGlobalVideo()
+    return
+  }
   schedule(removeLeavingOverlays, 760)
 }
 
