@@ -1053,6 +1053,67 @@ comment -->`),
     expect(JSON.stringify(nestedBoundary)).toContain('"name":"OnlinePlayer"')
   })
 
+
+  it('tracks nested container stacks for multiline inline code', () => {
+    const inlinePlayer =
+      '<OnlinePlayer type="audio" link="./assets/example.mp3" />'
+    const expectInlineCode = (units: ReturnType<typeof compileMarkdownToRenderUnits>): void => {
+      const json = JSON.stringify(units)
+      expect(json).not.toContain('"name":"OnlinePlayer"')
+      expect(json).toContain('"type":"code"')
+      expect(json).toContain('<OnlinePlayer')
+      expect(json).toContain('start')
+      expect(json).toContain('end')
+    }
+    const nestedListCases = [
+      `- - item \`start\n  ===\n${inlinePlayer}\nend\``,
+      `- - item \`start\n  --\n${inlinePlayer}\nend\``,
+      `- - item \`start\n   ===\n${inlinePlayer}\nend\``,
+      `- 1. item \`start\n  ===\n${inlinePlayer}\nend\``,
+      `- 1. item \`start\n    ===\n${inlinePlayer}\nend\``,
+      `- 1. item \`start\n\t--\n${inlinePlayer}\nend\``,
+      `1. - item \`start\n   ===\n${inlinePlayer}\nend\``,
+      `1. - item \`start\n    ===\n${inlinePlayer}\nend\``,
+    ]
+    for (const body of nestedListCases) {
+      expectInlineCode(compileMarkdownToRenderUnits(body))
+    }
+
+    for (const body of [
+      `- > quote \`start\n  --\n${inlinePlayer}\nend\``,
+      `- > quote \`start\n  > x\n${inlinePlayer}\nend\``,
+      `> - > quote \`start\n>   --\n${inlinePlayer}\nend\``,
+    ]) {
+      expectInlineCode(compileMarkdownToRenderUnits(body))
+    }
+
+    const alignedNested = compileMarkdownToRenderUnits(
+      `- - item \`start\n    ===\n${inlinePlayer}\nend\``,
+    )
+    expect(JSON.stringify(alignedNested)).toContain('"type":"heading"')
+    expect(JSON.stringify(alignedNested)).toContain('"name":"OnlinePlayer"')
+    const alignedListQuote = compileMarkdownToRenderUnits(
+      `- > quote \`start\n  > ===\n${inlinePlayer}\nend\``,
+    )
+    expect(JSON.stringify(alignedListQuote)).toContain('"type":"heading"')
+    expect(JSON.stringify(alignedListQuote)).toContain('"name":"OnlinePlayer"')
+  })
+
+  it('does not leak inline code state out of indented code blocks in list items', () => {
+    const inlinePlayer =
+      '<OnlinePlayer type="audio" link="./assets/example.mp3" />'
+    for (const secondLine of ['end`', '<b and `']) {
+      const units = compileMarkdownToRenderUnits(
+        `-     item \`start\n${secondLine}\n${inlinePlayer}\nend\``,
+      )
+      const json = JSON.stringify(units)
+      expect(json).not.toContain('"name":"OnlinePlayer"')
+      expect(json).toContain('"type":"code"')
+      expect(json).toContain('item `start')
+      expect(json).toContain('<OnlinePlayer')
+    }
+  })
+
   it('keeps setext heading backticks out of following components', () => {
     expect(
       compileMarkdownToRenderUnits(

@@ -272,6 +272,10 @@ After Link`,
       '- item `start\n===\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '> quote `start\n===\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '> > quote `start\n> x\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- - item `start\n  ===\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- > quote `start\n  --\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> - > quote `start\n>   --\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '-     item `start\nend`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
     ]
     for (const variant of variants) {
       const units = compileMarkdownToRenderUnits(variant)

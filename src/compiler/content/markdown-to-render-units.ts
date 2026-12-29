@@ -230,47 +230,17 @@ function isParagraphInterruptingListText(text: string): boolean {
   )
 }
 
-function countBlockquoteDepth(line: string): number {
-  let cursor = 0
-  let depth = 0
-  while (cursor < line.length) {
-    let spaces = 0
-    while (spaces < 3 && line[cursor] === ' ') {
-      cursor += 1
-      spaces += 1
-    }
-    if (line[cursor] !== '>') break
-    cursor += 1
-    depth += 1
-    if (line[cursor] === ' ' || line[cursor] === '\t') cursor += 1
-  }
-  return depth
-}
-
-function stripBlockquoteMarkers(
-  line: string,
-  depth: number,
-): { matched: boolean; content: string } {
-  let cursor = 0
-  let matched = 0
-  while (matched < depth) {
-    let spaces = 0
-    while (spaces < 3 && line[cursor] === ' ') {
-      cursor += 1
-      spaces += 1
-    }
-    if (line[cursor] !== '>') break
-    cursor += 1
-    matched += 1
-    if (line[cursor] === ' ' || line[cursor] === '\t') cursor += 1
-  }
-  if (matched < depth) return { matched: false, content: line }
-  return { matched: true, content: line.slice(cursor) }
-}
+type ContainerLayer =
+  | { kind: 'blockquote' }
+  | { kind: 'list'; contentIndent: number }
 
 interface ParagraphContainer {
-  blockquoteDepth: number
-  listContentIndent: number | null
+  layers: readonly ContainerLayer[]
+}
+
+interface ParsedParagraphContainer {
+  container: ParagraphContainer
+  content: string
 }
 
 interface ResolvedContainerLine {
@@ -280,31 +250,51 @@ interface ResolvedContainerLine {
   nested: boolean
 }
 
-function parseListMarkerContentIndent(content: string): number | null {
-  const match = /^( {0,3})([-*+]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(content)
+function consumeBlockquoteMarker(text: string): string | null {
+  const match = /^( {0,3})>(?:[ \t])?/.exec(text)
+  if (match === null) return null
+  return text.slice(match[0].length)
+}
+
+function consumeListMarker(
+  text: string,
+): { contentIndent: number; content: string } | null {
+  const match = /^( {0,3})([-*+]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(text)
   if (match === null) return null
   if (match[4]!.trim().length === 0) return null
   const markerIndent = match[1]!.length
   const markerWidth = match[2]!.length
+  const spacing = match[3]!
   let spacingWidth = 0
-  for (const char of match[3]!) {
-    spacingWidth +=
-      char === '\t' ? 4 - (spacingWidth % 4) : 1
+  for (const char of spacing) {
+    spacingWidth += char === '\t' ? 4 - (spacingWidth % 4) : 1
   }
   const effectiveSpacing = spacingWidth >= 5 ? 1 : spacingWidth
-  return markerIndent + markerWidth + effectiveSpacing
+  return {
+    contentIndent: markerIndent + markerWidth + effectiveSpacing,
+    content: dedentRawLine(spacing, effectiveSpacing) + match[4]!,
+  }
 }
 
-function computeParagraphContainer(line: string): ParagraphContainer {
-  const blockquoteDepth = countBlockquoteDepth(line)
-  const content =
-    blockquoteDepth > 0
-      ? stripBlockquoteMarkers(line, blockquoteDepth).content
-      : line
-  return {
-    blockquoteDepth,
-    listContentIndent: parseListMarkerContentIndent(content),
+function parseParagraphContainer(line: string): ParsedParagraphContainer {
+  const layers: ContainerLayer[] = []
+  let content = line
+  for (let depth = 0; depth < 64; depth += 1) {
+    const afterQuote = consumeBlockquoteMarker(content)
+    if (afterQuote !== null) {
+      layers.push({ kind: 'blockquote' })
+      content = afterQuote
+      continue
+    }
+    const list = consumeListMarker(content)
+    if (list !== null) {
+      layers.push({ kind: 'list', contentIndent: list.contentIndent })
+      content = list.content
+      continue
+    }
+    break
   }
+  return { container: { layers }, content }
 }
 
 function resolveContainerLine(
@@ -313,46 +303,29 @@ function resolveContainerLine(
   container: ParagraphContainer,
 ): ResolvedContainerLine {
   let contentLine = line
-  let quoteLazy = false
-  let nested = false
-  const neededDepth = container.blockquoteDepth
-  const lineDepth = countBlockquoteDepth(line)
-  if (neededDepth > 0) {
-    if (lineDepth > neededDepth) {
-      nested = true
-    } else if (lineDepth === neededDepth) {
-      contentLine = stripBlockquoteMarkers(line, neededDepth).content
-    } else if (lineDepth > 0) {
-      contentLine = stripBlockquoteMarkers(line, lineDepth).content
-      quoteLazy = true
-    } else {
-      quoteLazy = true
+  let lazy = false
+  for (const layer of container.layers) {
+    if (layer.kind === 'blockquote') {
+      const afterQuote = consumeBlockquoteMarker(contentLine)
+      if (afterQuote === null) {
+        lazy = true
+      } else {
+        contentLine = afterQuote
+      }
+      continue
     }
-  } else if (lineDepth > 0) {
-    nested = true
+    const indent = countIndent(contentLine).indent
+    if (indent >= layer.contentIndent) {
+      contentLine = dedentRawLine(contentLine, layer.contentIndent)
+    } else {
+      lazy = true
+    }
   }
-
-  let listLazy = false
-  let relativeIndent: number
+  const nested = consumeBlockquoteMarker(contentLine) !== null
   const rawIndent = countIndent(contentLine).indent
-  const listIndent = container.listContentIndent
-  if (listIndent !== null) {
-    if (rawIndent >= listIndent) {
-      relativeIndent = rawIndent - listIndent
-    } else {
-      listLazy = true
-      relativeIndent = rawIndent
-    }
-  } else {
-    relativeIndent =
-      topIndent === undefined ? rawIndent : rawIndent - topIndent
-  }
-  return {
-    contentLine,
-    relativeIndent,
-    lazy: quoteLazy || listLazy,
-    nested,
-  }
+  const relativeIndent =
+    topIndent === undefined ? rawIndent : rawIndent - topIndent
+  return { contentLine, relativeIndent, lazy, nested }
 }
 
 function isInlineCodeBlockBoundary(
@@ -1245,10 +1218,7 @@ function prepareComponentLines(
   let inComment = false
   let inlineCodeTicks: number | null = null
   let inParagraph = false
-  let paragraphContainer: ParagraphContainer = {
-    blockquoteDepth: 0,
-    listContentIndent: null,
-  }
+  let paragraphContainer: ParagraphContainer = { layers: [] }
   const indentStack: number[] = []
 
   for (let i = 0; i < rawLines.length; i += 1) {
@@ -1318,7 +1288,11 @@ function prepareComponentLines(
     }
 
     const paragraphWasOpen = inParagraph
-    const newParagraphContainer = computeParagraphContainer(line)
+    const parsedNewContainer = parseParagraphContainer(line)
+    const newParagraphContainer = parsedNewContainer.container
+    const openingIndent = countIndent(parsedNewContainer.content).indent
+    const openingRelativeIndent =
+      topIndent === undefined ? openingIndent : openingIndent - topIndent
     const resolvedCurrent = paragraphWasOpen
       ? resolveContainerLine(line, topIndent, paragraphContainer)
       : null
@@ -1360,9 +1334,10 @@ function prepareComponentLines(
         resolvedCurrent.relativeIndent <= 3 &&
         resolvedTrimmed.startsWith('<!--'))
     const isHeadingLine = isAtxHeading || isSetextUnderline
-    if (isHeadingLine) inlineCodeTicks = null
     const isStandaloneIndentedCode: boolean =
-      inlineCodeTicks === null && relativeIndent >= 4 && !paragraphWasOpen
+      openingRelativeIndent >= 4 &&
+      (!paragraphWasOpen || currentStartsList)
+    if (isHeadingLine || isStandaloneIndentedCode) inlineCodeTicks = null
     const startedInInlineCode = inlineCodeTicks !== null
     const scanned: InlineCodeScanResult = isStandaloneIndentedCode
       ? { ticks: null, opensCommentBlock: false }

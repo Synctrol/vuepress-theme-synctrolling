@@ -724,6 +724,10 @@ describe('single-URL localized compiler pipeline', () => {
       '- item `start\n===\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '> quote `start\n===\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '> > quote `start\n> x\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- - item `start\n  ===\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- > quote `start\n  --\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> - > quote `start\n>   --\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '-     item `start\nend`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
     ]
     write(
       join(aboutDir, 'zh.md'),
