@@ -98,6 +98,8 @@ export interface DiscoveredPackage {
 
 export type LocalePath = string
 
+export type LogoEffect = 'none' | 'light'
+
 export interface ContentManifestBase {
   type: ContentType
   draft: boolean
@@ -119,6 +121,8 @@ export interface ReleaseManifest extends ContentManifestBase {
   hint?: Multilanguage
   /** Optional album logo image; falls back to the localized title. */
   logo?: string
+  /** Optional light backing for dark album logos. */
+  logoEffect?: LogoEffect
   /** Required album four-color palette. */
   palette: Palette4
   /** Optional album backdrop media; falls back to artwork. */
@@ -241,6 +245,7 @@ export interface RouteContentPackage {
   artwork?: string
   hint?: Multilanguage
   logo?: string
+  logoEffect?: LogoEffect
   palette?: Palette4
   backdrop?: string
   locales: Partial<Record<LocaleKey, LocaleMarkdown>>

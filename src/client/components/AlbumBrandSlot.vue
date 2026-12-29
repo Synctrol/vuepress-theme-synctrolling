@@ -8,7 +8,11 @@ const context = useSynctrol()
 const brand = computed(() => {
   const view = context.variant.value?.view
   if (view?.kind !== 'release-detail') return undefined
-  return { title: view.displayTitle, logo: view.logo }
+  return {
+    title: view.displayTitle,
+    logo: view.logo,
+    logoEffect: view.logoEffect ?? 'none',
+  }
 })
 const homeHref = computed(() =>
   joinPublicPath(normalizeBase(context.base.value), '/'),
@@ -78,6 +82,7 @@ watch(
       ref="brandEl"
       class="syn-album-brand"
       :class="{ 'is-scrolled': scrolled }"
+      :data-logo-effect="brand.logoEffect"
       :href="homeHref"
       :aria-label="brand.title"
     >

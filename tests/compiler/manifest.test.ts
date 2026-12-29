@@ -80,6 +80,7 @@ draft: true
 cover: ./assets/article-cover.webp
 artwork: ./assets/album-entry.webp
 logo: ./assets/logo.svg
+logoEffect: light
 backdrop: ./assets/backdrop.mp4
 hint:
   zh: 2026 专辑
@@ -98,6 +99,7 @@ ${palette}
       cover: './assets/article-cover.webp',
       artwork: './assets/album-entry.webp',
       logo: './assets/logo.svg',
+      logoEffect: 'light',
       backdrop: './assets/backdrop.mp4',
       hint: { zh: '2026 专辑', en: '2026 Album' },
       path: '/releases/custom/',
@@ -141,6 +143,15 @@ ${palette}
       `type: release\ndate: 2026-01-01\nlogo: ''\n${palette}`,
     )
     expectDiagnostic(badLogo, 'INVALID_LOGO', /logo/)
+
+    const badLogoEffect = writeManifest(
+      `type: release\ndate: 2026-01-01\nlogoEffect: dark\n${palette}`,
+    )
+    expectDiagnostic(
+      badLogoEffect,
+      'INVALID_LOGO_EFFECT',
+      /logoEffect/,
+    )
   })
 
   it('requires hint to be a multilanguage value containing mainLocale', () => {

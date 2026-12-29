@@ -40,6 +40,9 @@ export function toRoutePackage(
     if (manifest.artwork !== undefined) routePackage.artwork = manifest.artwork
     if (manifest.hint !== undefined) routePackage.hint = manifest.hint
     if (manifest.logo !== undefined) routePackage.logo = manifest.logo
+    if (manifest.logoEffect !== undefined) {
+      routePackage.logoEffect = manifest.logoEffect
+    }
     routePackage.palette = { ...manifest.palette }
     if (manifest.backdrop !== undefined) routePackage.backdrop = manifest.backdrop
   }

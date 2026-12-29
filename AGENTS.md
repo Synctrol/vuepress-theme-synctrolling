@@ -37,7 +37,7 @@
 9. **SEO 与订阅**：canonical、Open Graph、所有配置语言的 `hreflang` 与 `og:locale:alternate`（同一 URL）、JSON-LD；分语言 sitemap（`sitemap.xml` 索引 + `sitemap.{locale}.xml`，各语言同一批干净 URL，排除草稿）；分语言 RSS（`rss.{locale}.xml`）。
 10. **内容与配置 schema**：
     - 主题选项：`siteUrl`、`mainLocale`、`locales`（`lang/label/messages?/dateFormat?`）、`palette`、`brand`、`background`、`definitionsPath?`、`showDrafts?`、`feeds?`、`navigation?`、`socialLinks?`、`release?`、`news?`、`seo`。未知/旧字段报错。
-    - `release/content.yml`：`type`、`slug`、`date`、`artwork`、`cover`、可选 `hint`（Multilanguage）、`logo`、`backdrop`、必填 `palette`、`path`（仅单个字符串）。
+    - `release/content.yml`：`type`、`slug`、`date`、`artwork`、`cover`、可选 `hint`（Multilanguage）、`logo`、可选 `logoEffect`（`none` / `light`）、`backdrop`、必填 `palette`、`path`（仅单个字符串）。
     - `book.yml`：`type`、`title`、`copyright`、`credit`（固定键集合，允许字符串或字符串数组）、`album.discs`；`gift.items[]` 保留 `covers`；无 `links` / `album.covers`。
     - `definitions.yml` 只允许 `tags`。
 
@@ -63,6 +63,7 @@
 - `artwork`：作品索引与详情主图。
 - `backdrop`：专辑背景媒体，缺省回退 `artwork`。
 - `logo`：专辑 Logo 图片；缺省回退当前语言标题。
+- `logoEffect`：可选 `none`（默认）或 `light`；`light` 为深色 Logo 添加由调色板派生的柔和浅色辉光，并提亮导航栏与手机端顶部遮罩以衬托深色 Logo。
 - 资产按声明路径走内容/全局哈希管线，输出带 `base` 的 public URL；客户端页面数据中已重写为最终 URL。
 
 ### 主题测试与构建

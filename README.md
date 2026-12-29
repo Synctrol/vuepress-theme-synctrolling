@@ -64,6 +64,7 @@ type Multilanguage = string | Record<LocaleKey, string>
 - `artwork`：作品索引与详情主图。
 - `backdrop`：专辑详情页背景媒体；未设置时回退到 `artwork`。
 - `logo`：专辑 Logo 图片；未设置时在页面右上角回退为当前语言专辑标题。
+- `logoEffect`：可选，`none`（默认）或 `light`；`light` 为深色专辑 Logo 增加由当前调色板派生的柔和浅色辉光，并提亮导航栏与手机端顶部遮罩以衬托深色 Logo。
 - `palette`：仅 `release` 的 `content.yml` 必填。
 
 ### 调色板
@@ -336,6 +337,7 @@ artwork: ./assets/artwork.webp
 cover: ./assets/cover.webp
 backdrop: ./assets/backdrop.mp4
 logo: ./assets/album-logo.svg
+logoEffect: light
 hint:
   zh: 2026.08.11 · 专辑
   en: 2026.08.11 · Album

@@ -448,6 +448,9 @@ export function buildPageDataForPage(
       ...(releaseAssets.logo === undefined
         ? {}
         : { logo: releaseAssets.logo }),
+      ...(pkg.logoEffect === undefined
+        ? {}
+        : { logoEffect: pkg.logoEffect }),
       ...(pkg.hint === undefined ? {} : { hint: pkg.hint }),
       ...(book === undefined ? {} : { bookType: book.type }),
     }
@@ -637,6 +640,9 @@ export function buildPageDataForPage(
             : localeText(book.title, locale, mainLocale),
         ...(hint === undefined ? {} : { hint }),
         ...(assets.logo === undefined ? {} : { logo: assets.logo }),
+        ...(pkgEntry.logoEffect === undefined
+          ? {}
+          : { logoEffect: pkgEntry.logoEffect }),
         ...(assets.artwork === undefined ? {} : { artwork: assets.artwork }),
         ...(assets.cover === undefined ? {} : { cover: assets.cover }),
         ...(assets.backdrop === undefined

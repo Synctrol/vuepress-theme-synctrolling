@@ -78,7 +78,7 @@ function makeSite(): {
     const dir = join(content, 'releases', slug)
     write(
       join(dir, 'content.yml'),
-      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ${i === 1 ? "'./assets/%63over.png'" : './assets/cover.png'}\nbackdrop: ${i === 1 ? "'.\\assets\\cover.png'" : './assets/cover.png'}\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
+      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ${i === 1 ? "'./assets/%63over.png'" : './assets/cover.png'}\nbackdrop: ${i === 1 ? "'.\\assets\\cover.png'" : './assets/cover.png'}\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\nlogoEffect: light\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
     )
     writeBytes(join(dir, 'assets', 'artwork.png'), Buffer.from(`art-${i}`))
     writeBytes(join(dir, 'assets', 'cover.png'), Buffer.from(`cover-${i}`))
@@ -324,11 +324,13 @@ describe('single-URL localized compiler pipeline', () => {
     expect(r1.album?.logo).toMatch(
       /^\/assets\/content\/release\/r1\/logo\./,
     )
+    expect(r1.album?.logoEffect).toBe('light')
     const zhRelease = r1.locales.zh!
     expect(zhRelease.view).toMatchObject({
       kind: 'release-detail',
       displayTitle: '专辑 1',
       hint: '2026 · 专辑 1',
+      logoEffect: 'light',
     })
     if (zhRelease.view.kind === 'release-detail') {
       expect(zhRelease.view.book?.type).toBe('album')

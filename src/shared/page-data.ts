@@ -6,6 +6,7 @@ import type {
   BookCredit,
   ContentType,
   LocaleKey,
+  LogoEffect,
   Multilanguage,
 } from './types.js'
 
@@ -147,6 +148,7 @@ export interface ReleaseDetailView {
   displayTitle: string
   hint?: string
   logo?: string
+  logoEffect?: LogoEffect
   artwork?: string
   cover?: string
   backdrop?: MediaRef
@@ -229,6 +231,7 @@ export interface AlbumPageData {
   cover?: string
   backdrop?: MediaRef
   logo?: string
+  logoEffect?: LogoEffect
   hint?: Multilanguage
   bookType?: 'album' | 'gift'
 }

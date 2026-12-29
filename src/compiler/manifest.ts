@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 import { assertRouteSegment, validatePalette } from '../shared/options-validation.js'
 import { detectMediaKind } from '../shared/media.js'
-import type { LocaleKey, Multilanguage } from '../shared/types.js'
+import type { LocaleKey, LogoEffect, Multilanguage } from '../shared/types.js'
 import { CONTENT_TYPES } from '../shared/types.js'
 import type {
   ContentManifest,
@@ -29,6 +29,7 @@ const ALLOWED_FIELDS: Record<ContentType, readonly string[]> = {
     'path',
     'hint',
     'logo',
+    'logoEffect',
     'palette',
     'backdrop',
   ],
@@ -256,6 +257,26 @@ function parseOptionalHint(
   return { ...(value as Record<string, string>) }
 }
 
+const LOGO_EFFECT_VALUES = ['none', 'light'] as const
+
+function parseOptionalLogoEffect(
+  value: unknown,
+  path: string,
+): LogoEffect | undefined {
+  if (value === undefined) return undefined
+  if (
+    typeof value !== 'string' ||
+    !(LOGO_EFFECT_VALUES as readonly string[]).includes(value)
+  ) {
+    invalid(
+      'INVALID_LOGO_EFFECT',
+      'logoEffect must be "none" or "light"',
+      path,
+    )
+  }
+  return value as LogoEffect
+}
+
 function invalidPath(message: string, path: string): never {
   invalid('INVALID_PATH', message, path)
 }
@@ -346,11 +367,16 @@ export function parseContentManifest(
     const cover = parseOptionalAsset(raw.cover, 'cover', contentYmlPath)
     const artwork = parseOptionalAsset(raw.artwork, 'artwork', contentYmlPath)
     const logo = parseOptionalAsset(raw.logo, 'logo', contentYmlPath)
+    const logoEffect = parseOptionalLogoEffect(
+      raw.logoEffect,
+      contentYmlPath,
+    )
     const backdrop = parseOptionalAsset(raw.backdrop, 'backdrop', contentYmlPath)
     const hint = parseOptionalHint(raw.hint, mainLocale, contentYmlPath)
     if (cover !== undefined) manifest.cover = cover
     if (artwork !== undefined) manifest.artwork = artwork
     if (logo !== undefined) manifest.logo = logo
+    if (logoEffect !== undefined) manifest.logoEffect = logoEffect
     if (backdrop !== undefined) manifest.backdrop = backdrop
     if (hint !== undefined) manifest.hint = hint
     if (path !== undefined) manifest.path = path
