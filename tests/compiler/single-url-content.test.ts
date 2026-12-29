@@ -467,6 +467,15 @@ describe('single-URL localized compiler pipeline', () => {
       ),
     ).toBe(true)
 
+    const r1Head = emitted.headTagsByRoute.get('/releases/r1/')!
+    expect(
+      r1Head.find(
+        (tag) => tag.tag === 'meta' && tag.attrs?.property === 'og:image',
+      )?.attrs?.content,
+    ).toMatch(
+      /^https:\/\/synctrol\.com\/assets\/content\/release\/r1\/cover\.[0-9a-f]{8}\.png$/,
+    )
+
     const zhRss = emitted.filesToWrite.find(
       (file) => file.outputPath === 'rss.zh.xml',
     )!.contents
