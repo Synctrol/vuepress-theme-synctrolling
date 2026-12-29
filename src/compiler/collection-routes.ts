@@ -1,5 +1,4 @@
-import { formatMessage } from '../shared/format-message.js'
-import { resolveMultilanguage } from '../shared/multilanguage.js'
+import { resolveCollectionCopyForLocale } from '../shared/collection-copy.js'
 import type { ResolvedSynctrolThemeOptions } from '../shared/options.js'
 import type {
   CompiledPage,
@@ -55,18 +54,8 @@ function chunk(
   return chunks
 }
 
-function localeMessages(
-  options: ResolvedSynctrolThemeOptions,
-  locale: LocaleKey,
-) {
-  return (
-    options.locales[locale]?.messages ??
-    options.locales[options.mainLocale]!.messages
-  )
-}
-
 function localizedVariants(args: {
-  kind: 'release' | 'news' | 'news-tags' | 'news-tag'
+  kind: 'release' | 'news'
   page: number
   tag?: string
   options: ResolvedSynctrolThemeOptions
@@ -77,54 +66,17 @@ function localizedVariants(args: {
   const variants: Record<LocaleKey, CompiledPageLocale> = {}
 
   for (const locale of localeKeys) {
-    const messages = localeMessages(options, locale)
-    const copyBlock =
-      args.kind === 'release'
-        ? options.seo.collections.release
-        : options.seo.collections.news
-    const baseTitle = resolveMultilanguage(
-      copyBlock.title,
+    const copy = resolveCollectionCopyForLocale({
+      kind: args.kind,
+      page: args.page,
+      ...(args.tag === undefined ? {} : { tag: args.tag }),
       locale,
-      options.mainLocale,
-    ).text
-    const description = resolveMultilanguage(
-      copyBlock.description,
-      locale,
-      options.mainLocale,
-    ).text
-
-    let title = baseTitle
-    if (args.kind === 'news-tag' && args.tag !== undefined) {
-      const tagDef = args.definitions.tags[args.tag]
-      if (tagDef === undefined) {
-        throw new Error(`Unknown tag in collection page: ${args.tag}`)
-      }
-      const tagTitle = resolveMultilanguage(
-        tagDef.title,
-        locale,
-        options.mainLocale,
-      ).text
-      const archiveTitle = formatMessage(messages.tagArchiveTitle, {
-        tag: tagTitle,
-        title: baseTitle,
-      })
-      title =
-        args.page <= 1
-          ? archiveTitle
-          : formatMessage(messages.paginatedTitle, {
-              title: archiveTitle,
-              page: args.page,
-            })
-    } else if (args.page > 1) {
-      title = formatMessage(messages.paginatedTitle, {
-        title: baseTitle,
-        page: args.page,
-      })
-    }
-
+      options,
+      definitions: args.definitions,
+    })
     variants[locale] = {
-      title,
-      description,
+      title: copy.title,
+      description: copy.description,
       isFallback: false,
       isDraft: false,
       noindex: false,
@@ -148,16 +100,8 @@ function collectionPage(args: {
   itemIdentities: ContentIdentity[]
   tag?: string
 }): CompiledPage {
-  const kind =
-    args.contentType === 'release-collection'
-      ? 'release'
-      : args.identity === 'news-tags-index'
-        ? 'news-tags'
-        : args.tag !== undefined
-          ? 'news-tag'
-          : 'news'
   const locales = localizedVariants({
-    kind,
+    kind: args.contentType === 'release-collection' ? 'release' : 'news',
     page: args.page,
     ...(args.tag === undefined ? {} : { tag: args.tag }),
     options: args.options,

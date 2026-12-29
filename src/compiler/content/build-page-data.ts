@@ -1,8 +1,12 @@
 import type { AssetManifest } from '../../shared/asset-types.js'
-import { formatMessage } from '../../shared/format-message.js'
+import { resolveCollectionCopyForLocale } from '../../shared/collection-copy.js'
 import { detectMediaKind } from '../../shared/media.js'
 import { resolveMultilanguage } from '../../shared/multilanguage.js'
-import type { ResolvedSynctrolThemeOptions } from '../../shared/options.js'
+import {
+  resolveLocaleLang,
+  resolveLocaleMessages,
+  type ResolvedSynctrolThemeOptions,
+} from '../../shared/options.js'
 import type { Palette4 } from '../../shared/palette.js'
 import type {
   AlbumPageData,
@@ -38,7 +42,6 @@ import type {
   CompiledContentPackage,
   ContentDefinitions,
   LocaleKey,
-  LocaleMessages,
   Multilanguage,
   RouteContentPackage,
 } from '../../shared/types.js'
@@ -61,6 +64,7 @@ interface ReleaseEntry {
   pkg: RouteContentPackage
   page: CompiledPage
   book?: Book
+  artwork?: string
 }
 
 interface NewsEntry {
@@ -82,26 +86,6 @@ function localeText(
   return resolveMultilanguage(value, locale, mainLocale).text
 }
 
-function messagesFor(
-  options: ResolvedSynctrolThemeOptions,
-  locale: LocaleKey,
-): LocaleMessages {
-  return (
-    options.locales[locale]?.messages ??
-    options.locales[options.mainLocale]!.messages
-  )
-}
-
-function langFor(
-  options: ResolvedSynctrolThemeOptions,
-  locale: LocaleKey,
-): string {
-  return (
-    options.locales[locale]?.lang ??
-    options.locales[options.mainLocale]!.lang
-  )
-}
-
 function resolveGlobalRef(
   manifest: AssetManifest,
   ref: string | undefined,
@@ -119,6 +103,35 @@ function resolveContentRef(
   const map = manifest.contentPublicPaths[identity] ?? {}
   const normalized = ref.startsWith('./') ? ref : `./${ref}`
   return map[ref] ?? map[normalized] ?? (ref.startsWith('/') ? ref : undefined)
+}
+
+interface ResolvedReleaseAssets {
+  artwork?: string
+  cover?: string
+  logo?: string
+  backdrop?: MediaRef
+}
+
+function resolveReleaseAssets(
+  manifest: AssetManifest,
+  pkg: RouteContentPackage,
+): ResolvedReleaseAssets {
+  const artwork = resolveContentRef(manifest, pkg.identity, pkg.artwork)
+  const cover = resolveContentRef(manifest, pkg.identity, pkg.cover)
+  const logo = resolveContentRef(manifest, pkg.identity, pkg.logo)
+  const backdropRef = pkg.backdrop ?? pkg.artwork
+  const backdropPublic = resolveContentRef(manifest, pkg.identity, backdropRef)
+  let backdrop: MediaRef | undefined
+  if (backdropRef !== undefined && backdropPublic !== undefined) {
+    const kind = detectMediaKind(backdropRef) ?? detectMediaKind(backdropPublic)
+    if (kind !== null) backdrop = { src: backdropPublic, kind }
+  }
+  return {
+    ...(artwork === undefined ? {} : { artwork }),
+    ...(cover === undefined ? {} : { cover }),
+    ...(logo === undefined ? {} : { logo }),
+    ...(backdrop === undefined ? {} : { backdrop }),
+  }
 }
 
 function sortByDateDesc<T extends { pkg: RouteContentPackage }>(entries: T[]): T[] {
@@ -158,14 +171,18 @@ export function buildPageDataForPage(
   const mainLocale = options.mainLocale
   const localeKeys = Object.keys(options.locales)
   const pageByIdentity = new Map(allPages.map((page) => [page.identity, page]))
+  const bookByDir = new Map(
+    compiledPackages.map((entry) => [entry.dir, entry.book] as const),
+  )
   const pkg =
     compiled.packagePath === undefined
       ? undefined
       : packages.find((candidate) => candidate.dir === compiled.packagePath)
-  const book =
-    pkg === undefined
-      ? undefined
-      : compiledPackages.find((candidate) => candidate.dir === pkg.dir)?.book
+  const book = pkg === undefined ? undefined : bookByDir.get(pkg.dir)
+  const releaseArtworkPlaceholder = resolveGlobalRef(
+    assetManifest,
+    options.release.artworkPlaceholder,
+  )
 
   const releaseEntries: ReleaseEntry[] = sortByDateDesc(
     packages
@@ -175,16 +192,18 @@ export function buildPageDataForPage(
           candidate.slug !== null &&
           pageByIdentity.has(`release:${candidate.slug}`),
       )
-      .map((candidate) => ({
-        pkg: candidate,
-        page: pageByIdentity.get(`release:${candidate.slug}`)!,
-        ...(() => {
-          const foundBook = compiledPackages.find(
-            (entry) => entry.dir === candidate.dir,
-          )?.book
-          return foundBook === undefined ? {} : { book: foundBook }
-        })(),
-      })),
+      .map((candidate) => {
+        const entryBook = bookByDir.get(candidate.dir)
+        const artwork =
+          resolveContentRef(assetManifest, candidate.identity, candidate.artwork) ??
+          releaseArtworkPlaceholder
+        return {
+          pkg: candidate,
+          page: pageByIdentity.get(`release:${candidate.slug}`)!,
+          ...(entryBook === undefined ? {} : { book: entryBook }),
+          ...(artwork === undefined ? {} : { artwork }),
+        }
+      }),
   )
 
   const newsEntries: NewsEntry[] = sortByDateDesc(
@@ -200,13 +219,15 @@ export function buildPageDataForPage(
         page: pageByIdentity.get(`news:${candidate.slug}`)!,
       })),
   )
+  const releaseEntryByIdentity = new Map(
+    releaseEntries.map((entry) => [entry.page.identity, entry] as const),
+  )
+  const newsEntryByDir = new Map(
+    newsEntries.map((entry) => [entry.pkg.dir, entry] as const),
+  )
 
   const identity = compiled.identity
   const contentAssets = assetManifest.contentPublicPaths[identity] ?? {}
-
-  const artworkFor = (entry: ReleaseEntry): string | undefined =>
-    resolveContentRef(assetManifest, entry.pkg.identity, entry.pkg.artwork) ??
-    resolveGlobalRef(assetManifest, options.release.artworkPlaceholder)
 
   const releaseTitle = (
     entry: ReleaseEntry,
@@ -218,35 +239,26 @@ export function buildPageDataForPage(
     return variant(entry.page, locale).title
   }
 
-  const displayTitleForRelease = (
-    pkgEntry: RouteContentPackage,
-    entryBook: Book | undefined,
-    locale: LocaleKey,
-    fallback: string,
-  ): string =>
-    entryBook === undefined
-      ? fallback
-      : localeText(entryBook.title, locale, mainLocale)
-
   const tagArchiveHref = (tag: string): string | undefined =>
     pageByIdentity.get(`news-tag:${tag}` as CompiledPage['identity'])?.url
       .publicPath
 
   const tagViews = (pkgEntry: RouteContentPackage, locale: LocaleKey): NewsTagView[] =>
-    pkgEntry.tags.map((key) => ({
-      key,
-      title: localeText(definitions.tags[key]!.title, locale, mainLocale),
-      ...(tagArchiveHref(key) === undefined
-        ? {}
-        : { href: tagArchiveHref(key) }),
-    }))
+    pkgEntry.tags.map((key) => {
+      const href = tagArchiveHref(key)
+      return {
+        key,
+        title: localeText(definitions.tags[key]!.title, locale, mainLocale),
+        ...(href === undefined ? {} : { href }),
+      }
+    })
 
   const newsItemFor = (
     entry: NewsEntry,
     locale: LocaleKey,
   ): NewsItemView => {
     const pageVariant = variant(entry.page, locale)
-    const lang = langFor(options, locale)
+    const lang = resolveLocaleLang(options, locale)
     const description =
       pageVariant.description === undefined
         ? undefined
@@ -280,9 +292,7 @@ export function buildPageDataForPage(
       identity: entry.page.identity,
       title: releaseTitle(entry, locale),
       href: entry.page.url.publicPath,
-      ...(artworkFor(entry) === undefined
-        ? {}
-        : { artwork: artworkFor(entry) }),
+      ...(entry.artwork === undefined ? {} : { artwork: entry.artwork }),
       isDraft: pageVariant.isDraft,
       showDraftBadge: Boolean(options.showDrafts && pageVariant.isDraft),
     }
@@ -340,49 +350,43 @@ export function buildPageDataForPage(
     ...globalBackground,
   }
   let albumData: AlbumPageData | undefined
+  const releaseAssets =
+    pkg !== undefined && compiled.contentType === 'release'
+      ? resolveReleaseAssets(assetManifest, pkg)
+      : undefined
 
-  if (pkg !== undefined && compiled.contentType === 'release') {
+  if (pkg !== undefined && releaseAssets !== undefined && compiled.contentType === 'release') {
     const palette = pkg.palette ?? options.palette
     effectivePalette = copyPalette(palette)
-    const artworkPublic = resolveContentRef(
-      assetManifest,
-      pkg.identity,
-      pkg.artwork,
-    )
-    const coverPublic = resolveContentRef(assetManifest, pkg.identity, pkg.cover)
-    const logoPublic = resolveContentRef(assetManifest, pkg.identity, pkg.logo)
-    const backdropRef = pkg.backdrop ?? pkg.artwork
-    const backdropPublic = resolveContentRef(
-      assetManifest,
-      pkg.identity,
-      backdropRef,
-    )
-    let backdrop: MediaRef | undefined
-    if (backdropRef !== undefined && backdropPublic !== undefined) {
-      const kind = detectMediaKind(backdropRef) ?? detectMediaKind(backdropPublic)
-      if (kind !== null) backdrop = { src: backdropPublic, kind }
-    }
-    if (backdrop !== undefined) {
+    if (releaseAssets.backdrop !== undefined) {
       effectiveBackground = {
-        src: backdrop.src,
-        kind: backdrop.kind,
+        src: releaseAssets.backdrop.src,
+        kind: releaseAssets.backdrop.kind,
       }
     }
 
     albumData = {
       date: pkg.date ?? '',
       palette: copyPalette(palette),
-      ...(artworkPublic === undefined ? {} : { artwork: artworkPublic }),
-      ...(coverPublic === undefined ? {} : { cover: coverPublic }),
-      ...(backdrop === undefined ? {} : { backdrop }),
-      ...(logoPublic === undefined ? {} : { logo: logoPublic }),
+      ...(releaseAssets.artwork === undefined
+        ? {}
+        : { artwork: releaseAssets.artwork }),
+      ...(releaseAssets.cover === undefined
+        ? {}
+        : { cover: releaseAssets.cover }),
+      ...(releaseAssets.backdrop === undefined
+        ? {}
+        : { backdrop: releaseAssets.backdrop }),
+      ...(releaseAssets.logo === undefined
+        ? {}
+        : { logo: releaseAssets.logo }),
       ...(pkg.hint === undefined ? {} : { hint: pkg.hint }),
       ...(book === undefined ? {} : { bookType: book.type }),
     }
   }
 
   const buildView = (locale: LocaleKey): LocalizedPageViewModel => {
-    const messages = messagesFor(options, locale)
+    const messages = resolveLocaleMessages(options, locale)
     const pageVariant = variant(compiled, locale)
 
     if (compiled.contentType === 'home') {
@@ -398,9 +402,9 @@ export function buildPageDataForPage(
           href: latestEntry.page.url.publicPath,
           date: latestEntry.pkg.date ?? '',
           ...(hint === undefined ? {} : { hint }),
-          ...(artworkFor(latestEntry) === undefined
+          ...(latestEntry.artwork === undefined
             ? {}
-            : { artwork: artworkFor(latestEntry) }),
+            : { artwork: latestEntry.artwork }),
         }
       }
 
@@ -414,12 +418,13 @@ export function buildPageDataForPage(
           releaseTiles.push(releaseTileFor(entry, locale))
         }
         const source = take[take.length - 1]!
-        const sourceArtwork = artworkFor(source)
         releaseTiles.push({
           identity: 'all-releases',
           title: messages.allReleases,
           href: allReleasesHref,
-          ...(sourceArtwork === undefined ? {} : { artwork: sourceArtwork }),
+          ...(source.artwork === undefined
+            ? {}
+            : { artwork: source.artwork }),
           isDraft: false,
           showDraftBadge: false,
           isAllReleasesEntry: true,
@@ -449,16 +454,16 @@ export function buildPageDataForPage(
 
     if (compiled.contentType === 'release-collection') {
       const collection = compiled.collection!
-      const collectionTitle = localeText(
-        options.seo.collections.release.title,
+      const collectionTitle = resolveCollectionCopyForLocale({
+        kind: 'release',
+        page: collection.page,
         locale,
-        mainLocale,
-      )
+        options,
+        definitions,
+      }).title
       const tiles: ReleaseTileView[] = []
       for (const itemIdentity of collection.itemIdentities) {
-        const entry = releaseEntries.find(
-          (candidate) => candidate.page.identity === itemIdentity,
-        )
+        const entry = releaseEntryByIdentity.get(itemIdentity)
         if (entry !== undefined) tiles.push(releaseTileFor(entry, locale))
       }
       const siblings = allPages.filter(
@@ -485,34 +490,7 @@ export function buildPageDataForPage(
 
     if (compiled.contentType === 'release') {
       const pkgEntry = pkg!
-      const artworkPublic = resolveContentRef(
-        assetManifest,
-        pkgEntry.identity,
-        pkgEntry.artwork,
-      )
-      const coverPublic = resolveContentRef(
-        assetManifest,
-        pkgEntry.identity,
-        pkgEntry.cover,
-      )
-      const logoPublic = resolveContentRef(
-        assetManifest,
-        pkgEntry.identity,
-        pkgEntry.logo,
-      )
-      const backdropRef = pkgEntry.backdrop ?? pkgEntry.artwork
-      const backdropPublic = resolveContentRef(
-        assetManifest,
-        pkgEntry.identity,
-        backdropRef,
-      )
-      let backdrop: MediaRef | undefined
-      if (backdropRef !== undefined && backdropPublic !== undefined) {
-        const kind =
-          detectMediaKind(backdropRef) ?? detectMediaKind(backdropPublic)
-        if (kind !== null) backdrop = { src: backdropPublic, kind }
-      }
-
+      const assets = releaseAssets!
       let bookView: ReleaseDetailView['book']
       if (book !== undefined) {
         const common = {
@@ -586,17 +564,16 @@ export function buildPageDataForPage(
         kind: 'release-detail',
         date: pkgEntry.date ?? '',
         displayTitle:
-          displayTitleForRelease(
-            pkgEntry,
-            book,
-            locale,
-            variant(compiled, locale).title,
-          ),
+          book === undefined
+            ? pageVariant.title
+            : localeText(book.title, locale, mainLocale),
         ...(hint === undefined ? {} : { hint }),
-        ...(logoPublic === undefined ? {} : { logo: logoPublic }),
-        ...(artworkPublic === undefined ? {} : { artwork: artworkPublic }),
-        ...(coverPublic === undefined ? {} : { cover: coverPublic }),
-        ...(backdrop === undefined ? {} : { backdrop }),
+        ...(assets.logo === undefined ? {} : { logo: assets.logo }),
+        ...(assets.artwork === undefined ? {} : { artwork: assets.artwork }),
+        ...(assets.cover === undefined ? {} : { cover: assets.cover }),
+        ...(assets.backdrop === undefined
+          ? {}
+          : { backdrop: assets.backdrop }),
         ...(bookView === undefined ? {} : { book: bookView }),
         showDraftBadge: Boolean(options.showDrafts && pageVariant.isDraft),
         draftLabel: messages.draft,
@@ -607,33 +584,35 @@ export function buildPageDataForPage(
     if (compiled.contentType === 'news-collection') {
       const collection = compiled.collection!
       const identityString = String(compiled.identity)
-      const allItems = newsEntries.map((entry) => newsItemFor(entry, locale))
-      const description = localeText(
-        options.seo.collections.news.description,
+      const isTag = identityString.startsWith('news-tag:')
+      const collectionCopy = resolveCollectionCopyForLocale({
+        kind: 'news',
+        page: collection.page,
+        ...(isTag && collection.tag !== undefined
+          ? { tag: collection.tag }
+          : {}),
         locale,
-        mainLocale,
-      )
-      const baseTitle = localeText(
-        options.seo.collections.news.title,
-        locale,
-        mainLocale,
-      )
+        options,
+        definitions,
+      })
+      const { title: heading, description } = collectionCopy
 
       if (identityString === 'news-tags-index') {
         const tags: NewsTagCountView[] = Object.keys(definitions.tags).map(
-          (key) => ({
-            key,
-            title: localeText(definitions.tags[key]!.title, locale, mainLocale),
-            count: newsEntries.filter((entry) => entry.pkg.tags.includes(key))
-              .length,
-            ...(tagArchiveHref(key) === undefined
-              ? {}
-              : { href: tagArchiveHref(key) }),
-          }),
+          (key) => {
+            const href = tagArchiveHref(key)
+            return {
+              key,
+              title: localeText(definitions.tags[key]!.title, locale, mainLocale),
+              count: newsEntries.filter((entry) => entry.pkg.tags.includes(key))
+                .length,
+              ...(href === undefined ? {} : { href }),
+            }
+          },
         )
         const view: NewsCollectionView = {
           kind: 'news-tags-index',
-          heading: baseTitle,
+          heading,
           description,
           items: [],
           tags,
@@ -642,37 +621,16 @@ export function buildPageDataForPage(
         return view
       }
 
+      const newsItemByIdentity = new Map(
+        newsEntries.map((entry) => {
+          const item = newsItemFor(entry, locale)
+          return [item.identity, item] as const
+        }),
+      )
       const items = collection.itemIdentities.flatMap((itemIdentity) => {
-        const found = allItems.find((item) => item.identity === itemIdentity)
+        const found = newsItemByIdentity.get(itemIdentity)
         return found === undefined ? [] : [found]
       })
-
-      const isTag = identityString.startsWith('news-tag:')
-      let heading = baseTitle
-      if (collection.page > 1) {
-        heading = formatMessage(messages.paginatedTitle, {
-          title: baseTitle,
-          page: collection.page,
-        })
-      }
-      if (isTag && collection.tag !== undefined) {
-        const tagTitle = localeText(
-          definitions.tags[collection.tag]!.title,
-          locale,
-          mainLocale,
-        )
-        const archiveTitle = formatMessage(messages.tagArchiveTitle, {
-          tag: tagTitle,
-          title: baseTitle,
-        })
-        heading =
-          collection.page <= 1
-            ? archiveTitle
-            : formatMessage(messages.paginatedTitle, {
-                title: archiveTitle,
-                page: collection.page,
-              })
-      }
 
       const siblings = allPages.filter((candidate) => {
         if (candidate.contentType !== 'news-collection') return false
@@ -708,7 +666,7 @@ export function buildPageDataForPage(
     }
 
     if (compiled.contentType === 'news') {
-      const entry = newsEntries.find((candidate) => candidate.pkg.dir === pkg?.dir)
+      const entry = pkg === undefined ? undefined : newsEntryByDir.get(pkg.dir)
       if (entry === undefined) {
         throw new Error(`Missing news package for ${String(compiled.identity)}`)
       }
@@ -731,20 +689,15 @@ export function buildPageDataForPage(
     }
 
     // page detail
+    const cover =
+      pkg === undefined
+        ? undefined
+        : resolveContentRef(assetManifest, pkg.identity, pkg.cover)
     const view: PageDetailView = {
       kind: 'page-detail',
       slug: String(pkg?.slug ?? compiled.slug ?? ''),
       title: pageVariant.title,
-      ...(pkg?.cover === undefined
-        ? {}
-        : (() => {
-            const cover = resolveContentRef(
-              assetManifest,
-              pkg.identity,
-              pkg.cover,
-            )
-            return cover === undefined ? {} : { cover }
-          })()),
+      ...(cover === undefined ? {} : { cover }),
       isFallback: pageVariant.isFallback,
       isDraft: pageVariant.isDraft,
       ...(pageVariant.isFallback
@@ -757,7 +710,7 @@ export function buildPageDataForPage(
   const locales: Record<LocaleKey, LocalizedPageVariant> = {}
   for (const locale of localeKeys) {
     const pageVariant = variant(compiled, locale)
-    const lang = langFor(options, locale)
+    const lang = resolveLocaleLang(options, locale)
     const description =
       pageVariant.description ??
       localeText(options.seo.description, locale, mainLocale)

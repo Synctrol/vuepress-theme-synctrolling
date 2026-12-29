@@ -231,6 +231,25 @@ function copyBackground(
   }
 }
 
+export function resolveLocaleMessages(
+  options: ResolvedSynctrolThemeOptions,
+  locale: LocaleKey,
+): LocaleMessages {
+  return (
+    options.locales[locale]?.messages ??
+    options.locales[options.mainLocale]!.messages
+  )
+}
+
+export function resolveLocaleLang(
+  options: ResolvedSynctrolThemeOptions,
+  locale: LocaleKey,
+): string {
+  return (
+    options.locales[locale]?.lang ?? options.locales[options.mainLocale]!.lang
+  )
+}
+
 export function resolveThemeOptions(
   input: SynctrolThemeOptions,
 ): ResolvedSynctrolThemeOptions {

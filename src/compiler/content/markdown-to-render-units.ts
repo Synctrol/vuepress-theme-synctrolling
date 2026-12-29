@@ -558,6 +558,18 @@ function convertTokens(
   return root
 }
 
+function rewriteComponentProps(
+  props: ComponentProps,
+  resolve: (ref: string) => string | undefined,
+): ComponentProps {
+  const rewritten: ComponentProps = {}
+  for (const [key, value] of Object.entries(props)) {
+    rewritten[key] =
+      typeof value === 'string' ? (resolve(value) ?? value) : value
+  }
+  return rewritten
+}
+
 /** Rewrite package-relative asset refs inside render units to public URLs. */
 export function rewriteRenderUnitAssets(
   units: RenderUnit[],
@@ -575,14 +587,9 @@ export function rewriteRenderUnitAssets(
         return { ...unit, children: mapInline(unit.children) }
       }
       if (unit.type === 'component') {
-        const props: ComponentProps = {}
-        for (const [key, value] of Object.entries(unit.props)) {
-          props[key] =
-            typeof value === 'string' ? (resolve(value) ?? value) : value
-        }
         return {
           ...unit,
-          props,
+          props: rewriteComponentProps(unit.props, resolve),
           inlineChildren: mapInline(unit.inlineChildren),
         }
       }
@@ -603,14 +610,9 @@ export function rewriteRenderUnitAssets(
       }
     }
     if (unit.type === 'component') {
-      const props: ComponentProps = {}
-      for (const [key, value] of Object.entries(unit.props)) {
-        props[key] =
-          typeof value === 'string' ? (resolve(value) ?? value) : value
-      }
       return {
         ...unit,
-        props,
+        props: rewriteComponentProps(unit.props, resolve),
         children: rewriteRenderUnitAssets(unit.children, resolve),
       }
     }
