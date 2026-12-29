@@ -5,6 +5,7 @@ import { computeVeilOpacity } from '../media/veil.js'
 
 interface OverlayLayer {
   id: number
+  generation: number
   background: PageBackground
   state: 'entering' | 'active' | 'leaving'
 }
@@ -34,11 +35,13 @@ const hasOverlay = computed(
 )
 
 let nextOverlayId = 0
+let generation = 0
 const overlayLayers = ref<OverlayLayer[]>(
   hasOverlay.value
     ? [
         {
           id: nextOverlayId++,
+          generation,
           background: copyBackground(props.background),
           state: 'active',
         },
@@ -118,6 +121,8 @@ watch(
 
     if (!overlayActive) {
       if (overlayLayers.value.length === 0) return
+      generation += 1
+      const requestGeneration = generation
       clearTimers()
       if (reducedMotion.value) {
         overlayLayers.value = []
@@ -125,7 +130,10 @@ watch(
         return
       }
       for (const layer of overlayLayers.value) layer.state = 'leaving'
-      schedule(removeLeavingOverlays, 760)
+      schedule(() => {
+        if (generation !== requestGeneration) return
+        removeLeavingOverlays()
+      }, 760)
       playGlobalVideo()
       return
     }
@@ -139,9 +147,12 @@ watch(
       return
     }
 
+    generation += 1
+    const requestGeneration = generation
     clearTimers()
     const next: OverlayLayer = {
       id: nextOverlayId++,
+      generation: requestGeneration,
       background: copyBackground(props.background),
       state: reducedMotion.value ? 'active' : 'entering',
     }
@@ -153,21 +164,31 @@ watch(
     for (const layer of overlayLayers.value) layer.state = 'leaving'
     overlayLayers.value.push(next)
     schedule(() => {
-      const created = overlayLayers.value.find((layer) => layer.id === next.id)
+      if (generation !== requestGeneration) return
+      const created = overlayLayers.value.find(
+        (layer) => layer.id === next.id && layer.generation === requestGeneration,
+      )
       if (created !== undefined) created.state = 'active'
     }, 30)
     schedule(() => {
+      if (generation !== requestGeneration) return
       if (
         (props.background.src !== props.globalBackground.src ||
           props.background.kind !== props.globalBackground.kind) &&
         overlayLayers.value.some(
-          (layer) => layer.id === next.id && layer.state === 'active',
+          (layer) =>
+            layer.id === next.id &&
+            layer.generation === requestGeneration &&
+            layer.state === 'active',
         )
       ) {
         pauseGlobalVideo()
       }
     }, 760)
-    schedule(removeLeavingOverlays, 760)
+    schedule(() => {
+      if (generation !== requestGeneration) return
+      removeLeavingOverlays()
+    }, 760)
   },
 )
 
@@ -184,19 +205,34 @@ function onGlobalError(): void {
 }
 
 function onOverlayError(failed: OverlayLayer): void {
+  if (
+    failed.generation !== generation ||
+    !overlayLayers.value.some(
+      (layer) =>
+        layer.id === failed.id && layer.generation === failed.generation,
+    )
+  ) {
+    return
+  }
   warnOnce(failed.background.src)
-  const remaining = overlayLayers.value.filter(
-    (layer) => layer.id !== failed.id,
-  )
+  const remaining = overlayLayers.value.filter((layer) => layer.id !== failed.id)
   const previous = remaining[remaining.length - 1]
-  if (previous !== undefined) previous.state = 'active'
+  if (previous !== undefined) {
+    generation += 1
+    previous.generation = generation
+    previous.state = 'active'
+  }
   overlayLayers.value = remaining
   clearTimers()
   if (previous === undefined) {
     playGlobalVideo()
     return
   }
-  schedule(removeLeavingOverlays, 760)
+  const requestGeneration = generation
+  schedule(() => {
+    if (generation !== requestGeneration) return
+    removeLeavingOverlays()
+  }, 760)
 }
 
 const veilOpacity = computed(() =>
