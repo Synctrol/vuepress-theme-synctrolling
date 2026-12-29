@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createPage } from 'vuepress/core'
 import type { App, Page, ThemeObject } from 'vuepress/core'
-import type { HeadConfig } from 'vuepress/shared'
 import { buildPageDataForPage } from './content/build-page-data.js'
 import { scanOnlinePlayers } from '../platforms/online-player.js'
 import {
@@ -11,11 +10,9 @@ import {
   type OnlinePlayerUsage,
 } from '../platforms/online-player.js'
 import { toClientThemeOptions } from '../shared/client-options.js'
-import { paletteInlineCss } from '../shared/palette.js'
 import type { SynctrolThemeOptions } from '../shared/options.js'
 import { resolveThemeOptions } from '../shared/options.js'
 import type { CompiledPage } from '../shared/route-types.js'
-import type { HeadTag } from '../shared/seo/types.js'
 import type { RouteContentPackage } from '../shared/types.js'
 import { compileAssets } from './assets/compile-assets.js'
 import { createDevAssetPlugin } from './assets/dev-assets.js'
@@ -28,16 +25,6 @@ import {
   emitSeoAndFeeds,
   type EmitSeoAndFeedsResult,
 } from './seo/index.js'
-
-type VuePressHeadTag = HeadConfig
-
-function toVuePressHead(tags: readonly HeadTag[]): VuePressHeadTag[] {
-  return tags.map((tag) =>
-    tag.text === undefined
-      ? ([tag.tag, tag.attrs ?? {}] as HeadConfig)
-      : ([tag.tag, tag.attrs ?? {}, tag.text] as HeadConfig),
-  )
-}
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -153,13 +140,6 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
       const emittedSeo = seoAndFeeds
       const usageMap = new Map<string, OnlinePlayerUsage>()
 
-      const fixedDarkBoot =
-        "document.documentElement.dataset.theme='dark';"
-      const fixedDarkHead: HeadConfig[] = [
-        ['meta', { name: 'color-scheme', content: 'light dark' }],
-        ['script', {}, fixedDarkBoot],
-      ]
-
       for (const compiled of allPages) {
         const data = buildPageDataForPage({
           compiled,
@@ -172,13 +152,6 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         })
         collectPageOnlinePlayers(data, usageMap, compiled)
         const seoForPage = emittedSeo.pageSeo.get(compiled.url.routePath)
-        const headForPage =
-          emittedSeo.headTagsByRoute.get(compiled.url.routePath) ?? []
-        const paletteHead: HeadConfig = [
-          'style',
-          { 'data-synctrol-palette': 'true' },
-          `:root{${paletteInlineCss(data.palette)}}`,
-        ]
 
         const page = await createPage(app, {
           path: decodeURI(compiled.url.routePath),
@@ -189,7 +162,6 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
               resolved.locales[resolved.mainLocale]!.lang,
             title: seoForPage?.title ?? compiled.title,
             description: seoForPage?.description ?? compiled.description ?? '',
-            head: [...fixedDarkHead, ...toVuePressHead(headForPage), paletteHead],
             synctrol: data,
           },
         })

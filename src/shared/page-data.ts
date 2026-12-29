@@ -1,6 +1,7 @@
 import type { MediaKind } from './media.js'
 import type { Palette4 } from './palette.js'
 import type { RenderUnit } from './render-unit.js'
+import type { HeadTag } from './seo/types.js'
 import type {
   BookCredit,
   ContentType,
@@ -216,6 +217,7 @@ export interface LocalizedPageVariant {
   isFallback: boolean
   isDraft: boolean
   noindex: boolean
+  head: HeadTag[]
   body: RenderUnit[]
   view: LocalizedPageViewModel
 }

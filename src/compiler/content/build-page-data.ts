@@ -1,4 +1,5 @@
 import type { AssetManifest } from '../../shared/asset-types.js'
+import type { HeadTag } from '../../shared/seo/types.js'
 import { resolveCollectionCopyForLocale } from '../../shared/collection-copy.js'
 import { detectMediaKind } from '../../shared/media.js'
 import { resolveMultilanguage } from '../../shared/multilanguage.js'
@@ -46,6 +47,8 @@ import type {
   RouteContentPackage,
 } from '../../shared/types.js'
 import { canonicalAssetRef } from '../assets/asset-ref.js'
+import { buildPageSeo } from '../seo/build-page-seo.js'
+import { serializeHeadTags } from '../seo/serialize-head.js'
 import {
   compileMarkdownToRenderUnits,
   rewriteRenderUnitAssets,
@@ -163,6 +166,38 @@ function coverAbsoluteUrl(
   publicPath: string | undefined,
 ): string | undefined {
   if (publicPath === undefined) return undefined
+  if (/^https?:\/\//.test(publicPath)) return publicPath
+  return `${options.siteUrl}${publicPath}`
+}
+
+function absoluteGlobalAssetUrl(
+  manifest: AssetManifest,
+  options: ResolvedSynctrolThemeOptions,
+  ref: string,
+): string {
+  if (/^https:\/\//.test(ref)) return ref
+  if (/^http:\/\//.test(ref)) {
+    throw new Error(`SEO asset must use HTTPS: ${ref}`)
+  }
+  const publicPath = resolveGlobalRef(manifest, ref) ?? ref
+  if (/^https?:\/\//.test(publicPath)) return publicPath
+  return `${options.siteUrl}${publicPath}`
+}
+
+function absoluteContentAssetUrl(
+  manifest: AssetManifest,
+  options: ResolvedSynctrolThemeOptions,
+  identity: string,
+  ref: string,
+): string {
+  if (/^https:\/\//.test(ref)) return ref
+  if (/^http:\/\//.test(ref)) {
+    throw new Error(`SEO asset must use HTTPS: ${ref}`)
+  }
+  const publicPath = resolveContentRef(manifest, identity, ref)
+  if (publicPath === undefined) {
+    throw new Error(`Missing hashed SEO asset for ${ref}`)
+  }
   if (/^https?:\/\//.test(publicPath)) return publicPath
   return `${options.siteUrl}${publicPath}`
 }
@@ -718,6 +753,47 @@ export function buildPageDataForPage(
     return view
   }
 
+  const coverAbsoluteUrlByPackagePath = new Map<string, string>()
+  if (pkg !== undefined && pkg.cover !== undefined) {
+    coverAbsoluteUrlByPackagePath.set(
+      pkg.dir,
+      absoluteContentAssetUrl(assetManifest, options, pkg.identity, pkg.cover),
+    )
+  }
+  const pageSeoContent = {
+    assets: {
+      defaultImageAbsoluteUrl: absoluteGlobalAssetUrl(
+        assetManifest,
+        options,
+        options.seo.defaultImage,
+      ),
+      organizationLogoAbsoluteUrl: absoluteGlobalAssetUrl(
+        assetManifest,
+        options,
+        options.seo.organization.logo,
+      ),
+      coverAbsoluteUrlByPackagePath,
+    },
+    definitions,
+    bookByPackagePath:
+      pkg !== undefined && book !== undefined
+        ? new Map([[pkg.dir, book]])
+        : new Map(),
+    dateByPackagePath:
+      pkg !== undefined && pkg.date !== undefined
+        ? new Map([[pkg.dir, pkg.date]])
+        : new Map(),
+    updatedByPackagePath:
+      pkg !== undefined && pkg.updated !== undefined
+        ? new Map([[pkg.dir, pkg.updated]])
+        : new Map(),
+  }
+  const headByLocale: Record<LocaleKey, HeadTag[]> = {}
+  for (const locale of localeKeys) {
+    headByLocale[locale] = serializeHeadTags(
+      buildPageSeo(compiled, allPages, options, pageSeoContent, locale),
+    )
+  }
   const locales: Record<LocaleKey, LocalizedPageVariant> = {}
   for (const locale of localeKeys) {
     const pageVariant = variant(compiled, locale)
@@ -736,6 +812,7 @@ export function buildPageDataForPage(
       isFallback: pageVariant.isFallback,
       isDraft: pageVariant.isDraft,
       noindex: pageVariant.noindex,
+      head: headByLocale[locale] ?? [],
       body,
       view: buildView(locale),
     }

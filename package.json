@@ -35,7 +35,7 @@
     "verify:release": "node scripts/verify-release.mjs",
     "prepublishOnly": "node scripts/prepublish-check.mjs",
     "build:showcase": "npm run build && vuepress build examples/showcase",
-    "test:showcase": "node scripts/assert-showcase-build.mjs"
+    "test:showcase": "node scripts/assert-showcase-build.mjs && node scripts/test-showcase-client.mjs"
   },
   "repository": {
     "type": "git",

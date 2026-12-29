@@ -312,6 +312,34 @@ describe('single-URL localized compiler pipeline', () => {
       expect(enRelease.view.hint).toBe('2026 · Album 1')
     }
 
+    const newsN1 = dataFor('news:n1')
+    const zhNewsHead = newsN1.locales.zh!.head
+    const enNewsHead = newsN1.locales.en!.head
+    expect(
+      zhNewsHead.find((tag) => tag.tag === 'title')?.text,
+    ).toBe('新闻 1')
+    expect(
+      enNewsHead.find((tag) => tag.tag === 'title')?.text,
+    ).toBe('News 1')
+    expect(
+      enNewsHead
+        .filter(
+          (tag) => tag.tag === 'script' && tag.attrs?.type === 'application/ld+json',
+        )
+        .map((tag) => JSON.parse(tag.text ?? '')),
+    ).toEqual([
+      expect.objectContaining({
+        '@type': 'Article',
+        headline: 'News 1',
+        description: 'Summary 1',
+      }),
+    ])
+    expect(
+      enNewsHead.find(
+        (tag) => tag.tag === 'meta' && tag.attrs?.property === 'og:locale',
+      )?.attrs?.content,
+    ).toBe('en-US')
+
     const r2 = dataFor('release:r2')
     const usages = scanOnlinePlayers(r2.locales.en!.body)
     expect(usages).toEqual([

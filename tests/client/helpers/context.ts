@@ -88,6 +88,38 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
     isFallback: false,
     isDraft: false,
     noindex: false,
+    head: [
+      { tag: 'title', text: '首页' },
+      {
+        tag: 'meta',
+        attrs: { name: 'description', content: '中文首页' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:title', content: '首页' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:description', content: '中文首页' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:locale', content: 'zh-CN' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:locale:alternate', content: 'en-US' },
+      },
+      {
+        tag: 'link',
+        attrs: { rel: 'canonical', href: 'https://synctrol.com/' },
+      },
+      {
+        tag: 'script',
+        attrs: { type: 'application/ld+json' },
+        text: JSON.stringify({ '@type': 'WebSite', name: '中文首页' }),
+      },
+    ],
     body: [
       {
         type: 'paragraph',
@@ -153,6 +185,38 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
     lang: 'en-US',
     title: 'Home',
     description: 'English home',
+    head: [
+      { tag: 'title', text: 'Home' },
+      {
+        tag: 'meta',
+        attrs: { name: 'description', content: 'English home' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:title', content: 'Home' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:description', content: 'English home' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:locale', content: 'en-US' },
+      },
+      {
+        tag: 'meta',
+        attrs: { property: 'og:locale:alternate', content: 'zh-CN' },
+      },
+      {
+        tag: 'link',
+        attrs: { rel: 'canonical', href: 'https://synctrol.com/' },
+      },
+      {
+        tag: 'script',
+        attrs: { type: 'application/ld+json' },
+        text: JSON.stringify({ '@type': 'WebSite', name: 'English home' }),
+      },
+    ],
     body: [
       { type: 'paragraph', children: [{ type: 'text', text: 'About body' }] },
     ],

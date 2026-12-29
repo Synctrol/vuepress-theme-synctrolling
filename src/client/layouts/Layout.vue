@@ -27,9 +27,7 @@ import {
   type SynctrolClientContext,
 } from '../composables/keys.js'
 import { useThemeOptions } from '../composables/useThemeOptions.js'
-import {
-  applyDocumentLocale,
-} from '../i18n/document-meta.js'
+import { activeLocale } from '../i18n/active-locale.js'
 import {
   persistLocalePreference,
   pickInitialLocale,
@@ -77,9 +75,20 @@ const variant = computed<LocalizedPageVariant | undefined>(() => {
   )
 })
 
+function applyLocaleLocal(next: LocaleKey): void {
+  locale.value = next
+}
+
+function applyLocale(next: LocaleKey): void {
+  applyLocaleLocal(next)
+  if (typeof window !== 'undefined') {
+    activeLocale.value = next
+  }
+}
+
 function setLocale(next: LocaleKey): void {
   if (!Object.hasOwn(theme.locales, next)) return
-  locale.value = next
+  applyLocale(next)
   if (typeof window !== 'undefined') {
     persistLocalePreference(window.localStorage, next)
   }
@@ -137,12 +146,6 @@ function syncDocument(): void {
   if (typeof document === 'undefined') return
   applyPaletteVars(document.documentElement, activePalette.value)
   document.documentElement.dataset.theme = 'dark'
-  applyDocumentLocale({
-    theme,
-    data: data.value,
-    locale: locale.value,
-    titleFallback: String(page.value.frontmatter.title ?? ''),
-  })
 }
 
 watch(
@@ -160,11 +163,21 @@ watch(drawerOpen, (open) => {
 
 onMounted(() => {
   if (typeof window !== 'undefined') {
-    locale.value = pickInitialLocale(
+    const initial = pickInitialLocale(
       theme,
       readSavedLocale(window.localStorage),
       readBrowserLanguages(),
     )
+    const syncSharedLocale = () => {
+      activeLocale.value = initial
+    }
+    // Wait until VuePress setupUpdateHead has taken over the SSR head
+    // elements, then update the shared locale so the single head manager
+    // swaps them for the active locale cleanly.
+    applyLocaleLocal(initial)
+    syncDocument()
+    queueMicrotask(syncSharedLocale)
+    return
   }
   syncDocument()
 })

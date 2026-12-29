@@ -76,12 +76,17 @@ export function buildPageJsonLd(
   options: ResolvedSynctrolThemeOptions,
   content: SeoContentContext,
   meta: { title: string; description: string; canonicalUrl: string; image: string },
+  locale: LocaleKey = options.mainLocale,
 ): JsonLdNode[] {
   if (page.identity === 'home') {
     return [
       buildOrganizationJsonLd(options, content.assets.organizationLogoAbsoluteUrl),
       buildWebSiteJsonLd({
-        name: resolveMultilanguage(options.seo.name, options.mainLocale, options.mainLocale).text,
+        name: resolveMultilanguage(
+          options.seo.name,
+          locale,
+          options.mainLocale,
+        ).text,
         url: meta.canonicalUrl,
         organizationName: options.seo.organization.name,
         organizationUrl: options.siteUrl,
@@ -95,7 +100,14 @@ export function buildPageJsonLd(
   }
   if (page.contentType === 'release' && page.packagePath) {
     const book = content.bookByPackagePath.get(page.packagePath)
-    return book?.type === 'album' ? buildAlbumJsonLd({ book, locale: options.mainLocale, mainLocale: options.mainLocale, pageUrl: meta.canonicalUrl }) : []
+    return book?.type === 'album'
+      ? buildAlbumJsonLd({
+          book,
+          locale,
+          mainLocale: options.mainLocale,
+          pageUrl: meta.canonicalUrl,
+        })
+      : []
   }
   return []
 }
