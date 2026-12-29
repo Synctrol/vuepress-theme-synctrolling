@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   cpSync,
   existsSync,
@@ -36,6 +37,21 @@ function createSite({ base = '/', addBrochure = false } = {}) {
     `from '${pathToFileURL(distTheme).href}'`,
   )
   config = config.replace("base: '/',", `base: '${base}',`)
+  config = config.replace("logo: './assets/logo.svg',", "logo: './assets/logo.svg?v=2#logo',")
+  config = config.replace("src: './media/bg.mp4',", "src: './media/bg.mp4?v=2#bg',")
+  config = config.replace("icon: '/assets/icons/github.svg',", "icon: '/assets/icons/github.svg?x=1',")
+  config = config.replace(
+    '  theme: synctrolTheme({',
+    `  head: [
+    ['meta', { name: 'robots', content: 'index,follow' }],
+    ['meta', { name: 'description', content: 'global description' }],
+    ['meta', { property: 'og:title', content: 'Global title' }],
+    ['link', { rel: 'canonical', href: 'https://global.example/' }],
+    ['meta', { name: 'custom-global', content: 'keep' }],
+    ['link', { rel: 'stylesheet', href: '/docs/custom.css' }],
+  ],
+  theme: synctrolTheme({`,
+  )
   writeFileSync(configPath, config)
   if (addBrochure) {
     const homeDir = join(work, 'content/home')
@@ -45,7 +61,7 @@ function createSite({ base = '/', addBrochure = false } = {}) {
     const zh = readFileSync(zhPath, 'utf8')
     writeFileSync(
       zhPath,
-      `${zh}\n\n[About](/about/)\n\n[Brochure](./assets/brochure.pdf)\n\n![Icon](/assets/icons/github.svg)\n\n<Button href="/releases/">Go</Button>\n`,
+      `${zh}\n\n[About](/about/)\n\n[Brochure](./assets/brochure.pdf)\n\n![Icon](/assets/icons/github.svg)\n\n![Reserved](/assets/a%23b.png?x=1)\n\n<Button href="/releases/">Go</Button>\n`,
     )
   }
   return work
@@ -71,13 +87,29 @@ try {
   assert.doesNotMatch(index, /\/docs\/docs\//)
   assert.match(index, /href="\/docs\/releases\/"/)
   assert.match(index, /href="\/docs\/about\/"/)
-  assert.match(index, /url\(&quot;\/docs\/assets\/icons\/github\.svg&quot;\)/)
+  assert.match(
+    index,
+    /url\(&quot;\/docs\/assets\/icons\/github\.svg\?x=1&quot;\)/,
+  )
   assert.match(
     index,
     /href="\/docs\/assets\/content\/home\/brochure\.[0-9a-f]{8}\.pdf"[^>]*download/,
   )
   assert.match(index, /src="\/docs\/assets\/icons\/github\.svg"/)
+  assert.match(index, /src="\/docs\/assets\/a%23b\.png\?x=1"/)
   assert.match(index, /\/docs\/assets\/global\/logo\.[0-9a-f]{8}\.svg/)
+  const headDescriptions = [...index.matchAll(/<meta name="description" content="([^"]*)"/g)]
+  assert.equal(headDescriptions.length, 1)
+  assert.notEqual(headDescriptions[0][1], 'global description')
+  assert.equal(
+    [...index.matchAll(/<meta property="og:title"/g)].length,
+    1,
+  )
+  assert.doesNotMatch(index, /property="og:title" content="Global title"/)
+  assert.equal([...index.matchAll(/rel="canonical"/g)].length, 1)
+  assert.doesNotMatch(index, /href="https:\/\/global\.example\//)
+  assert.match(index, /name="custom-global" content="keep"/)
+  assert.match(index, /href="\/docs\/custom\.css"/)
   const formats = readFileSync(
     join(baseDist, 'article/formats/index.html'),
     'utf8',
@@ -89,15 +121,31 @@ try {
   )
   const notFound = readFileSync(join(baseDist, '404.html'), 'utf8')
   assert.doesNotMatch(notFound, /src="\.\/media\//)
-  assert.match(notFound, /\/docs\/assets\/global\/bg\.[0-9a-f]{8}\.mp4/)
-  assert.match(notFound, /\/docs\/assets\/global\/logo\.[0-9a-f]{8}\.svg/)
+  assert.match(
+    notFound,
+    /\/docs\/assets\/global\/bg\.[0-9a-f]{8}\.mp4\?v=2#bg/,
+  )
+  assert.match(
+    notFound,
+    /\/docs\/assets\/global\/logo\.[0-9a-f]{8}\.svg\?v=2#logo/,
+  )
+  assert.match(notFound, /name="robots" content="noindex,follow"/)
+  assert.match(notFound, /name="description" content=""/)
+  assert.doesNotMatch(notFound, /property="og:/)
+  assert.doesNotMatch(notFound, /rel="canonical"/)
+  assert.doesNotMatch(notFound, /application\/ld\+json/)
+  assert.match(notFound, /name="custom-global" content="keep"/)
 
   // Legacy public mirror: stale removed album assets must not be published on
   // consecutive builds, while consumer public files are preserved.
   const legacySite = createSite()
+  const legacyHash = createHash('sha256')
+    .update('old-mirror')
+    .digest('hex')
+    .slice(0, 8)
   const legacyMirror = join(
     legacySite,
-    '.vuepress/public/assets/content/release/removed/cover.deadbeef.webp',
+    `.vuepress/public/assets/content/release/removed/cover.${legacyHash}.webp`,
   )
   mkdirSync(join(legacyMirror, '..'), { recursive: true })
   writeFileSync(legacyMirror, 'old-mirror')
@@ -109,7 +157,7 @@ try {
     const dest = join(legacySite, '.vuepress/dist')
     assert.equal(
       existsSync(
-        join(dest, 'assets/content/release/removed/cover.deadbeef.webp'),
+        join(dest, `assets/content/release/removed/cover.${legacyHash}.webp`),
       ),
       false,
       'stale public mirror must not be republished',
