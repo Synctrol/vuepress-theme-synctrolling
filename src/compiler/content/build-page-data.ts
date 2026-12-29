@@ -54,7 +54,7 @@ import {
 import { buildPageSeo } from '../seo/build-page-seo.js'
 import { serializeHeadTags } from '../seo/serialize-head.js'
 import { resolveRenderUnitLinks } from './resolve-render-links.js'
-import { compileMarkdownToRenderUnits } from './markdown-to-render-units.js'
+import { compileMarkdownToRenderUnitsCached } from './markdown-to-render-units.js'
 
 export interface BuildPageDataInput {
   compiled: CompiledPage
@@ -370,7 +370,7 @@ export function buildPageDataForPage(
       unitCache.set(key, [])
       return []
     }
-    const compiledUnits = compileMarkdownToRenderUnits(markdown.body, {
+    const compiledUnits = compileMarkdownToRenderUnitsCached(markdown.body, {
       path: markdown.filePath,
     })
     const rewritten = resolveRenderUnitLinks(compiledUnits, {

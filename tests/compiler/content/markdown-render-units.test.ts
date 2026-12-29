@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   compileMarkdownToRenderUnits,
+  compileMarkdownToRenderUnitsCached,
   rewriteRenderUnitAssets,
+  tokenizeMarkdownCached,
 } from '../../../src/compiler/content/markdown-to-render-units'
 import {
   isDiagnosticError,
@@ -557,6 +559,26 @@ Text with ~~removed~~ markup.`,
         '<TabView>\n<TabPanel label="One">\n<OnlinePlayer type="audio" link="/media/a.mp3" />\n</TabPanel>\n</TabView>',
       ),
     ).toHaveLength(1)
+  })
+
+
+  it('reuses cached tokens and render units for repeated compiler passes', () => {
+    const body = '# Cached\n\n![A](./assets/a.webp)'
+    const first = compileMarkdownToRenderUnitsCached(body, {
+      path: '/content/cached.md',
+    })
+    const second = compileMarkdownToRenderUnitsCached(body, {
+      path: '/content/cached.md',
+    })
+    expect(second).toBe(first)
+    expect(
+      tokenizeMarkdownCached(body, { path: '/content/cached.md' }),
+    ).toBe(tokenizeMarkdownCached(body, { path: '/content/cached.md' }))
+    expect(
+      compileMarkdownToRenderUnitsCached(body, {
+        path: '/content/other.md',
+      }),
+    ).not.toBe(first)
   })
 
 })

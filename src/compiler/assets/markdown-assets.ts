@@ -1,7 +1,7 @@
 import { fail } from '../diagnostics.js'
 import {
-  compileMarkdownToRenderUnits,
-  tokenizeMarkdown,
+  compileMarkdownToRenderUnitsCached,
+  tokenizeMarkdownCached,
 } from '../content/markdown-to-render-units.js'
 import type {
   ComponentProps,
@@ -114,7 +114,7 @@ export function extractMarkdownAssetReferences(
   body: string,
   options: { path?: string } = {},
 ): AssetReference[] {
-  const units = compileMarkdownToRenderUnits(body, options)
+  const units = compileMarkdownToRenderUnitsCached(body, options)
   const refs: AssetReference[] = []
   collectRenderUnitRefs(units, refs)
   return refs
@@ -133,7 +133,7 @@ export function assertNoRawHtmlRelativeAssets(
   body: string,
   markdownPath: string,
 ): void {
-  const tokens = tokenizeMarkdown(body)
+  const tokens = tokenizeMarkdownCached(body, { path: markdownPath })
   const rawHtml: string[] = []
   for (const token of tokens) {
     if (token.type === 'html_block') {

@@ -934,12 +934,10 @@ function validateBlockUnits(
   }
 }
 
-/** Parse a Markdown fragment to render units. */
-export function compileMarkdownToRenderUnits(
+function assertNoRemovedFormatter(
   markdown: string,
-  options: { path?: string } = {},
-): RenderUnit[] {
-  const path = options.path
+  path: string | undefined,
+): void {
   if (/^:{3,}\s*home-logo\s*$/m.test(markdown)) {
     diagnostic(
       'UNSUPPORTED_FORMATTER',
@@ -947,8 +945,62 @@ export function compileMarkdownToRenderUnits(
       path,
     )
   }
+}
+
+/** Parse a Markdown fragment to render units. */
+export function compileMarkdownToRenderUnits(
+  markdown: string,
+  options: { path?: string } = {},
+): RenderUnit[] {
+  const path = options.path
+  assertNoRemovedFormatter(markdown, path)
   const units = convertTokens(tokenizeMarkdown(markdown, { path }), path, 0)
   validateBlockUnits(units, undefined, path)
+  return units
+}
+
+const MARKDOWN_CACHE_LIMIT = 512
+const tokenCache = new Map<string, Token[]>()
+const unitCache = new Map<string, RenderUnit[]>()
+
+function cacheKey(markdown: string, path: string | undefined): string {
+  return `${path ?? ''}\u0000${markdown}`
+}
+
+function cacheSet<T>(cache: Map<string, T>, key: string, value: T): void {
+  if (cache.size >= MARKDOWN_CACHE_LIMIT) cache.clear()
+  cache.set(key, value)
+}
+
+/** Shared tokenization cache for compiler passes that revisit a body. */
+export function tokenizeMarkdownCached(
+  markdown: string,
+  options: { path?: string } = {},
+): Token[] {
+  const key = cacheKey(markdown, options.path)
+  const cached = tokenCache.get(key)
+  if (cached !== undefined) return cached
+  const tokens = tokenizeMarkdown(markdown, options)
+  cacheSet(tokenCache, key, tokens)
+  return tokens
+}
+
+/**
+ * Shared compiled-body cache used by asset scanning and page-data building.
+ * Returned units are treated as read-only by callers.
+ */
+export function compileMarkdownToRenderUnitsCached(
+  markdown: string,
+  options: { path?: string } = {},
+): RenderUnit[] {
+  const key = cacheKey(markdown, options.path)
+  const cached = unitCache.get(key)
+  if (cached !== undefined) return cached
+  const path = options.path
+  assertNoRemovedFormatter(markdown, path)
+  const units = convertTokens(tokenizeMarkdownCached(markdown, options), path, 0)
+  validateBlockUnits(units, undefined, path)
+  cacheSet(unitCache, key, units)
   return units
 }
 
