@@ -1264,6 +1264,109 @@ comment -->`),
     }
   })
 
+
+  it('keeps matched outer containers when nested code blocks return to outer paragraphs', () => {
+    const inlinePlayer =
+      '<OnlinePlayer type="audio" link="./assets/example.mp3" />'
+    const outerParagraph = {
+      type: 'paragraph' as const,
+      children: [
+        { type: 'text' as const, text: 'end' },
+        {
+          type: 'code' as const,
+          text: ' <OnlinePlayer type="audio" link="./assets/example.mp3" /> end',
+        },
+      ],
+    }
+    expect(
+      compileMarkdownToRenderUnits(
+        `- 1.     item \`start\n    end\`\n${inlinePlayer}\nend\``,
+      ),
+    ).toEqual([
+      {
+        type: 'list',
+        ordered: false,
+        items: [
+          [
+            {
+              type: 'list',
+              ordered: true,
+              items: [[{ type: 'code', content: 'item `start' }]],
+            },
+            outerParagraph,
+          ],
+        ],
+      },
+    ])
+    expect(
+      compileMarkdownToRenderUnits(
+        `- >     item \`start\n    end\`\n${inlinePlayer}\nend\``,
+      ),
+    ).toEqual([
+      {
+        type: 'list',
+        ordered: false,
+        items: [
+          [
+            {
+              type: 'blockquote',
+              children: [{ type: 'code', content: 'item `start' }],
+            },
+            outerParagraph,
+          ],
+        ],
+      },
+    ])
+    for (const body of [
+      `- 1.     item \`start\n    \`z\n${inlinePlayer}\nend\``,
+      `- >     item \`start\n    \`z\n${inlinePlayer}\nend\``,
+    ]) {
+      expect(compileMarkdownToRenderUnits(body)).toEqual([
+        {
+          type: 'list',
+          ordered: false,
+          items: [
+            [
+              body.includes('1.     ')
+                ? {
+                    type: 'list',
+                    ordered: true,
+                    items: [[{ type: 'code', content: 'item `start' }]],
+                  }
+                : {
+                    type: 'blockquote',
+                    children: [{ type: 'code', content: 'item `start' }],
+                  },
+              {
+                type: 'paragraph',
+                children: [
+                  {
+                    type: 'code',
+                    text: 'z <OnlinePlayer type="audio" link="./assets/example.mp3" /> end',
+                  },
+                ],
+              },
+            ],
+          ],
+        },
+      ])
+    }
+    for (const body of [
+      `- 1.     item \`start\n\tend\`\n${inlinePlayer}\nend\``,
+      `- >     item \`start\n\tend\`\n${inlinePlayer}\nend\``,
+      `> - 1.     item \`start\n>     end\`\n${inlinePlayer}\nend\``,
+      `> - >     item \`start\n>     end\`\n${inlinePlayer}\nend\``,
+      `- - -     item \`start\n      end\`\n${inlinePlayer}\nend\``,
+    ]) {
+      const units = compileMarkdownToRenderUnits(body)
+      const json = JSON.stringify(units)
+      expect(json).not.toContain('"name":"OnlinePlayer"')
+      expect(json).toContain('"type":"code"')
+      expect(json).toContain('item `start')
+      expect(json).toContain('<OnlinePlayer')
+    }
+  })
+
   it('keeps setext heading backticks out of following components', () => {
     expect(
       compileMarkdownToRenderUnits(

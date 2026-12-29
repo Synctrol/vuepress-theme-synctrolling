@@ -341,43 +341,31 @@ function resolveParagraphStart(
   active: ParagraphContainer,
 ): ParagraphStartResolution {
   let contentLine = line
-  let matchedAll = true
+  const matchedLayers: ContainerLayer[] = []
   for (const layer of active.layers) {
     if (layer.kind === 'blockquote') {
       const afterQuote = consumeBlockquoteMarker(contentLine)
-      if (afterQuote === null) {
-        matchedAll = false
-        break
-      }
+      if (afterQuote === null) break
       contentLine = afterQuote
+      matchedLayers.push(layer)
       continue
     }
     const indent = countIndent(contentLine).indent
     if (indent >= layer.contentIndent) {
       contentLine = dedentRawLine(contentLine, layer.contentIndent)
+      matchedLayers.push(layer)
     } else {
-      matchedAll = false
       break
     }
   }
-  if (matchedAll) {
-    const extra = parseParagraphContainer(contentLine)
-    const content = extra.content
-    const rawIndent = countIndent(content).indent
-    return {
-      container: {
-        layers: [...active.layers, ...extra.container.layers],
-      },
-      contentLine: content,
-      relativeIndent:
-        topIndent === undefined ? rawIndent : rawIndent - topIndent,
-    }
-  }
-  const parsed = parseParagraphContainer(line)
-  const rawIndent = countIndent(parsed.content).indent
+  const extra = parseParagraphContainer(contentLine)
+  const content = extra.content
+  const rawIndent = countIndent(content).indent
   return {
-    container: parsed.container,
-    contentLine: parsed.content,
+    container: {
+      layers: [...matchedLayers, ...extra.container.layers],
+    },
+    contentLine: content,
     relativeIndent:
       topIndent === undefined ? rawIndent : rawIndent - topIndent,
   }

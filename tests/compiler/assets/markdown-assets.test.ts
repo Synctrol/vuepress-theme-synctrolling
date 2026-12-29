@@ -198,6 +198,15 @@ describe('extractMarkdownAssetRefs', () => {
       '> - > text `start\n> > quote `end\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '-     item `start\n    end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '-     item `start\n    `z\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- 1.     item `start\n    end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- 1.     item `start\n    `z\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- >     item `start\n    end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- >     item `start\n    `z\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- 1.     item `start\n\tend`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- >     item `start\n\tend`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> - 1.     item `start\n>     end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> - >     item `start\n>     end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- - -     item `start\n      end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
     ]
     for (const body of variants) {
       expect(extractMarkdownAssetRefs(body)).toEqual([])
