@@ -114,7 +114,7 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toMatch(/\.syn-hero__brand\s*\{[^}]*width: 100%;[^}]*max-width: 486px;[^}]*min-width: 0;[^}]*flex-shrink: 0;/)
     expect(shell).toMatch(/\.syn-hero__text-brand\s*\{[^}]*width: 100%;[^}]*max-width: 486px;[^}]*height: auto;[^}]*aspect-ratio: 354 \/ 130;/)
     expect(shell).toMatch(/\.syn-latest-box\s*\{[^}]*width: 430px;[^}]*max-width: 100%;[^}]*flex-shrink: 0;/)
-    expect(shell).toMatch(/\.syn-latest-box\s*\{[^}]*margin-left: auto;/)
+    expect(shell).not.toMatch(/\.syn-latest-box\s*\{[^}]*margin-left: auto;/)
     expect(shell).toMatch(/\.syn-chapter--releases\s*\{[^}]*margin-top: 30vh;/)
     expect(shell).toMatch(/@media \(max-width: 1199px\)[\s\S]*\.syn-hero__text-brand,\s*\n\s*\.syn-latest-box\s*\{[^}]*width: min\(430px, 100%\);/)
     expect(shell).toContain('.syn-drawer-fade-enter-active')

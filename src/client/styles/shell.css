@@ -567,7 +567,6 @@
   width: 430px;
   max-width: 100%;
   flex-shrink: 0;
-  margin-left: auto;
   padding: 0 20px 0 0;
   cursor: pointer;
   overflow: hidden;
@@ -931,10 +930,6 @@
   .syn-latest-box {
     width: min(430px, 100%);
     max-width: 100%;
-  }
-
-  .syn-latest-box {
-    margin-left: 0;
   }
 
   .syn-home-releases {
