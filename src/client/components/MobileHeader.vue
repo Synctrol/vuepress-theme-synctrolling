@@ -12,13 +12,6 @@ const homeHref = computed(() =>
 
 <template>
   <header class="syn-mobile-header">
-    <a
-      class="syn-mobile-header__brand"
-      :href="homeHref"
-      :aria-label="context.messages.value.home"
-    >
-      <SiteBrand mobile />
-    </a>
     <button
       type="button"
       class="syn-mobile-header__menu"
@@ -39,5 +32,12 @@ const homeHref = computed(() =>
         <path d="M3 7h18M3 12h18M3 17h18" />
       </svg>
     </button>
+    <a
+      class="syn-mobile-header__brand"
+      :href="homeHref"
+      :aria-label="context.messages.value.home"
+    >
+      <SiteBrand mobile />
+    </a>
   </header>
 </template>

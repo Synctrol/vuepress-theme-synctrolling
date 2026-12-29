@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
 import { createFocusTrap, type FocusTrap } from '../a11y/focus-trap.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import LanguageTag from './LanguageTag.vue'
@@ -8,6 +9,9 @@ import SiteNav from './SiteNav.vue'
 import SocialLinks from './SocialLinks.vue'
 
 const context = useSynctrol()
+const homeHref = computed(() =>
+  joinPublicPath(normalizeBase(context.base.value), '/'),
+)
 const panel = ref<HTMLElement | null>(null)
 let trap: FocusTrap | undefined
 let restoreFocus: HTMLElement | null = null
@@ -76,7 +80,6 @@ onBeforeUnmount(() => {
       @click="onPanelClick"
     >
       <div class="syn-drawer__head">
-        <SiteBrand mobile />
         <button
           type="button"
           class="syn-drawer__close"
@@ -95,6 +98,13 @@ onBeforeUnmount(() => {
             <path d="M5 5l14 14M19 5L5 19" />
           </svg>
         </button>
+        <a
+          class="syn-drawer__brand"
+          :href="homeHref"
+          :aria-label="context.messages.value.home"
+        >
+          <SiteBrand mobile />
+        </a>
       </div>
       <SiteNav variant="drawer" />
       <div class="syn-drawer__bottom">

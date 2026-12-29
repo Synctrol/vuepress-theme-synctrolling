@@ -72,12 +72,18 @@ describe('shell navigation and language tag', () => {
   it('uses the configured horizontal mobile logo in the mobile bar and drawer', () => {
     const context = makeContext()
     const header = mount(MobileHeader, provideContext(context))
+    const headerNode = header.find('.syn-mobile-header').element
+    expect(headerNode.firstElementChild?.classList.contains('syn-mobile-header__menu')).toBe(true)
+    expect(headerNode.lastElementChild?.classList.contains('syn-mobile-header__brand')).toBe(true)
     const headerLogo = header.find('.syn-brand-mark--mobile')
     expect(headerLogo.exists()).toBe(true)
     expect(headerLogo.attributes('style') ?? '').toContain('mobile-logo.hash.png')
 
     context.setDrawerOpen(true)
     const drawer = mount(NavDrawer, provideContext(context))
+    const drawerHead = drawer.find('.syn-drawer__head').element
+    expect(drawerHead.firstElementChild?.classList.contains('syn-drawer__close')).toBe(true)
+    expect(drawerHead.lastElementChild?.classList.contains('syn-drawer__brand')).toBe(true)
     const drawerLogo = drawer.find('.syn-drawer__head .syn-brand-mark--mobile')
     expect(drawerLogo.exists()).toBe(true)
     expect(drawer.find('.syn-drawer__head').exists()).toBe(true)
