@@ -75,6 +75,13 @@ assert.doesNotMatch(notFound, /url\(&quot;\.\/assets\/logo\.png/)
 assert.match(notFound, /\/assets\/global\/yoku\.[0-9a-f]{8}\.mp4/)
 assert.match(notFound, /\/assets\/global\/logo\.[0-9a-f]{8}\.png/)
 
+const clientJs = readdirSync(resolve(dist, 'assets'))
+  .filter((name) => name.endsWith('.js'))
+  .map((name) => readFileSync(resolve(dist, 'assets', name), 'utf8'))
+  .join('\n')
+assert.doesNotMatch(clientJs, /markdown-it|linkify-it/)
+assert.doesNotMatch(clientJs, /reference_definition/)
+
 const album = readFileSync(resolve(dist, 'releases/masterpiece/index.html'), 'utf8')
 assert.match(album, /data-testid="release-detail-root"/)
 assert.match(album, /data-testid="album-tracklist"/)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
-import { resolveOnlinePlayer } from '../../platforms/online-player.js'
+import { resolveOnlinePlayer } from '../../shared/online-player.js'
 import { formatMessage } from '../../shared/format-message.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import { SYNCTROL_TAB_PANEL_ACTIVE_KEY } from './release/tabs-context.js'
