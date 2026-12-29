@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
 import { isAlbumBrandOverContent } from '../media/album-brand-scroll.js'
+import SiteBrand from './SiteBrand.vue'
 
 const context = useSynctrol()
 const brand = computed(() => {
@@ -20,7 +21,42 @@ const homeHref = computed(() =>
 
 const brandEl = ref<HTMLElement | null>(null)
 const scrolled = ref(false)
+const previewingSite = ref(false)
 let frame: number | undefined
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+const SITE_PREVIEW_DELAY_MS = 480
+
+function isDesktopViewport(): boolean {
+  if (typeof window === 'undefined') return false
+  if (typeof window.matchMedia !== 'function') return true
+  return window.matchMedia('(min-width: 901px)').matches
+}
+
+function cancelPreviewTimer(): void {
+  if (previewTimer !== undefined) {
+    clearTimeout(previewTimer)
+    previewTimer = undefined
+  }
+}
+
+function resetSitePreview(): void {
+  cancelPreviewTimer()
+  previewingSite.value = false
+}
+
+function onLogoPointerEnter(event: PointerEvent): void {
+  if (event.pointerType === 'touch' || !isDesktopViewport()) return
+  cancelPreviewTimer()
+  previewingSite.value = false
+  previewTimer = setTimeout(() => {
+    previewTimer = undefined
+    previewingSite.value = true
+  }, SITE_PREVIEW_DELAY_MS)
+}
+
+function onLogoPointerLeave(): void {
+  resetSitePreview()
+}
 
 function measure(): void {
   if (typeof document === 'undefined') return
@@ -55,6 +91,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelPreviewTimer()
   if (frame !== undefined && typeof window !== 'undefined') {
     window.cancelAnimationFrame(frame)
   }
@@ -66,6 +103,7 @@ onBeforeUnmount(() => {
 watch(
   () => context.routePath.value,
   () => {
+    resetSitePreview()
     void nextTick(scheduleMeasure)
   },
 )
@@ -81,7 +119,7 @@ watch(
     <a
       ref="brandEl"
       class="syn-album-brand"
-      :class="{ 'is-scrolled': scrolled }"
+      :class="{ 'is-scrolled': scrolled, 'is-site-preview': previewingSite }"
       :data-logo-effect="brand.logoEffect"
       :href="homeHref"
       :aria-label="brand.title"
@@ -91,8 +129,22 @@ watch(
         class="syn-album-brand__logo"
         :src="brand.logo"
         :alt="brand.title"
+        @pointerenter="onLogoPointerEnter"
+        @pointerleave="onLogoPointerLeave"
       />
-      <span v-else class="syn-album-brand__title">{{ brand.title }}</span>
+      <span
+        v-else
+        class="syn-album-brand__title"
+        @pointerenter="onLogoPointerEnter"
+        @pointerleave="onLogoPointerLeave"
+      >{{ brand.title }}</span>
     </a>
+    <div
+      class="syn-album-site-logo"
+      :class="{ 'is-visible': previewingSite }"
+      aria-hidden="true"
+    >
+      <SiteBrand />
+    </div>
   </template>
 </template>

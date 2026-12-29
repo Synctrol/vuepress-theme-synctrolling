@@ -213,6 +213,36 @@
   animation: syn-brand-in 0.42s ease 0.12s both;
 }
 
+.syn-album-brand__logo,
+.syn-album-brand__title {
+  transition: opacity 0.25s ease;
+}
+
+.syn-album-brand.is-site-preview .syn-album-brand__logo,
+.syn-album-brand.is-site-preview .syn-album-brand__title {
+  opacity: 0;
+}
+
+.syn-album-site-logo {
+  position: fixed;
+  z-index: 26;
+  top: 58px;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  width: var(--syn-rail-width);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.32s ease, visibility 0s linear 0.32s;
+}
+
+.syn-album-site-logo.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.32s ease, visibility 0s linear 0s;
+}
+
 .syn-album-brand[data-logo-effect='light'] {
   filter:
     drop-shadow(0 0 8px rgba(var(--highlight-rgb), 0.92))
@@ -333,12 +363,6 @@
   display: inline-flex;
   align-items: center;
   transition: opacity 0.25s ease;
-}
-
-.syn-app[data-album='true'] .syn-drawer__brand {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
 }
 
 .syn-drawer__close,
@@ -850,7 +874,8 @@
 }
 
 @media (max-width: 900px) {
-  .syn-rail {
+  .syn-rail,
+  .syn-album-site-logo {
     display: none;
   }
 
@@ -1007,6 +1032,11 @@
     transition: none;
   }
   .syn-album-brand-scrim {
+    transition: none;
+  }
+  .syn-album-brand__logo,
+  .syn-album-brand__title,
+  .syn-album-site-logo {
     transition: none;
   }
   .syn-rail__brand,
