@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- 专辑页首屏新增制品编号展示：读取 `book.yml` 的 `credit.catalogNumber`，桌面端右对齐显示在日期上方；移动端与日期并排并用 `·` 连接；多个编号用 ` / ` 连接。
+
 ## [0.4.2] - 2026-12-30
 
 ### Changed

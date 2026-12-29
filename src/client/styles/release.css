@@ -97,7 +97,17 @@
   color: rgba(var(--highlight-rgb), 0.66);
 }
 
-.syn-album-hero__date {
+.syn-album-hero__meta-end {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.syn-album-hero__date,
+.syn-album-hero__catalog-number {
   margin: 0;
   font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
@@ -307,6 +317,18 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 14px;
+  }
+
+  .syn-album-hero__meta-end {
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+  }
+
+  .syn-album-hero__catalog-number::before {
+    content: '·';
+    margin: 0 8px;
+    color: var(--muted);
   }
 
   .syn-album-body {

@@ -11,6 +11,13 @@ const view = computed(() => {
   const current = context.variant.value?.view
   return current?.kind === 'release-detail' ? current : undefined
 })
+const catalogNumber = computed(() => {
+  const value = view.value?.book?.credit?.catalogNumber
+  if (value === undefined) return undefined
+  const values = Array.isArray(value) ? value : [value]
+  const joined = values.join(' / ')
+  return joined.length > 0 ? joined : undefined
+})
 
 const heroEl = ref<HTMLElement | null>(null)
 const metaEl = ref<HTMLElement | null>(null)
@@ -126,7 +133,14 @@ watch(
           <h1 ref="titleEl">{{ view.displayTitle }}</h1>
           <p v-if="view.hint" class="syn-album-hero__hint">{{ view.hint }}</p>
         </div>
-        <p class="syn-album-hero__date">{{ view.date }}</p>
+        <div class="syn-album-hero__meta-end">
+          <p class="syn-album-hero__date">{{ view.date }}</p>
+          <p
+            v-if="catalogNumber"
+            class="syn-album-hero__catalog-number"
+            data-testid="release-catalog-number"
+          >{{ catalogNumber }}</p>
+        </div>
       </div>
     </section>
 

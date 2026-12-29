@@ -794,6 +794,7 @@ credit:
 
 - 固定顺序渲染：发行日期（来自 `date`）、`catalogNumber`、`illustrator`、`designer`、`mastering`、`mix`、`webDesign`、`producer`、`specialThanks`、`copyright`。
 - 值为字符串或非空字符串数组；数组每项单独输出一行。未知 credit key 报错。
+- 配置 `credit.catalogNumber` 时，专辑页首屏也会在右下方展示制品编号：桌面端位于日期上方并右对齐；移动端与日期并排并以 `·` 连接（数组以 ` / ` 连接）。
 
 #### Album 分支
 
