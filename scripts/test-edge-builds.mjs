@@ -300,6 +300,10 @@ try {
       '- > quote `start\n  --\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '> - > quote `start\n>   --\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '-     item `start\nend`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '- > text `start\n> quote `end\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> - > text `start\n> > quote `end\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '-     item `start\n    end`\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '-     item `start\n    `z\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '# One `\n<Box>\n  <Notice title="Tip">S13</Notice>\n  <Button href="/releases/">`tick`</Button>\n</Box>',
       'One `\n=====\n<Box>\n  <Notice>\n    <Button href="./assets/only.pdf">`Download`</Button>\n  </Notice>\n</Box>',
     ].join('\n\n')

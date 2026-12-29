@@ -309,9 +309,9 @@ function resolveContainerLine(
       const afterQuote = consumeBlockquoteMarker(contentLine)
       if (afterQuote === null) {
         lazy = true
-      } else {
-        contentLine = afterQuote
+        break
       }
+      contentLine = afterQuote
       continue
     }
     const indent = countIndent(contentLine).indent
@@ -319,6 +319,7 @@ function resolveContainerLine(
       contentLine = dedentRawLine(contentLine, layer.contentIndent)
     } else {
       lazy = true
+      break
     }
   }
   const nested = consumeBlockquoteMarker(contentLine) !== null
@@ -326,6 +327,60 @@ function resolveContainerLine(
   const relativeIndent =
     topIndent === undefined ? rawIndent : rawIndent - topIndent
   return { contentLine, relativeIndent, lazy, nested }
+}
+
+interface ParagraphStartResolution {
+  container: ParagraphContainer
+  contentLine: string
+  relativeIndent: number
+}
+
+function resolveParagraphStart(
+  line: string,
+  topIndent: number | undefined,
+  active: ParagraphContainer,
+): ParagraphStartResolution {
+  let contentLine = line
+  let matchedAll = true
+  for (const layer of active.layers) {
+    if (layer.kind === 'blockquote') {
+      const afterQuote = consumeBlockquoteMarker(contentLine)
+      if (afterQuote === null) {
+        matchedAll = false
+        break
+      }
+      contentLine = afterQuote
+      continue
+    }
+    const indent = countIndent(contentLine).indent
+    if (indent >= layer.contentIndent) {
+      contentLine = dedentRawLine(contentLine, layer.contentIndent)
+    } else {
+      matchedAll = false
+      break
+    }
+  }
+  if (matchedAll) {
+    const extra = parseParagraphContainer(contentLine)
+    const content = extra.content
+    const rawIndent = countIndent(content).indent
+    return {
+      container: {
+        layers: [...active.layers, ...extra.container.layers],
+      },
+      contentLine: content,
+      relativeIndent:
+        topIndent === undefined ? rawIndent : rawIndent - topIndent,
+    }
+  }
+  const parsed = parseParagraphContainer(line)
+  const rawIndent = countIndent(parsed.content).indent
+  return {
+    container: parsed.container,
+    contentLine: parsed.content,
+    relativeIndent:
+      topIndent === undefined ? rawIndent : rawIndent - topIndent,
+  }
 }
 
 function isInlineCodeBlockBoundary(
@@ -1218,7 +1273,7 @@ function prepareComponentLines(
   let inComment = false
   let inlineCodeTicks: number | null = null
   let inParagraph = false
-  let paragraphContainer: ParagraphContainer = { layers: [] }
+  let blockContainer: ParagraphContainer = { layers: [] }
   const indentStack: number[] = []
 
   for (let i = 0; i < rawLines.length; i += 1) {
@@ -1287,58 +1342,64 @@ function prepareComponentLines(
       continue
     }
 
-    const paragraphWasOpen = inParagraph
-    const parsedNewContainer = parseParagraphContainer(line)
-    const newParagraphContainer = parsedNewContainer.container
-    const openingIndent = countIndent(parsedNewContainer.content).indent
-    const openingRelativeIndent =
-      topIndent === undefined ? openingIndent : openingIndent - topIndent
-    const resolvedCurrent = paragraphWasOpen
-      ? resolveContainerLine(line, topIndent, paragraphContainer)
+    const paragraphWasOpen: boolean = inParagraph
+    const resolvedPrevious: ResolvedContainerLine | null = paragraphWasOpen
+      ? resolveContainerLine(line, topIndent, blockContainer)
       : null
-    const resolvedTrimmed =
-      resolvedCurrent === null
-        ? ''
-        : resolvedCurrent.contentLine.trimStart()
-    const resolvedAligned =
-      resolvedCurrent !== null &&
-      !resolvedCurrent.lazy &&
-      !resolvedCurrent.nested
-    const currentStartsList =
-      resolvedCurrent !== null &&
-      !resolvedCurrent.nested &&
-      resolvedCurrent.relativeIndent <= 3 &&
-      isParagraphInterruptingListText(resolvedTrimmed)
-    const scanContainer =
-      paragraphWasOpen && !currentStartsList
-        ? paragraphContainer
-        : newParagraphContainer
-    const isAtxHeading =
+    const previousStartsList: boolean =
+      resolvedPrevious !== null &&
+      !resolvedPrevious.nested &&
+      resolvedPrevious.relativeIndent <= 3 &&
+      isParagraphInterruptingListText(
+        resolvedPrevious.contentLine.trimStart(),
+      )
+    const startsNewBlock: boolean =
+      !paragraphWasOpen ||
+      resolvedPrevious!.nested ||
+      previousStartsList
+    const lineStart = startsNewBlock
+      ? resolveParagraphStart(line, topIndent, blockContainer)
+      : null
+    const effectiveContainer =
+      lineStart === null ? blockContainer : lineStart.container
+    const resolvedCurrent: ResolvedContainerLine =
+      lineStart === null
+        ? resolvedPrevious!
+        : {
+            contentLine: lineStart.contentLine,
+            relativeIndent: lineStart.relativeIndent,
+            lazy: false,
+            nested: false,
+          }
+    if (startsNewBlock) blockContainer = effectiveContainer
+    const continuesParagraph: boolean = paragraphWasOpen && !startsNewBlock
+    const resolvedTrimmed = resolvedCurrent.contentLine.trimStart()
+    const isAtxHeading: boolean =
       (relativeIndent <= 3 && isAtxHeadingText(body)) ||
-      (resolvedCurrent !== null &&
-        !resolvedCurrent.nested &&
+      (!resolvedCurrent.nested &&
         resolvedCurrent.relativeIndent <= 3 &&
         isAtxHeadingText(resolvedTrimmed))
-    const isSetextUnderline =
-      resolvedAligned &&
+    const isSetextUnderline: boolean =
+      continuesParagraph &&
+      !resolvedCurrent.lazy &&
+      !resolvedCurrent.nested &&
       resolvedCurrent.relativeIndent <= 3 &&
       isSetextUnderlineText(resolvedTrimmed)
-    const isThematicBreak =
+    const isThematicBreak: boolean =
       (relativeIndent <= 3 && isThematicBreakText(body)) ||
-      (resolvedCurrent !== null &&
+      (!resolvedCurrent.nested &&
         resolvedCurrent.relativeIndent <= 3 &&
         isThematicBreakText(resolvedTrimmed))
-    const isHtmlCommentLine =
+    const isHtmlCommentLine: boolean =
       (relativeIndent <= 3 && body.startsWith('<!--')) ||
-      (resolvedCurrent !== null &&
+      (!resolvedCurrent.nested &&
         resolvedCurrent.relativeIndent <= 3 &&
         resolvedTrimmed.startsWith('<!--'))
-    const isHeadingLine = isAtxHeading || isSetextUnderline
+    const isHeadingLine: boolean = isAtxHeading || isSetextUnderline
     const isStandaloneIndentedCode: boolean =
-      openingRelativeIndent >= 4 &&
-      (!paragraphWasOpen || currentStartsList)
+      !continuesParagraph && resolvedCurrent.relativeIndent >= 4
     if (isHeadingLine || isStandaloneIndentedCode) inlineCodeTicks = null
-    const startedInInlineCode = inlineCodeTicks !== null
+    const startedInInlineCode: boolean = inlineCodeTicks !== null
     const scanned: InlineCodeScanResult = isStandaloneIndentedCode
       ? { ticks: null, opensCommentBlock: false }
       : scanInlineCodeLine(line, inlineCodeTicks, {
@@ -1349,7 +1410,7 @@ function prepareComponentLines(
               i + 1,
               ticks,
               topIndent,
-              scanContainer,
+              effectiveContainer,
             ),
         })
     inlineCodeTicks = scanned.ticks
@@ -1408,9 +1469,6 @@ function prepareComponentLines(
         }
       }
       inParagraph = componentChunks === null
-      if (componentChunks === null && !paragraphWasOpen) {
-        paragraphContainer = newParagraphContainer
-      }
       continue
     }
 
@@ -1420,20 +1478,12 @@ function prepareComponentLines(
       indent,
       componentChunks: null,
     })
-    const endsParagraph =
+    inParagraph = !(
       isStandaloneIndentedCode ||
       isHeadingLine ||
       isThematicBreak ||
-      isHtmlCommentLine ||
-      resolvedCurrent?.nested === true
-    if (endsParagraph) {
-      inParagraph = false
-    } else {
-      inParagraph = true
-      if (!paragraphWasOpen || currentStartsList) {
-        paragraphContainer = newParagraphContainer
-      }
-    }
+      isHtmlCommentLine
+    )
   }
 
   const root: ComponentFrame = { name: null, openIndent: 0, dedent: 0 }
