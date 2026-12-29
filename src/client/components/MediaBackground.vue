@@ -8,6 +8,8 @@ interface OverlayLayer {
   generation: number
   background: PageBackground
   state: 'entering' | 'active' | 'leaving'
+  loaded: boolean
+  failed: boolean
 }
 
 const props = defineProps<{
@@ -21,17 +23,11 @@ const scrollTop = ref(0)
 const viewportHeight = ref(0)
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
-const failedMedia = new Set<string>()
-const loadedMedia = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
 const globalVideo = ref<HTMLVideoElement | null>(null)
 
 function copyBackground(background: PageBackground): PageBackground {
   return { ...background }
-}
-
-function mediaKey(background: PageBackground): string {
-  return `${background.kind}\u0000${background.src}`
 }
 
 const hasOverlay = computed(
@@ -50,6 +46,8 @@ const overlayLayers = ref<OverlayLayer[]>(
           generation,
           background: copyBackground(props.background),
           state: 'active',
+          loaded: false,
+          failed: false,
         },
       ]
     : [],
@@ -161,8 +159,9 @@ watch(
       generation: requestGeneration,
       background: copyBackground(props.background),
       state: reducedMotion.value ? 'active' : 'entering',
+      loaded: false,
+      failed: false,
     }
-    failedMedia.delete(mediaKey(next.background))
     if (reducedMotion.value) {
       overlayLayers.value = [next]
       pauseGlobalVideo()
@@ -212,65 +211,53 @@ function onGlobalError(): void {
 }
 
 function onOverlayLoaded(layer: OverlayLayer): void {
-  const key = mediaKey(layer.background)
-  failedMedia.delete(key)
-  loadedMedia.add(key)
+  layer.loaded = true
+  layer.failed = false
 }
 
-function recoverFromOverlayFailure(failedKey: string): void {
-  overlayLayers.value = overlayLayers.value.filter(
-    (layer) => mediaKey(layer.background) !== failedKey,
+function isCurrentTargetLayer(layer: OverlayLayer): boolean {
+  if (!hasOverlay.value) return false
+  if (layer.generation !== generation) return false
+  return overlayLayers.value.some(
+    (candidate) =>
+      candidate.id === layer.id &&
+      candidate.generation === layer.generation,
   )
-  const remaining = overlayLayers.value
+}
+
+function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
+  if (!hasOverlay.value) return
+  const remaining = overlayLayers.value.filter(
+    (layer) => layer.id !== failed.id,
+  )
   const previous = [...remaining]
     .reverse()
-    .find(
-      (layer) =>
-        !failedMedia.has(mediaKey(layer.background)) &&
-        loadedMedia.has(mediaKey(layer.background)),
-    )
+    .find((layer) => layer.loaded && !layer.failed)
+  clearTimers()
   if (previous === undefined) {
     generation += 1
-    clearTimers()
     overlayLayers.value = []
     playGlobalVideo()
     return
   }
-  if (previous.state !== 'active' || previous.generation !== generation) {
-    generation += 1
-    previous.generation = generation
-    previous.state = 'active'
-    clearTimers()
-    const requestGeneration = generation
-    schedule(() => {
-      if (generation !== requestGeneration) return
-      removeLeavingOverlays()
-    }, 760)
-  }
+  generation += 1
+  previous.generation = generation
+  previous.state = 'active'
+  previous.failed = false
+  overlayLayers.value = [previous]
+  const requestGeneration = generation
+  schedule(() => {
+    if (generation !== requestGeneration) return
+    removeLeavingOverlays()
+  }, 760)
 }
 
-function onOverlayError(failed: OverlayLayer): void {
-  const failedKey = mediaKey(failed.background)
-  failedMedia.add(failedKey)
-  loadedMedia.delete(failedKey)
-  const isCurrentLayer = overlayLayers.value.some(
-    (layer) =>
-      layer.id === failed.id && layer.generation === failed.generation,
-  )
-  if (!isCurrentLayer) {
-    // Stale DOM error events still invalidate that media source, but never
-    // revive an unrelated newer layer.
-    if (
-      overlayLayers.value.some(
-        (layer) => mediaKey(layer.background) === failedKey,
-      )
-    ) {
-      recoverFromOverlayFailure(failedKey)
-    }
-    return
-  }
-  warnOnce(failed.background.src)
-  recoverFromOverlayFailure(failedKey)
+function onOverlayError(layer: OverlayLayer): void {
+  layer.failed = true
+  layer.loaded = false
+  warnOnce(layer.background.src)
+  if (!isCurrentTargetLayer(layer)) return
+  recoverFromCurrentOverlayFailure(layer)
 }
 
 const veilOpacity = computed(() =>
