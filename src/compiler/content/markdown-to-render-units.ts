@@ -192,7 +192,10 @@ function scanInlineCodeLine(
         index = cursor
         continue
       }
-      if (line.slice(0, index).trim().length === 0) {
+      if (
+        line.slice(0, index).trim().length === 0 &&
+        COMPONENT_CANDIDATE_RE.test(line.slice(index))
+      ) {
         index = line.length
         continue
       }
@@ -216,11 +219,53 @@ function isThematicBreakText(text: string): boolean {
   )
 }
 
+function isSetextUnderlineText(text: string): boolean {
+  return /^(?:=+|-+)[ \t]*$/.test(text)
+}
+
 function isParagraphInterruptingListText(text: string): boolean {
   return (
-    /^[-*+](?:[ \t]+|$)/.test(text) ||
-    /^1[.)](?:[ \t]+|$)/.test(text)
+    /^[-*+][ \t]+\S/.test(text) ||
+    /^0{0,8}1[.)][ \t]+\S/.test(text)
   )
+}
+
+function countBlockquoteDepth(line: string): number {
+  let cursor = 0
+  let depth = 0
+  while (cursor < line.length) {
+    let spaces = 0
+    while (spaces < 3 && line[cursor] === ' ') {
+      cursor += 1
+      spaces += 1
+    }
+    if (line[cursor] !== '>') break
+    cursor += 1
+    depth += 1
+    if (line[cursor] === ' ' || line[cursor] === '\t') cursor += 1
+  }
+  return depth
+}
+
+function stripBlockquoteMarkers(
+  line: string,
+  depth: number,
+): { matched: boolean; content: string } {
+  let cursor = 0
+  let matched = 0
+  while (matched < depth) {
+    let spaces = 0
+    while (spaces < 3 && line[cursor] === ' ') {
+      cursor += 1
+      spaces += 1
+    }
+    if (line[cursor] !== '>') break
+    cursor += 1
+    matched += 1
+    if (line[cursor] === ' ' || line[cursor] === '\t') cursor += 1
+  }
+  if (matched < depth) return { matched: false, content: line }
+  return { matched: true, content: line.slice(cursor) }
 }
 
 function isInlineCodeBlockBoundary(
@@ -233,6 +278,7 @@ function isInlineCodeBlockBoundary(
   if (FENCE_OPEN_RE.exec(trimmed) !== null) return true
   if (trimmed.startsWith('<!--')) return true
   if (isAtxHeadingText(trimmed)) return true
+  if (isSetextUnderlineText(trimmed)) return true
   if (/^>/.test(trimmed)) return true
   if (isParagraphInterruptingListText(trimmed)) return true
   if (isThematicBreakText(trimmed)) return true
@@ -244,14 +290,25 @@ function hasClosingBacktickBeforeBlockEnd(
   fromIndex: number,
   ticks: number,
   topIndent: number | undefined,
+  blockquoteDepth: number,
 ): boolean {
   for (let index = fromIndex; index < rawLines.length; index += 1) {
     const line = rawLines[index]!
-    const { indent } = countIndent(line)
+    let contentLine = line
+    if (blockquoteDepth > 0) {
+      const stripped = stripBlockquoteMarkers(line, blockquoteDepth)
+      if (stripped.matched) {
+        contentLine = stripped.content
+      } else if (countBlockquoteDepth(line) > 0) {
+        return false
+      }
+    }
+    if (contentLine.trim().length === 0) return false
+    const { indent } = countIndent(contentLine)
     const relativeIndent =
       topIndent === undefined ? indent : indent - topIndent
-    if (isInlineCodeBlockBoundary(line, relativeIndent)) return false
-    if (findClosingBacktickRun(line, 0, ticks) !== null) return true
+    if (isInlineCodeBlockBoundary(contentLine, relativeIndent)) return false
+    if (findClosingBacktickRun(contentLine, 0, ticks) !== null) return true
   }
   return false
 }
@@ -1168,23 +1225,29 @@ function prepareComponentLines(
 
     const isAtxHeading =
       relativeIndent <= 3 && isAtxHeadingText(body)
+    const isSetextUnderline =
+      relativeIndent <= 3 && isSetextUnderlineText(body)
     const isThematicBreak =
       relativeIndent <= 3 && isThematicBreakText(body)
     const isHtmlCommentLine =
       relativeIndent <= 3 && body.startsWith('<!--')
+    const isHeadingLine = isAtxHeading || isSetextUnderline
+    if (isHeadingLine) inlineCodeTicks = null
     const isStandaloneIndentedCode: boolean =
       inlineCodeTicks === null && relativeIndent >= 4 && !inParagraph
     const startedInInlineCode = inlineCodeTicks !== null
+    const blockquoteDepth = countBlockquoteDepth(line)
     const scanned: InlineCodeScanResult = isStandaloneIndentedCode
       ? { ticks: null, opensCommentBlock: false }
       : scanInlineCodeLine(line, inlineCodeTicks, {
           canContinueAcrossLines: (ticks) =>
-            !isAtxHeading &&
+            !isHeadingLine &&
             hasClosingBacktickBeforeBlockEnd(
               rawLines,
               i + 1,
               ticks,
               topIndent,
+              blockquoteDepth,
             ),
         })
     inlineCodeTicks = scanned.ticks
@@ -1254,7 +1317,7 @@ function prepareComponentLines(
     })
     inParagraph = !(
       isStandaloneIndentedCode ||
-      isAtxHeading ||
+      isHeadingLine ||
       isThematicBreak ||
       isHtmlCommentLine
     )

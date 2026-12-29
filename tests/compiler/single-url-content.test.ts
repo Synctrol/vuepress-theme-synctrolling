@@ -715,6 +715,10 @@ describe('single-URL localized compiler pipeline', () => {
       'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'if a<b, see `start\n*\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'if a<b, see `start\n1.\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '<b and `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> if a<b, see `start\n> middle\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
     ]
     write(
       join(aboutDir, 'zh.md'),

@@ -888,6 +888,145 @@ comment -->`),
     ])
   })
 
+
+  it('keeps multiline inline code across empty list markers, setext headings and blockquotes', () => {
+    const inlinePlayer =
+      '<OnlinePlayer type="audio" link="./assets/example.mp3" />'
+    const nonInterrupting = [
+      '*',
+      '* ',
+      '+',
+      '+ ',
+      '1.',
+      '1. ',
+      '1)',
+      '1) ',
+      '  *',
+      '  1.',
+    ]
+    for (const marker of nonInterrupting) {
+      const units = compileMarkdownToRenderUnits(
+        `if a<b, see \`start\n${marker}\n${inlinePlayer}\nend\``,
+      )
+      expect(JSON.stringify(units)).not.toContain('"name":"OnlinePlayer"')
+      expect(JSON.stringify(units)).toContain('start')
+      expect(JSON.stringify(units)).toContain('end')
+    }
+
+    const interrupting = [
+      '* item',
+      '- item',
+      '+ item',
+      '1. item',
+      '1) item',
+      '01. item',
+      '000000001. item',
+      '  1. item',
+      '=',
+      '==',
+      '===',
+      '-',
+      '--',
+      '---',
+      '  ===',
+    ]
+    for (const marker of interrupting) {
+      const units = compileMarkdownToRenderUnits(
+        `if a<b, see \`start\n${marker}\n${inlinePlayer}\nend\``,
+      )
+      expect(JSON.stringify(units)).toContain('"name":"OnlinePlayer"')
+    }
+
+    for (const prefix of ['<b and `start', '</b `start', '<x-y `start']) {
+      const units = compileMarkdownToRenderUnits(
+        `${prefix}\n${inlinePlayer}\nend\``,
+      )
+      expect(JSON.stringify(units)).not.toContain('"name":"OnlinePlayer"')
+      expect(JSON.stringify(units)).toContain(
+        'start <OnlinePlayer type=\\"audio\\" link=\\"./assets/example.mp3\\" /> end',
+      )
+    }
+
+    const blockquote = compileMarkdownToRenderUnits(
+      '> if a<b, see `start\n> middle\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+    )
+    expect(blockquote).toEqual([
+      {
+        type: 'blockquote',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'text', text: 'if a<b, see ' },
+              {
+                type: 'code',
+                text: 'start middle <OnlinePlayer type="audio" link="./assets/example.mp3" /> end',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    const quoted = compileMarkdownToRenderUnits(
+      '> `start\n> <OnlinePlayer type="audio" link="./assets/example.mp3" />\n> end`',
+    )
+    expect(quoted).toEqual([
+      {
+        type: 'blockquote',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'code',
+                text: 'start <OnlinePlayer type="audio" link="./assets/example.mp3" /> end',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
+  it('keeps setext heading backticks out of following components', () => {
+    expect(
+      compileMarkdownToRenderUnits(
+        'One `\n=====\n<Box>\n  <Notice>\n    <Button href="./assets/only.pdf">`Download`</Button>\n  </Notice>\n</Box>',
+      ),
+    ).toEqual([
+      {
+        type: 'heading',
+        level: 1,
+        children: [{ type: 'text', text: 'One `' }],
+      },
+      {
+        type: 'component',
+        name: 'Box',
+        props: {},
+        children: [
+          {
+            type: 'component',
+            name: 'Notice',
+            props: {},
+            children: [
+              {
+                type: 'component',
+                name: 'Button',
+                props: { href: './assets/only.pdf' },
+                children: [
+                  {
+                    type: 'paragraph',
+                    children: [{ type: 'code', text: 'Download' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ])
+  })
+
   it('rejects reverse interactive nesting and multiple Button paragraphs', () => {
     expectDiagnostic(
       '[<Button href="/about/">inner</Button>](/news/)',

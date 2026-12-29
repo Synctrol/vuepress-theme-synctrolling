@@ -278,6 +278,7 @@ try {
     const f01Site = createSite()
     const f01AboutDir = join(f01Site, 'content/pages/about')
     mkdirSync(join(f01AboutDir, 'assets'), { recursive: true })
+    writeFileSync(join(f01AboutDir, 'assets/only.pdf'), 'f01-pdf')
     if (provideExample) {
       writeFileSync(join(f01AboutDir, 'assets/example.mp3'), 'f01-mp3')
     }
@@ -286,7 +287,12 @@ try {
       'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'if a<b, see `start\n*\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'if a<b, see `start\n1.\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '<b and `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> if a<b, see `start\n> middle\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '# One `\n<Box>\n  <Notice title="Tip">S13</Notice>\n  <Button href="/releases/">`tick`</Button>\n</Box>',
+      'One `\n=====\n<Box>\n  <Notice>\n    <Button href="./assets/only.pdf">`Download`</Button>\n  </Notice>\n</Box>',
     ].join('\n\n')
     const f01AboutPath = join(f01AboutDir, 'zh.md')
     writeFileSync(
@@ -302,12 +308,21 @@ try {
       'inline code examples must not render OnlinePlayer',
     )
     assert.match(f01Html, /&lt;OnlinePlayer type=/)
-    assert.equal((f01Html.match(/class="syn-button"/g) ?? []).length, 1)
+    assert.equal((f01Html.match(/class="syn-button"/g) ?? []).length, 2)
     assert.doesNotMatch(f01Html, /&lt;Box/)
+    assert.match(f01Html, /\/assets\/content\/page\/about\/only\.[0-9a-f]{8}\.pdf/)
     const f01Csp = JSON.parse(
       readFileSync(join(f01Dist, 'synctrol-csp.json'), 'utf8'),
     )
     assert.deepEqual(f01Csp['media-src'], [])
+    const f01PdfPath = /\/assets\/content\/page\/about\/(only\.[0-9a-f]{8}\.pdf)/.exec(
+      f01Html,
+    )?.[1]
+    assert.ok(f01PdfPath)
+    assert.equal(
+      existsSync(join(f01Dist, 'assets/content/page/about', f01PdfPath)),
+      true,
+    )
     const exampleHash = createHash('sha256')
       .update('f01-mp3')
       .digest('hex')

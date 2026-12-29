@@ -182,10 +182,19 @@ describe('extractMarkdownAssetRefs', () => {
       'Example:\n    `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '`start\n2. next\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
       '`start\n-*-\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'if a<b, see `start\n*\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      'if a<b, see `start\n1.\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '<b and `start\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
+      '> if a<b, see `start\n> middle\n<OnlinePlayer type="audio" link="./assets/example.mp3" />\nend`',
     ]
     for (const body of variants) {
       expect(extractMarkdownAssetRefs(body)).toEqual([])
     }
+    expect(
+      extractMarkdownAssetRefs(
+        'One `\n=====\n<Box>\n  <Notice>\n    <Button href="./assets/only.pdf">`Download`</Button>\n  </Notice>\n</Box>',
+      ),
+    ).toEqual(['./assets/only.pdf'])
   })
 
 })
