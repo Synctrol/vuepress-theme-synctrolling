@@ -108,7 +108,11 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
       })
       Object.assign(
         clientOptions,
-        toClientThemeOptions(resolved, assetManifest.globalPublicPaths),
+        toClientThemeOptions(
+          resolved,
+          assetManifest.globalPublicPaths,
+          app.options.base,
+        ),
       )
 
       const seoPackageDirs = new Set(
@@ -124,6 +128,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         ),
         definitions: built.definitions,
         options: resolved,
+        base: app.options.base,
       })
       seoAndFeeds = emitSeoAndFeeds({
         site: built.site,
@@ -149,6 +154,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           assetManifest,
           options: resolved,
           definitions: built.definitions,
+          base: app.options.base,
         })
         collectPageOnlinePlayers(data, usageMap, compiled)
         const seoForPage = emittedSeo.pageSeo.get(compiled.url.routePath)

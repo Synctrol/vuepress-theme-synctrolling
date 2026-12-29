@@ -116,6 +116,36 @@ describe('client theme options', () => {
     )
   })
 
+
+  it('applies non-root base once to public refs and keeps hashed globals unprefixed twice', () => {
+    const resolved = resolveThemeOptions({
+      ...base,
+      socialLinks: {
+        items: [
+          { label: 'GitHub', icon: '/assets/icons/github.svg', url: 'https://github.com' },
+        ],
+      },
+      background: { src: '/media/background.mp4' },
+    })
+    const clientOptions = toClientThemeOptions(
+      resolved,
+      {
+        './assets/logo.svg': '/docs/assets/global/logo.12345678.svg',
+        './assets/mobile-logo.png': '/docs/assets/global/mobile-logo.12345678.png',
+        './assets/text-brand.png': '/docs/assets/global/text-brand.12345678.png',
+      },
+      '/docs/',
+    )
+    expect(clientOptions.brand.logo).toBe(
+      '/docs/assets/global/logo.12345678.svg',
+    )
+    expect(clientOptions.brand.logo).not.toContain('/docs/docs/')
+    expect(clientOptions.socialLinks.items[0]?.icon).toBe(
+      '/docs/assets/icons/github.svg',
+    )
+    expect(clientOptions.background.src).toBe('/docs/media/background.mp4')
+  })
+
   it('rejects retained nested functions instead of dropping them during serialization', () => {
     const resolved = resolveThemeOptions(base)
     ;(

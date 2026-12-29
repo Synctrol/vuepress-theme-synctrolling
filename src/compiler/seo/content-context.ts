@@ -1,15 +1,13 @@
-import type { AssetManifest, ResolvedAsset } from '../../shared/asset-types.js'
+import type { AssetManifest } from '../../shared/asset-types.js'
+import { parseAssetReference } from '../../shared/asset-ref.js'
+import { joinPublicPath } from '../../shared/route-path.js'
+import {
+  lookupContentPublicPath,
+  lookupGlobalPublicPath,
+} from '../assets/asset-lookup.js'
 import type { ResolvedSynctrolThemeOptions } from '../../shared/options.js'
 import type { SeoContentContext } from '../../shared/seo/types.js'
 import type { CompiledContentPackage, ContentDefinitions, RouteContentPackage } from '../../shared/types.js'
-
-function normalizedRef(ref: string): string {
-  return ref.startsWith('./') ? ref : `./${ref}`
-}
-
-function assetByPublicPath(manifest: AssetManifest, publicPath: string | undefined): ResolvedAsset | undefined {
-  return publicPath === undefined ? undefined : manifest.assets.find((asset) => asset.publicPath === publicPath)
-}
 
 function absoluteUrlForRef(
   ref: string,
@@ -17,20 +15,23 @@ function absoluteUrlForRef(
   manifest: AssetManifest,
   global: boolean,
   identity?: string,
+  inputBase = '/',
 ): string {
   if (ref.startsWith('https://')) return ref
   if (ref.startsWith('http://')) throw new Error(`SEO asset must use HTTPS: ${ref}`)
 
   const publicPath = global
-    ? manifest.globalPublicPaths[ref] ?? manifest.globalPublicPaths[normalizedRef(ref)]
+    ? lookupGlobalPublicPath(manifest, ref)
     : identity === undefined
       ? undefined
-      : manifest.contentPublicPaths[identity]?.[ref] ?? manifest.contentPublicPaths[identity]?.[normalizedRef(ref)]
+      : lookupContentPublicPath(manifest, identity, ref)
 
-  const resolved = assetByPublicPath(manifest, publicPath)
-  if (resolved) return resolved.absoluteUrl
   if (publicPath) return `${options.siteUrl}${publicPath}`
-  if (ref.startsWith('/')) return `${options.siteUrl}${ref}`
+  if (ref.startsWith('/') && !ref.startsWith('//')) {
+    const base = inputBase ?? '/'
+    const reference = parseAssetReference(ref)
+    return `${options.siteUrl}${joinPublicPath(base, reference.path)}${reference.search}${reference.hash}`
+  }
 
   throw new Error(`Missing hashed SEO asset for ${ref}`)
 }
@@ -41,6 +42,7 @@ export function buildSeoContentContext(input: {
   compiledPackages: readonly CompiledContentPackage[]
   definitions: ContentDefinitions
   options: ResolvedSynctrolThemeOptions
+  base?: string
 }): SeoContentContext {
   const coverAbsoluteUrlByPackagePath = new Map<string, string>()
   const dateByPackagePath = new Map<string, string>()
@@ -53,15 +55,15 @@ export function buildSeoContentContext(input: {
     if (pkg.cover) {
       coverAbsoluteUrlByPackagePath.set(
         pkg.dir,
-        absoluteUrlForRef(pkg.cover, input.options, input.assetManifest, false, pkg.identity),
+        absoluteUrlForRef(pkg.cover, input.options, input.assetManifest, false, pkg.identity, input.base ?? '/'),
       )
     }
   }
 
   return {
     assets: {
-      defaultImageAbsoluteUrl: absoluteUrlForRef(input.options.seo.defaultImage, input.options, input.assetManifest, true),
-      organizationLogoAbsoluteUrl: absoluteUrlForRef(input.options.seo.organization.logo, input.options, input.assetManifest, true),
+      defaultImageAbsoluteUrl: absoluteUrlForRef(input.options.seo.defaultImage, input.options, input.assetManifest, true, undefined, input.base ?? '/'),
+      organizationLogoAbsoluteUrl: absoluteUrlForRef(input.options.seo.organization.logo, input.options, input.assetManifest, true, undefined, input.base ?? '/'),
       coverAbsoluteUrlByPackagePath,
     },
     definitions: input.definitions,

@@ -7,6 +7,7 @@ import NavDrawer from '../../../src/client/components/NavDrawer.vue'
 import SiteNav from '../../../src/client/components/SiteNav.vue'
 import SideRail from '../../../src/client/components/SideRail.vue'
 import LocaleContent from '../../../src/client/components/LocaleContent.vue'
+import SocialLinks from '../../../src/client/components/SocialLinks.vue'
 import { compileMarkdownToRenderUnits } from '../../../src/compiler/content/markdown-to-render-units'
 import {
   makeContext,
@@ -27,6 +28,31 @@ describe('shell navigation and language tag', () => {
     const socialIcon = wrapper.find('.syn-socials__icon')
     expect(socialIcon.element.tagName).toBe('SPAN')
     expect(socialIcon.attributes('style') ?? '').toContain('github.svg')
+  })
+
+
+  it('does not add base twice to resolved social icons', () => {
+    const context = makeContext({
+      base: { value: '/docs/' } as never,
+    })
+    const theme = makeTheme({
+      socialLinks: {
+        items: [
+          {
+            label: 'GitHub',
+            icon: '/docs/assets/global/github.hash.svg',
+            url: 'https://github.com/synctrol',
+          },
+        ],
+      },
+    })
+    const wrapper = mount(SocialLinks, provideContext({ ...context, theme }))
+    expect(wrapper.find('.syn-socials__icon').attributes('style')).toContain(
+      '/docs/assets/global/github.hash.svg',
+    )
+    expect(wrapper.find('.syn-socials__icon').attributes('style')).not.toContain(
+      '/docs/docs/',
+    )
   })
 
   it('uses the same nav style for external links and appends an arrow', () => {

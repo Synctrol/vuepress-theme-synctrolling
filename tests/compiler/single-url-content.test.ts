@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { compileAssets } from '../../src/compiler/assets/compile-assets'
 import { selectAssetPackageSources } from '../../src/compiler/assets/select-asset-package-sources'
 import { buildPageDataForPage } from '../../src/compiler/content/build-page-data'
+import { toClientThemeOptions } from '../../src/shared/client-options'
 import { buildSite } from '../../src/compiler/build-site'
 import { buildSeoContentContext, emitSeoAndFeeds } from '../../src/compiler/seo'
 import { scanOnlinePlayers } from '../../src/platforms/online-player'
@@ -52,9 +53,17 @@ function makeSite(): {
     join(content, 'home', 'assets', '\u5c01\u9762 \u56fe.webp'),
     Buffer.from('home-cover'),
   )
+  writeBytes(
+    join(content, 'home', 'assets', 'scaled.webp'),
+    Buffer.from('home-scaled'),
+  )
+  writeBytes(
+    join(content, 'home', 'assets', 'windows.webp'),
+    Buffer.from('home-windows'),
+  )
   write(
     join(content, 'home', 'zh.md'),
-    `---\ntitle: \u540c\u6b65\u63a7\u5236\ndescription: \u4e2d\u6587\u9996\u9875\n---\n\n\u5173\u4e8e\u6211\u4eec\u7684\u6b63\u6587\u3002\n\n![\u5c01\u9762](<./assets/\u5c01\u9762 \u56fe.webp>)\n\n<Button href="/releases/">\u67e5\u770b\u4f5c\u54c1</Button>\n`,
+    `---\ntitle: \u540c\u6b65\u63a7\u5236\ndescription: \u4e2d\u6587\u9996\u9875\n---\n\n\u5173\u4e8e\u6211\u4eec\u7684\u6b63\u6587\u3002\n\n![\u5c01\u9762](<./assets/\u5c01\u9762 \u56fe.webp>)\n\n![scaled](./assets/scaled.webp?size=1#part)\n\n![windows](.\\assets\\windows.webp)\n\n<Button href="/releases/">\u67e5\u770b\u4f5c\u54c1</Button>\n`,
   )
   write(
     join(content, 'home', 'en.md'),
@@ -66,7 +75,7 @@ function makeSite(): {
     const dir = join(content, 'releases', slug)
     write(
       join(dir, 'content.yml'),
-      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ./assets/cover.png\nbackdrop: ./assets/cover.png\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
+      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ${i === 1 ? "'./assets/%63over.png'" : './assets/cover.png'}\nbackdrop: ${i === 1 ? "'.\\assets\\cover.png'" : './assets/cover.png'}\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
     )
     writeBytes(join(dir, 'assets', 'artwork.png'), Buffer.from(`art-${i}`))
     writeBytes(join(dir, 'assets', 'cover.png'), Buffer.from(`cover-${i}`))
@@ -262,6 +271,30 @@ describe('single-URL localized compiler pipeline', () => {
         },
       ],
     })
+    expect(zhHome.body[2]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'image',
+          src: expect.stringMatching(
+            /^\/assets\/content\/home\/scaled\.[0-9a-f]{8}\.webp\?size=1#part$/,
+          ),
+          alt: 'scaled',
+        },
+      ],
+    })
+    expect(zhHome.body[3]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'image',
+          src: expect.stringMatching(
+            /^\/assets\/content\/home\/windows\.[0-9a-f]{8}\.webp$/,
+          ),
+          alt: 'windows',
+        },
+      ],
+    })
     const enHome = home.locales.en!
     expect(enHome.title).toBe('Synctrol')
     if (enHome.view.kind === 'home') {
@@ -445,4 +478,135 @@ describe('single-URL localized compiler pipeline', () => {
     expect(enRss).toContain('Release 2')
     expect(enRss).not.toContain('Release 1')
   })
+
+  it('applies non-root base exactly once for routes, assets, components and client options', () => {
+    const site = makeSite()
+    const aboutDir = join(site.sourceDir, 'content', 'pages', 'about')
+    write(join(aboutDir, 'zh.md'), `---\ntitle: 关于\ndescription: 关于我们\n---\n\n[About](/about/)\n\n[Download](./assets/brochure.pdf)\n\n![Icon](/assets/icons/github.svg)\n\n<Button href="/releases/">Go</Button>\n\n<Figure src="./assets/doc.png" caption="Doc" />\n`)
+    writeBytes(join(aboutDir, 'assets', 'brochure.pdf'), Buffer.from('pdf'))
+    writeBytes(join(aboutDir, 'assets', 'doc.png'), Buffer.from('png'))
+    const options = themeOptions()
+    const built = buildSite({
+      sourceDir: site.sourceDir,
+      configDir: site.configDir,
+      options,
+      base: '/docs/',
+    })
+    const assetSources = selectAssetPackageSources({
+      compiledPackages: built.compiledPackages,
+      packages: built.packages,
+      pages: built.site.pages,
+    })
+    const assetManifest = compileAssets({
+      packages: assetSources,
+      themeOptions: options,
+      configDir: site.configDir,
+      themeAssetsRoot: site.configDir,
+      themeAssetPaths: [],
+      base: '/docs/',
+      destDir: site.destDir,
+    })
+    const compiled = built.site.pages.find((page) => page.identity === 'page:about')!
+    const data = buildPageDataForPage({
+      compiled,
+      allPages: built.site.pages,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      assetManifest,
+      options,
+      definitions: built.definitions,
+      base: '/docs/',
+    })
+    const body = data.locales.zh!.body
+    expect(body[0]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'link',
+          href: '/docs/about/',
+          target: {
+            kind: 'route',
+            href: '/docs/about/',
+            routePath: '/about/',
+          },
+          children: [{ type: 'text', text: 'About' }],
+        },
+      ],
+    })
+    expect(body[1]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'link',
+          href: expect.stringMatching(
+            /^\/docs\/assets\/content\/page\/about\/brochure\.[0-9a-f]{8}\.pdf$/,
+          ),
+          target: {
+            kind: 'asset',
+            href: expect.stringMatching(/^\/docs\/assets\/content\/page\/about\/brochure\./),
+            download: true,
+          },
+          children: [{ type: 'text', text: 'Download' }],
+        },
+      ],
+    })
+    expect(body[2]).toEqual({
+      type: 'paragraph',
+      children: [
+        {
+          type: 'image',
+          src: '/docs/assets/icons/github.svg',
+          alt: 'Icon',
+        },
+      ],
+    })
+    expect(body[3]).toEqual({
+      type: 'component',
+      name: 'Button',
+      props: { href: '/docs/releases/' },
+      children: [
+        {
+          type: 'paragraph',
+          children: [{ type: 'text', text: 'Go' }],
+        },
+      ],
+      propTargets: {
+        href: {
+          kind: 'route',
+          href: '/docs/releases/',
+          routePath: '/releases/',
+        },
+      },
+    })
+    expect(body[4]).toEqual({
+      type: 'component',
+      name: 'Figure',
+      props: {
+        src: expect.stringMatching(
+          /^\/docs\/assets\/content\/page\/about\/doc\.[0-9a-f]{8}\.png$/,
+        ),
+        caption: 'Doc',
+      },
+      children: [],
+      propTargets: {
+        src: {
+          kind: 'asset',
+          href: expect.stringMatching(/^\/docs\/assets\/content\/page\/about\/doc\./),
+        },
+      },
+    })
+    expect(data.globalBackground.src).toMatch(/^\/docs\/assets\/global\/yoku\./)
+    expect(JSON.stringify(data)).not.toContain('/docs/docs/')
+
+    const clientOptions = toClientThemeOptions(
+      options,
+      assetManifest.globalPublicPaths,
+      '/docs/',
+    )
+    expect(clientOptions.brand.logo).toMatch(/^\/docs\/assets\/global\/logo\./)
+    expect(clientOptions.brand.logo).not.toContain('/docs/docs/')
+    expect(clientOptions.background.src).toMatch(/^\/docs\/assets\/global\/yoku\./)
+    expect(clientOptions.background.src).not.toContain('/docs/docs/')
+  })
+
 })

@@ -202,6 +202,67 @@ describe('compileAssets', () => {
     expect(existsSync(join(destDir, asset!.assetPath.slice(1)))).toBe(true)
   })
 
+
+  it('does not double-decode asset refs during collection and resolution', () => {
+    const work = mkdtempSync(join(tmpdir(), 'synctrol-assets-decode-once-'))
+    const packageDir = join(work, 'home')
+    mkdirSync(join(packageDir, 'assets'), { recursive: true })
+    writeFileSync(join(packageDir, 'assets', 'cover.webp'), 'cover')
+    const destDir = join(work, 'dist')
+    try {
+      compileAssets({
+        packages: [
+          {
+            packageDir,
+            type: 'home',
+            slug: null,
+            declaredPaths: [],
+            localeMarkdown: [
+              {
+                filePath: join(packageDir, 'zh.md'),
+                body: '![cover](./assets/%2563over.webp)',
+              },
+            ],
+          },
+        ],
+        themeOptions: themeOptions({
+          seo: {
+            name: 'Synctrol',
+            description: 'd',
+            defaultImage: '/images/og.png',
+            organization: { name: 'Synctrol', logo: '/images/logo.png' },
+            collections: {
+              release: { title: 'R', description: 'r' },
+              news: { title: 'N', description: 'n' },
+            },
+          },
+          socialLinks: { items: [] },
+          brand: {
+            logo: '/images/logo.svg',
+            mobileLogo: '/images/mobile-logo.svg',
+            textBrand: '/images/text-brand.png',
+          },
+          background: { src: '/media/yoku.mp4' },
+          release: {
+            urlSegment: 'releases',
+            index: { enabled: true, pagination: 12 },
+          },
+        }),
+        configDir: join(fixtureRoot, '.vuepress'),
+        themeAssetsRoot: join(fixtureRoot, 'theme-assets'),
+        themeAssetPaths: [],
+        base: '/',
+        destDir,
+      })
+      expect.unreachable('expected missing %63over.webp asset')
+    } catch (error) {
+      expect(isDiagnosticError(error)).toBe(true)
+      if (isDiagnosticError(error)) {
+        expect(error.diagnostics[0]?.code).toBe('ASSET_MISSING')
+      }
+    }
+  })
+
   it('does not hash root-absolute global option refs', () => {
     const destDir = mkdtempSync(join(tmpdir(), 'synctrol-assets-abs-'))
     const manifest = compileAssets({

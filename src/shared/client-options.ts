@@ -9,6 +9,8 @@ import type {
   SocialLinksOptions,
 } from './options.js'
 import type { Palette4 } from './palette.js'
+import { parseAssetReference } from './asset-ref.js'
+import { joinPublicPath } from './route-path.js'
 import type { LocaleKey, Multilanguage } from './types.js'
 
 export interface ClientSynctrolThemeOptions {
@@ -177,15 +179,24 @@ function assertJsonSafe(
 export function toClientThemeOptions(
   resolved: ResolvedSynctrolThemeOptions,
   globalPublicPaths: Record<string, string> = {},
+  base = '/',
 ): ClientSynctrolThemeOptions {
   const resolveGlobalAssetRef: ResolveGlobalAssetRef = (ref) => {
     const normalized = ref.replace(/^\.\//, '')
-    return (
+    const mapped =
       globalPublicPaths[ref] ??
       globalPublicPaths[normalized] ??
-      globalPublicPaths[`./${normalized}`] ??
-      ref
-    )
+      globalPublicPaths[`./${normalized}`]
+    if (mapped !== undefined) {
+      const reference = parseAssetReference(ref)
+      return `${mapped}${reference.search}${reference.hash}`
+    }
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) return ref
+    const reference = parseAssetReference(ref)
+    if (reference.path.startsWith('/')) {
+      return joinPublicPath(base, reference.path) + reference.search + reference.hash
+    }
+    return ref
   }
   const clientOptions: ClientSynctrolThemeOptions = {
     siteUrl: resolved.siteUrl,

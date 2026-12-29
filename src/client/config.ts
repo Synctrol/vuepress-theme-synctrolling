@@ -1,5 +1,10 @@
-import { useSSRContext } from 'vue'
-import { defineClientConfig, useRouter, useSiteData } from 'vuepress/client'
+import { onBeforeUnmount, useSSRContext } from 'vue'
+import {
+  defineClientConfig,
+  useRouter,
+  useRoutes,
+  useSiteData,
+} from 'vuepress/client'
 import { escapeSsrHead, type HeadEntryLike } from '../shared/html-head.js'
 import { installSynctrolHeadResolvers } from './i18n/head-resolvers.js'
 import Layout from './layouts/Layout.vue'
@@ -23,8 +28,19 @@ export default defineClientConfig({
       }
     } else {
       const router = useRouter()
+      const routes = useRoutes()
       const siteData = useSiteData()
-      installInternalLinkInterception(router, siteData.value.base)
+      const uninstall = installInternalLinkInterception(
+        router,
+        siteData.value.base,
+        {
+          isKnownRoute: (routePath) => {
+            if (routePath === '/404.html') return false
+            return Object.hasOwn(routes.value, routePath)
+          },
+        },
+      )
+      onBeforeUnmount(uninstall)
     }
   },
 })

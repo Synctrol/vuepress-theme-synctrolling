@@ -1,29 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
-import { useSynctrol } from '../composables/useSynctrol.js'
+import { isSafeLinkHref } from '../../shared/url-policy.js'
 
 const props = withDefaults(
   defineProps<{
     href?: string
     arrow?: boolean
+    routePath?: string
+    download?: boolean
   }>(),
   { arrow: true },
 )
 
-const context = useSynctrol()
 
 const resolved = computed(() => {
-  if (props.href === undefined) return undefined
+  if (props.href === undefined || !isSafeLinkHref(props.href)) return undefined
   const href = props.href
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) {
     return { href, external: /^https?:/i.test(href) }
-  }
-  if (href.startsWith('/')) {
-    return {
-      href: joinPublicPath(normalizeBase(context.base.value), href),
-      external: false,
-    }
   }
   return { href, external: false }
 })
@@ -34,6 +28,8 @@ const resolved = computed(() => {
     v-if="resolved"
     :href="resolved.href"
     class="syn-button"
+    :data-syn-route="routePath"
+    :download="download ? '' : undefined"
     :target="resolved.external ? '_blank' : undefined"
     :rel="resolved.external ? 'noopener noreferrer' : undefined"
   >

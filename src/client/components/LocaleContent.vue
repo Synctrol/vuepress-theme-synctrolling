@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { h, type VNode } from 'vue'
-import { joinPublicPath, normalizeBase } from '../../shared/route-path.js'
 import type {
   ComponentProps,
   InlineUnit,
+  LinkTarget,
   RenderUnit,
 } from '../../shared/render-unit.js'
 import { useSynctrol } from '../composables/useSynctrol.js'
@@ -43,11 +43,6 @@ const componentMap = {
 
 type ComponentName = keyof typeof componentMap
 
-function resolveHref(href: string): string {
-  if (!href.startsWith('/') || href.startsWith('//')) return href
-  return joinPublicPath(normalizeBase(context.base.value), href)
-}
-
 function renderInline(units: InlineUnit[]): Array<VNode | string> {
   return units.map((unit) => {
     switch (unit.type) {
@@ -65,8 +60,12 @@ function renderInline(units: InlineUnit[]): Array<VNode | string> {
         return h(
           'a',
           {
-            href: resolveHref(unit.href),
+            href: unit.href,
             ...(unit.title === undefined ? {} : { title: unit.title }),
+            ...(unit.target?.routePath === undefined
+              ? {}
+              : { 'data-syn-route': unit.target.routePath }),
+            ...(unit.target?.download ? { download: '' } : {}),
           },
           renderInline(unit.children),
         )
@@ -85,6 +84,7 @@ function renderInline(units: InlineUnit[]): Array<VNode | string> {
           unit.props,
           undefined,
           unit.inlineChildren,
+          unit.propTargets,
         )
     }
   })
@@ -102,6 +102,7 @@ function renderComponent(
   componentProps: ComponentProps,
   children?: RenderUnit[],
   inlineChildren?: InlineUnit[],
+  propTargets?: Record<string, LinkTarget>,
 ): VNode {
   const component = componentMap[name as ComponentName]
   if (component === undefined) {
@@ -110,6 +111,11 @@ function renderComponent(
   const normalized: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(componentProps)) {
     normalized[key] = value
+  }
+  if (name === 'Button') {
+    const target = propTargets?.href
+    if (target?.routePath !== undefined) normalized.routePath = target.routePath
+    if (target?.download) normalized.download = true
   }
   if (children !== undefined) {
     return h(
@@ -204,7 +210,7 @@ function renderBlocks(units: RenderUnit[]): Array<VNode | string> {
         )
       }
       case 'component':
-        return renderComponent(unit.name, unit.props, unit.children, undefined)
+        return renderComponent(unit.name, unit.props, unit.children, undefined, unit.propTargets)
     }
   })
 }

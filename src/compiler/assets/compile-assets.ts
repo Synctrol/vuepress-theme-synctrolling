@@ -6,7 +6,7 @@ import type {
   CompileAssetsOptions,
   ResolvedAsset,
 } from '../../shared/asset-types.js'
-import { canonicalAssetRef } from './asset-ref.js'
+import { parseAssetReference } from './asset-ref.js'
 import { buildContentAssetPath, contentAssetKey } from './content-path.js'
 import {
   buildAssetAbsoluteUrl,
@@ -16,7 +16,7 @@ import { resolveGlobalAsset, collectGlobalOptionRefs } from './global-pipeline.j
 import { hashFileContents } from './hash.js'
 import {
   assertNoRawHtmlRelativeAssets,
-  extractMarkdownAssetRefs,
+  extractMarkdownAssetReferences,
 } from './markdown-assets.js'
 import { AssetRegistry } from './registry.js'
 import { resolveSafePath } from './safe-path.js'
@@ -66,10 +66,7 @@ function resolveContentAssetFile(input: {
   siteUrl: string
   publicDir: string
 }): ResolvedAsset {
-  const sourcePath = resolveSafePath(
-    input.resolveRoot,
-    canonicalAssetRef(input.relativeRef),
-  )
+  const sourcePath = resolveSafePath(input.resolveRoot, input.relativeRef)
   assertNotVuepressPublic(sourcePath, input.publicDir)
   const buffer = readFileSync(sourcePath)
   const contentHash = hashFileContents(buffer)
@@ -123,7 +120,8 @@ export function compileAssets(
     const packageRoot = realpathSync(pkg.packageDir)
     const declared = new Set<string>(pkg.declaredPaths)
 
-    for (const ref of declared) {
+    for (const rawRef of declared) {
+      const ref = parseAssetReference(rawRef).path
       const resolved = resolveContentAssetFile({
         resolveRoot: packageRoot,
         packageDir: packageRoot,
@@ -145,9 +143,10 @@ export function compileAssets(
     for (const markdown of pkg.localeMarkdown) {
       assertNoRawHtmlRelativeAssets(markdown.body, markdown.filePath)
       const markdownRoot = dirname(markdown.filePath)
-      for (const ref of extractMarkdownAssetRefs(markdown.body, {
+      for (const reference of extractMarkdownAssetReferences(markdown.body, {
         path: markdown.filePath,
       })) {
+        const ref = reference.path
         const resolved = resolveContentAssetFile({
           resolveRoot: markdownRoot,
           packageDir: packageRoot,
@@ -168,7 +167,8 @@ export function compileAssets(
     }
   }
 
-  for (const ref of collectGlobalOptionRefs(options.themeOptions)) {
+  for (const rawRef of collectGlobalOptionRefs(options.themeOptions)) {
+    const ref = parseAssetReference(rawRef).path
     // Resolve + reserve-check before resolveGlobalAsset reads/hashes.
     assertNotVuepressPublic(
       resolveSafePath(options.configDir, ref),

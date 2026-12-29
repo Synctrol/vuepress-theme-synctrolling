@@ -32,6 +32,7 @@ import type {
   TrackView,
 } from '../../shared/page-data.js'
 import { copyPalette } from '../../shared/palette.js'
+import { joinPublicPath } from '../../shared/route-path.js'
 import type { RenderUnit } from '../../shared/render-unit.js'
 import type { CompiledPage } from '../../shared/route-types.js'
 import {
@@ -46,13 +47,14 @@ import type {
   Multilanguage,
   RouteContentPackage,
 } from '../../shared/types.js'
-import { canonicalAssetRef } from '../assets/asset-ref.js'
+import {
+  lookupContentPublicPath,
+  lookupGlobalPublicPath,
+} from '../assets/asset-lookup.js'
 import { buildPageSeo } from '../seo/build-page-seo.js'
 import { serializeHeadTags } from '../seo/serialize-head.js'
-import {
-  compileMarkdownToRenderUnits,
-  rewriteRenderUnitAssets,
-} from './markdown-to-render-units.js'
+import { resolveRenderUnitLinks } from './resolve-render-links.js'
+import { compileMarkdownToRenderUnits } from './markdown-to-render-units.js'
 
 export interface BuildPageDataInput {
   compiled: CompiledPage
@@ -62,6 +64,7 @@ export interface BuildPageDataInput {
   assetManifest: AssetManifest
   options: ResolvedSynctrolThemeOptions
   definitions: ContentDefinitions
+  base?: string
 }
 
 interface ReleaseEntry {
@@ -93,9 +96,16 @@ function localeText(
 function resolveGlobalRef(
   manifest: AssetManifest,
   ref: string | undefined,
+  base = '/',
 ): string | undefined {
   if (ref === undefined) return undefined
-  return manifest.globalPublicPaths[ref] ?? ref
+  const mapped = lookupGlobalPublicPath(manifest, ref)
+  if (mapped !== undefined) return mapped
+  if (/^https?:\/\//i.test(ref) || ref.startsWith('//')) return ref
+  if (ref.startsWith('/')) {
+    return joinPublicPath(base, ref)
+  }
+  return ref
 }
 
 function resolveContentRef(
@@ -104,17 +114,8 @@ function resolveContentRef(
   ref: string | undefined,
 ): string | undefined {
   if (ref === undefined) return undefined
-  const map = manifest.contentPublicPaths[identity] ?? {}
-  const canonical = canonicalAssetRef(ref)
-  const withoutDot = canonical.startsWith('./')
-    ? canonical.slice(2)
-    : canonical
-  const withDot = `./${withoutDot}`
   return (
-    map[ref] ??
-    map[canonical] ??
-    map[withoutDot] ??
-    map[withDot] ??
+    lookupContentPublicPath(manifest, identity, ref) ??
     (ref.startsWith('/') ? ref : undefined)
   )
 }
@@ -174,12 +175,13 @@ function absoluteGlobalAssetUrl(
   manifest: AssetManifest,
   options: ResolvedSynctrolThemeOptions,
   ref: string,
+  base = '/',
 ): string {
   if (/^https:\/\//.test(ref)) return ref
   if (/^http:\/\//.test(ref)) {
     throw new Error(`SEO asset must use HTTPS: ${ref}`)
   }
-  const publicPath = resolveGlobalRef(manifest, ref) ?? ref
+  const publicPath = resolveGlobalRef(manifest, ref, base) ?? ref
   if (/^https?:\/\//.test(publicPath)) return publicPath
   return `${options.siteUrl}${publicPath}`
 }
@@ -213,9 +215,19 @@ export function buildPageDataForPage(
     assetManifest,
     options,
     definitions,
+    base = '/',
   } = input
   const mainLocale = options.mainLocale
   const localeKeys = Object.keys(options.locales)
+  const knownRoutes = new Set<string>()
+  for (const page of allPages) {
+    knownRoutes.add(page.url.routePath)
+    try {
+      knownRoutes.add(decodeURI(page.url.routePath))
+    } catch {
+      // ignore malformed route encoding
+    }
+  }
   const pageByIdentity = new Map(allPages.map((page) => [page.identity, page]))
   const bookByDir = new Map(
     compiledPackages.map((entry) => [entry.dir, entry.book] as const),
@@ -228,6 +240,7 @@ export function buildPageDataForPage(
   const releaseArtworkPlaceholder = resolveGlobalRef(
     assetManifest,
     options.release.artworkPlaceholder,
+    base,
   )
 
   const releaseEntries: ReleaseEntry[] = sortByDateDesc(
@@ -360,9 +373,12 @@ export function buildPageDataForPage(
     const compiledUnits = compileMarkdownToRenderUnits(markdown.body, {
       path: markdown.filePath,
     })
-    const rewritten = rewriteRenderUnitAssets(compiledUnits, (ref) =>
-      resolveContentRef(assetManifest, pkgEntry.identity, ref),
-    )
+    const rewritten = resolveRenderUnitLinks(compiledUnits, {
+      base,
+      knownRoutes,
+      resolveContentAsset: (ref) =>
+        resolveContentRef(assetManifest, pkgEntry.identity, ref),
+    })
     unitCache.set(key, rewritten)
     return rewritten
   }
@@ -371,7 +387,7 @@ export function buildPageDataForPage(
   const newsIndexPage = pageByIdentity.get('news-index')
 
   const globalBackgroundSrc =
-    resolveGlobalRef(assetManifest, options.background.src) ??
+    resolveGlobalRef(assetManifest, options.background.src, base) ??
     options.background.src
   const globalBackgroundKind =
     detectMediaKind(options.background.src) ?? 'image'
@@ -383,12 +399,12 @@ export function buildPageDataForPage(
       : { credits: options.background.credits }),
   }
   const brandLogo =
-    resolveGlobalRef(assetManifest, options.brand.logo) ?? options.brand.logo
+    resolveGlobalRef(assetManifest, options.brand.logo, base) ?? options.brand.logo
   const brandMobileLogo =
-    resolveGlobalRef(assetManifest, options.brand.mobileLogo) ??
+    resolveGlobalRef(assetManifest, options.brand.mobileLogo, base) ??
     options.brand.mobileLogo
   const brandText =
-    resolveGlobalRef(assetManifest, options.brand.textBrand) ??
+    resolveGlobalRef(assetManifest, options.brand.textBrand, base) ??
     options.brand.textBrand
 
   let effectivePalette: Palette4 = copyPalette(options.palette)
@@ -766,11 +782,13 @@ export function buildPageDataForPage(
         assetManifest,
         options,
         options.seo.defaultImage,
+        base,
       ),
       organizationLogoAbsoluteUrl: absoluteGlobalAssetUrl(
         assetManifest,
         options,
         options.seo.organization.logo,
+        base,
       ),
       coverAbsoluteUrlByPackagePath,
     },

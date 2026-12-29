@@ -73,4 +73,47 @@ describe('LocaleContent', () => {
     expect(html).toContain('A &amp; B')
     expect(html).toContain('class="syn-divider"')
   })
+
+  it('renders route markers and download links from resolved targets', () => {
+    const context = makeContext()
+    const wrapper = mount(LocaleContent, {
+      props: {
+        units: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'link',
+                href: '/docs/news/',
+                target: {
+                  kind: 'route',
+                  href: '/docs/news/',
+                  routePath: '/news/',
+                },
+                children: [{ type: 'text', text: 'News' }],
+              },
+              { type: 'text', text: ' ' },
+              {
+                type: 'link',
+                href: '/docs/assets/file.hash.pdf',
+                target: {
+                  kind: 'asset',
+                  href: '/docs/assets/file.hash.pdf',
+                  download: true,
+                },
+                children: [{ type: 'text', text: 'PDF' }],
+              },
+            ],
+          },
+        ],
+      },
+      ...provideContext(context),
+    })
+    const links = wrapper.findAll('a')
+    expect(links[0]!.attributes('data-syn-route')).toBe('/news/')
+    expect(links[0]!.attributes('href')).toBe('/docs/news/')
+    expect(links[1]!.attributes('download')).toBe('')
+    expect(links[1]!.attributes('data-syn-route')).toBeUndefined()
+  })
+
 })

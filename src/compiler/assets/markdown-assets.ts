@@ -9,7 +9,7 @@ import type {
   RenderUnit,
 } from '../../shared/render-unit.js'
 import { COMPONENT_PROP_SPECS } from '../content/component-schema.js'
-import { canonicalAssetRef } from './asset-ref.js'
+import { isPackageAssetPath, parseAssetReference, type AssetReference } from './asset-ref.js'
 
 // Quoted or unquoted: ./ ../ / relatives, plus bare package assets/ refs
 const RAW_HTML_RELATIVE_ATTR_RE =
@@ -24,16 +24,13 @@ const VUE_COMPONENT_TAG_RE =
 /** Only package asset paths enter the content pipeline. */
 function isPackageAssetTarget(target: string): boolean {
   if (!target) return false
-  const normalized = target.trim().replace(/\\/g, '/')
-  return (
-    normalized.startsWith('./assets/') || normalized.startsWith('assets/')
-  )
+  return isPackageAssetPath(parseAssetReference(target).path)
 }
 
 function collectComponentRefs(
   name: string,
   props: ComponentProps,
-  refs: string[],
+  refs: AssetReference[],
 ): void {
   const specs = COMPONENT_PROP_SPECS[name]
   if (specs === undefined) return
@@ -45,7 +42,18 @@ function collectComponentRefs(
   }
 }
 
-function collectInlineRefs(inline: readonly InlineUnit[], refs: string[]): void {
+function addRef(raw: string, refs: AssetReference[]): void {
+  if (!isPackageAssetTarget(raw)) return
+  const reference = parseAssetReference(raw)
+  if (!refs.some((item) => item.path === reference.path)) {
+    refs.push(reference)
+  }
+}
+
+function collectInlineRefs(
+  inline: readonly InlineUnit[],
+  refs: AssetReference[],
+): void {
   for (const unit of inline) {
     switch (unit.type) {
       case 'image':
@@ -70,15 +78,9 @@ function collectInlineRefs(inline: readonly InlineUnit[], refs: string[]): void 
   }
 }
 
-function addRef(raw: string, refs: string[]): void {
-  if (!isPackageAssetTarget(raw)) return
-  const target = canonicalAssetRef(raw)
-  if (!refs.includes(target)) refs.push(target)
-}
-
 function collectRenderUnitRefs(
   units: readonly RenderUnit[],
-  refs: string[],
+  refs: AssetReference[],
 ): void {
   for (const unit of units) {
     switch (unit.type) {
@@ -108,14 +110,23 @@ function collectRenderUnitRefs(
   }
 }
 
+export function extractMarkdownAssetReferences(
+  body: string,
+  options: { path?: string } = {},
+): AssetReference[] {
+  const units = compileMarkdownToRenderUnits(body, options)
+  const refs: AssetReference[] = []
+  collectRenderUnitRefs(units, refs)
+  return refs
+}
+
 export function extractMarkdownAssetRefs(
   body: string,
   options: { path?: string } = {},
 ): string[] {
-  const units = compileMarkdownToRenderUnits(body, options)
-  const refs: string[] = []
-  collectRenderUnitRefs(units, refs)
-  return refs
+  return extractMarkdownAssetReferences(body, options).map(
+    (reference) => reference.path,
+  )
 }
 
 export function assertNoRawHtmlRelativeAssets(
