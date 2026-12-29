@@ -336,9 +336,9 @@ describe('MediaBackground', () => {
 
       expect(layer.dataset.layoutReady).toBe('true')
       expect(image.style.left).toBe('0px')
-      expect(image.style.top).toBe('-750px')
-      expect(image.style.width).toBe('2000px')
-      expect(image.style.height).toBe('2000px')
+      expect(image.style.top).toBe('-558px')
+      expect(image.style.width).toBe('1680px')
+      expect(image.style.height).toBe('1680px')
       expect(image.style.transform).toBe('none')
       const globalImage = wrapper.find('.syn-bg-global img')
         .element as HTMLImageElement

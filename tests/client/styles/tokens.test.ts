@@ -122,6 +122,7 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).not.toMatch(/\.syn-latest-box\s*\{[^}]*margin-left: auto;/)
     expect(shell).toMatch(/\.syn-chapter--releases\s*\{[^}]*margin-top: 30vh;/)
     expect(shell).toMatch(/@media \(max-width: 1199px\)[\s\S]*\.syn-hero__text-brand,\s*\n\s*\.syn-latest-box\s*\{[^}]*width: min\(430px, 100%\);/)
+    expect(shell).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-chapter--releases\s*\{[^}]*margin-top: 14vh;/)
     expect(shell).toContain('.syn-drawer-fade-enter-active')
     expect(shell).toContain('.syn-drawer-fade-leave-to')
     expect(shell).toContain('@media (max-width: 1199px)')

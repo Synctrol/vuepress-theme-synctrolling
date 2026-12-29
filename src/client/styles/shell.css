@@ -1075,6 +1075,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .syn-chapter--releases {
+    margin-top: 14vh;
+  }
+
   .syn-inner {
     padding: 96px 22px 80px;
   }

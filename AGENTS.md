@@ -124,7 +124,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 导航页脚由 `content/footer/<locale>.md`（纯 Markdown，无 frontmatter/`content.yml`）配置，不是路由内容包；存在页脚文件时必须包含 `mainLocale` 文件，缺失其他语言回退 `mainLocale`；完全不存在页脚文件时回退默认页脚（`<SocialLinks />` + `<Divider />` + `<LanguageSwitcher />`）。页脚资源输出到 `/assets/content/footer/`。
 - 默认路由：`/`、`/{release.urlSegment}/`、`/{release.urlSegment}/{slug}/`、`/{news.urlSegment}/`、`/{news.articleUrlSegment}/{slug}/`、`/{news.urlSegment}/{tags.urlSegment}/...`、`/{pageSlug}/`；集合分页从 `/page/2/` 起；`content.yml` 的 `path` 可覆盖非 Home 详情路径。
 - 草稿与回退：manifest/frontmatter `draft` 生效；非主语言缺失或草稿回退主语言并 `isFallback`/`noindex`；`showDrafts` 控制草稿是否可见；Home 不可发布时构建报错。
-- 作品（release）展示字段在 `content.yml`：`hint`、`logo`、`palette`（必填四色）、`backdrop`（缺省回退 `artwork`）、`backdropCenter`（归一化 `[x, y]`，默认 `[0.5, 0.5]`）、`logoEffect`（默认 `none`；可选 `none`/`dark`/`light`）；`cover` 用于列表/OG，`artwork` 用于方图/详情主视觉；`book.title` 存在时覆盖展示标题。
+- 作品（release）展示字段在 `content.yml`：`hint`、`logo`、`palette`（必填四色）、`backdrop`（缺省回退 `artwork`）、`backdropCenter`（归一化 `[x, y]`，默认 `[0.5, 0.5]`；仅在固定 cover 缩放的可用溢出内平移取景，不额外放大）、`logoEffect`（默认 `none`；可选 `none`/`dark`/`light`）；`cover` 用于列表/OG，`artwork` 用于方图/详情主视觉；`book.title` 存在时覆盖展示标题。
 - `book.yml`：`type: album` 分支只含 `album.discs`；`type: gift` 分支只含 `gift.items`；公共字段 `title`/`copyright`/`credit`；credit 固定 key 与顺序；沿用严格字段校验。
 
 ### 壳层、页面与交互

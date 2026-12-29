@@ -37,7 +37,7 @@ describe('album hero backdrop layout', () => {
     expect(coversViewport(layout, 1440, 900)).toBe(true)
   })
 
-  it('places a custom focal point on the hero center', () => {
+  it('places a custom focal point on the hero center within cover overflow', () => {
     const layout = computeHeroBackdropLayout({
       viewportWidth: 1440,
       viewportHeight: 900,
@@ -45,11 +45,34 @@ describe('album hero backdrop layout', () => {
       heroCenterY: 450,
       mediaWidth: 1000,
       mediaHeight: 1000,
-      center: [0.3, 0.6],
+      center: [0.4, 0.4],
     })!
 
-    expect(layout.left + 0.3 * layout.width).toBeCloseTo(600)
-    expect(layout.top + 0.6 * layout.height).toBeCloseTo(450)
+    expect(layout.width).toBeCloseTo(1680)
+    expect(layout.height).toBeCloseTo(1680)
+    expect(layout.left + 0.4 * layout.width).toBeCloseTo(600)
+    expect(layout.top + 0.4 * layout.height).toBeCloseTo(450)
+    expect(coversViewport(layout, 1440, 900)).toBe(true)
+  })
+
+  it('does not add extra zoom when the focal point is near an edge', () => {
+    const layout = computeHeroBackdropLayout({
+      viewportWidth: 1440,
+      viewportHeight: 900,
+      heroCenterX: 600,
+      heroCenterY: 450,
+      mediaWidth: 1000,
+      mediaHeight: 1000,
+      center: [0.1, 0.3],
+    })!
+
+    // Same cover size as the default [0.5, 0.5] layout (1680x1680), not a 3x zoom.
+    expect(layout.width).toBeCloseTo(1680)
+    expect(layout.height).toBeCloseTo(1680)
+    expect(layout.left).toBeCloseTo(0)
+    expect(layout.top).toBeCloseTo(-54)
+    expect(layout.left + 0.1 * layout.width).toBeGreaterThan(0)
+    expect(layout.top + 0.3 * layout.height).toBeCloseTo(450)
     expect(coversViewport(layout, 1440, 900)).toBe(true)
   })
 

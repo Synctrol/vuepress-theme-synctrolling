@@ -722,7 +722,7 @@ palette:
 
 - `cover` 用于列表缩略/OG 图；`artwork` 用于作品方图与详情主视觉，二者不要混用。
 - `backdrop` 必须具有受支持的媒体扩展名（`.mp4/.webm/.gif/.png/.jpg/.jpeg/.webp/.avif/.svg`）。
-- `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。专辑页以 `.syn-album-hero` 区域中心点作为 backdrop 重心位置，并让 backdrop 铺满整个视口、延伸到桌面侧幕之下直到画面边缘；其他页面的全局背景保持视口居中。
+- `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。专辑页以 `.syn-album-hero` 区域中心点作为 backdrop 重心位置，并让 backdrop 铺满整个视口、延伸到桌面侧幕之下直到画面边缘；`backdropCenter` 只在铺满所需的固定缩放内平移取景（尽量把该点对准 hero 中心，到达图像边界时贴边停靠），不会为了对齐焦点而额外放大图像。其他页面的全局背景保持视口居中。
 - 桌面端专辑页悬停专辑 Logo 超过 480ms 会切换显示社团 Logo，移出恢复；该交互与 `logoEffect` 无关。手机端导航抽屉右上角始终显示社团 Logo。
 - 内容包内的 `cover` / `artwork` / `logo` / `backdrop` 请使用包内相对路径 `./assets/...`，会进入内容哈希管线。
 

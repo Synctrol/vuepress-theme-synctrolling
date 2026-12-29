@@ -67,20 +67,25 @@ export function computeHeroBackdropLayout(
   }
 
   const [fx, fy] = resolveBackdropCenter(center)
+  // Keep the same cover scale the default centred layout uses: the focal point
+  // only pans the artwork inside the available overflow and stops at the image
+  // edges, so moving the focal point never introduces extra zoom.
   const scale = Math.max(
-    heroCenterX / (fx * mediaWidth),
-    (viewportWidth - heroCenterX) / ((1 - fx) * mediaWidth),
-    heroCenterY / (fy * mediaHeight),
-    (viewportHeight - heroCenterY) / ((1 - fy) * mediaHeight),
+    (2 * heroCenterX) / mediaWidth,
+    (2 * (viewportWidth - heroCenterX)) / mediaWidth,
+    (2 * heroCenterY) / mediaHeight,
+    (2 * (viewportHeight - heroCenterY)) / mediaHeight,
   )
   if (!Number.isFinite(scale) || scale <= 0) return undefined
 
   const width = mediaWidth * scale
   const height = mediaHeight * scale
-  return {
-    left: heroCenterX - fx * width,
-    top: heroCenterY - fy * height,
-    width,
-    height,
-  }
+  const minLeft = viewportWidth - width
+  const minTop = viewportHeight - height
+  const left = Math.min(
+    0,
+    Math.max(minLeft, heroCenterX - fx * width),
+  )
+  const top = Math.min(0, Math.max(minTop, heroCenterY - fy * height))
+  return { left, top, width, height }
 }
