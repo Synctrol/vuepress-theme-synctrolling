@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - 重新实现 `Member` / `Social` 内容组件：`Member` 渲染横向成员资料卡（方图头像、姓名、介绍与底部社交行），插槽内嵌套的 `Social` 自动归入社交行；`Social` 使用 CSS mask 图标外链，支持内容包资源、站点根路径与远程 URL。
@@ -25,6 +27,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 移除主题亮暗切换（`defaultColorMode`、`ThemeMode`）与兼容假支持之外的旧模式逻辑。
 - 移除 `topbarText`、`footbarText`、`featureFont`、`linkCloud`、`platforms` 选项、背景提供者虚拟模块、`home-logo` formatter。
 - 移除 `AlbumArtwork`、`AlbumIdentity`、`AlbumCovers`、`AlbumPlatform`、`NewAlbumReleased`、`LinkCloud`、`ThemeMode` 等旧组件与旧 YAML 平台契约。
+
+## [0.3.1] - 2026-11-20
+
+### Added
+
+- 新增 Markdown `<Member>` 横向成员介绍组件（头像 / 名称 / 介绍插槽）。
+- 新增通用 Markdown `<Social>` 社交图标外链；写在 `<Member>` 插槽内时自动归入社交行。
+
+### Changed
+
+- `.syn-social` 图标尺寸为 `--syn-dock-control-size` 的一半，默认 `margin-inline: 8px`、`margin-block: 4px`。
+
+## [0.3.0]
+
+### Added
+
+- 新增作品旁路元数据文件 `album.yml`；`AlbumIdentity`、`AlbumTracklist`、`AlbumCredit`、`AlbumCovers` 通过 `src` 引用。
+- 新增 Markdown `<Player>` 组件，直接使用主题内置播放器类型；外部收听与购买链接使用 `<Button>`。
+
+### Changed
+
+- **Breaking:** 新闻标签词汇迁移到 `synctrolTheme({ tags })`；删除 `definitionsPath`，构建不再读取 `content/definitions.yml`。
+- **Breaking:** 删除 `book.yml`、Gift 内容线、`definitions.yml` 的 `platforms`、`platforms.types` 自定义播放器注册、`AlbumPlatform` 与 `GiftItem`。旧内容必须迁移到 `album.yml`、`<Player>` 和 `<Button>`。
+- `synctrol-csp.json` 改为按页面实际使用的 Player 汇总来源。
 
 ## [0.2.0] - 2026-08-15
 
