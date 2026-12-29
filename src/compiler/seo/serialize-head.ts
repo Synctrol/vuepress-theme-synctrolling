@@ -1,3 +1,4 @@
+import { serializeJsonForScript } from '../../shared/html-head.js'
 import type { HeadTag, PageSeo } from '../../shared/seo/types.js'
 
 export function serializeHeadTags(seo: PageSeo): HeadTag[] {
@@ -20,7 +21,11 @@ export function serializeHeadTags(seo: PageSeo): HeadTag[] {
     }
   }
   for (const node of seo.jsonLd) {
-    tags.push({ tag: 'script', attrs: { type: 'application/ld+json' }, text: JSON.stringify(node) })
+    tags.push({
+      tag: 'script',
+      attrs: { type: 'application/ld+json' },
+      text: serializeJsonForScript(node),
+    })
   }
   return tags
 }

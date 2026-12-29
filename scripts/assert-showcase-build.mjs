@@ -42,6 +42,33 @@ assert.match(home, /--palette-base:#001F42/)
 assert.match(home, /syn-hero__text-brand/)
 assert.doesNotMatch(home, /href="\/(zh|en)\//)
 
+const alato = readFileSync(
+  resolve(dist, 'releases/alato-ef-ost/index.html'),
+  'utf8',
+)
+assert.match(
+  alato,
+  /<meta name="description" content="Alato &quot;ef - a fairy tale of the two\.&quot; ORIGINAL SOUNDTRACK — minori">/,
+)
+assert.match(
+  alato,
+  /<meta property="og:title" content="Alato &quot;ef - a fairy tale of the two\.&quot; ORIGINAL SOUNDTRACK">/,
+)
+assert.doesNotMatch(alato, /content="Alato "ef/)
+const alatoJsonLd = [
+  ...alato.matchAll(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
+  ),
+].map((match) => JSON.parse(match[1]))
+assert.ok(
+  alatoJsonLd.some(
+    (node) =>
+      node['@type'] === 'MusicAlbum' &&
+      node.name === 'Alato "ef - a fairy tale of the two." ORIGINAL SOUNDTRACK',
+  ),
+  'JSON-LD album name should parse with quotes intact',
+)
+
 const album = readFileSync(resolve(dist, 'releases/masterpiece/index.html'), 'utf8')
 assert.match(album, /data-testid="release-detail-root"/)
 assert.match(album, /data-testid="album-tracklist"/)
