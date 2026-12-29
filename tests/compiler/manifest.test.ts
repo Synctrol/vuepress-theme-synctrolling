@@ -123,6 +123,33 @@ ${palette}
     }
   })
 
+  it('parses an optional normalized backdropCenter focal point', () => {
+    const fixture = writeManifest(
+      `type: release\ndate: 2026-01-01\nbackdrop: ./assets/backdrop.webp\nbackdropCenter: [0.3, 0.7]\n${palette}`,
+    )
+    const parsed = parseContentManifest(fixture.path, fixture.dir)
+    expect(parsed.type).toBe('release')
+    if (parsed.type === 'release') {
+      expect(parsed.backdropCenter).toEqual([0.3, 0.7])
+    }
+
+    for (const invalid of [
+      'backdropCenter: [0.5]',
+      'backdropCenter: [0.5, 0.5, 0.5]',
+      'backdropCenter: [1.2, 0.5]',
+      'backdropCenter: [-0.1, 0.5]',
+      'backdropCenter: [0.5, -0.1]',
+      'backdropCenter: [0.5, 1.2]',
+      'backdropCenter: { x: 0.5, y: 0.5 }',
+      'backdropCenter: 0.5',
+    ]) {
+      const bad = writeManifest(
+        `type: release\ndate: 2026-01-01\n${invalid}\n${palette}`,
+      )
+      expectDiagnostic(bad, 'INVALID_BACKDROP_CENTER', /backdropCenter/)
+    }
+  })
+
   it('requires a complete valid four-color palette on every release', () => {
     const missing = writeManifest('type: release\ndate: 2026-01-01')
     expectDiagnostic(missing, 'INVALID_PALETTE', /palette/)

@@ -45,6 +45,12 @@ export function toRoutePackage(
     }
     routePackage.palette = { ...manifest.palette }
     if (manifest.backdrop !== undefined) routePackage.backdrop = manifest.backdrop
+    if (manifest.backdropCenter !== undefined) {
+      routePackage.backdropCenter = [
+        manifest.backdropCenter[0],
+        manifest.backdropCenter[1],
+      ]
+    }
   }
 
   return routePackage

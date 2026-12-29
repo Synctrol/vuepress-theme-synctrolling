@@ -693,6 +693,7 @@ tags:
 | `logo` | string | 可选 | 专辑 Logo 图片；缺省回退当前语言标题 |
 | `logoEffect` | `'none' \| 'dark' \| 'light'` | 默认 `none` | `none`：无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗；`dark`：深色 Logo 阴影（滚动加强）与移动端深色顶部遮罩，不改变 navbar 明暗；`light`：浅色辉光、提亮侧幕/移动端顶栏并使用浅色顶部遮罩 |
 | `backdrop` | string | 可选 | 专辑背景媒体（视频/GIF/图片）；缺省回退 `artwork` |
+| `backdropCenter` | `[number, number]` | 默认 `[0.5, 0.5]` | backdrop 图像重心，归一化 `[x, y]`（每个值 0–1）；该点对齐 `.syn-album-hero` 中心并铺满视口（桌面端延伸到侧幕下方） |
 | `palette` | Palette4 | **必填** | 专辑四色，完整 `base/surface/accent/highlight` 且为合法 hex |
 
 示例：
@@ -704,6 +705,7 @@ date: 2026-08-11
 artwork: ./assets/artwork.webp
 cover: ./assets/cover.webp
 backdrop: ./assets/backdrop.mp4
+backdropCenter: [0.5, 0.5]
 logo: ./assets/album-logo.svg
 logoEffect: light
 hint:
@@ -720,6 +722,7 @@ palette:
 
 - `cover` 用于列表缩略/OG 图；`artwork` 用于作品方图与详情主视觉，二者不要混用。
 - `backdrop` 必须具有受支持的媒体扩展名（`.mp4/.webm/.gif/.png/.jpg/.jpeg/.webp/.avif/.svg`）。
+- `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。专辑页以 `.syn-album-hero` 区域中心点作为 backdrop 重心位置，并让 backdrop 铺满整个视口、延伸到桌面侧幕之下直到画面边缘；其他页面的全局背景保持视口居中。
 - 桌面端专辑页悬停专辑 Logo 超过 480ms 会切换显示社团 Logo，移出恢复；该交互与 `logoEffect` 无关。手机端导航抽屉右上角始终显示社团 Logo。
 - 内容包内的 `cover` / `artwork` / `logo` / `backdrop` 请使用包内相对路径 `./assets/...`，会进入内容哈希管线。
 
@@ -889,7 +892,8 @@ content/
 - 页脚 Markdown 支持标准 Markdown、`content/footer/assets/...` 包内资源（输出到 `/assets/content/footer/...`）以及第 5 节白名单组件；最常用的是 `<SocialLinks />`（当前 `socialLinks` 配置）、`<Divider />`（页脚分割线）与 `<LanguageSwitcher />`（当前语言切换）。
 - 若存在任意 locale 页脚文件，必须提供 `mainLocale` 对应的 `footer/<mainLocale>.md`；缺失其他语言页脚时回退到 `mainLocale` 页脚；空文件表示该语言不显示页脚内容。
 - 若没有任何页脚 Markdown 文件（或 `content/footer/` 不存在），保留默认页脚：`<SocialLinks />` + `<Divider />` + `<LanguageSwitcher />`，不破坏未配置页脚的旧站点。
-- 页脚同时渲染在桌面侧幕底部（`.syn-rail__bottom`）与移动端抽屉底部（`.syn-drawer__bottom`）；内容右对齐。`<Divider />` 在页脚内的分割线宽度为桌面 `80px`、移动抽屉 `144px`。在页脚中写普通文字/链接也会按右对齐的辅助文字样式渲染。
+- 页脚同时渲染在桌面侧幕底部（`.syn-rail__bottom`）与移动端抽屉底部（`.syn-drawer__bottom`）；内容右对齐。页脚元素间距保持桌面 `18px`、移动抽屉 `16px`。
+- `<Divider />` 在页脚内的分割线宽度为桌面 `80px`、移动抽屉 `144px`。在页脚中写普通文字/链接也会按右对齐的辅助文字样式渲染；页脚正文行距为 `0.2rem`（行盒高度为字号 `0.75rem` + `0.2rem`），当页脚同时包含正文与 `<Divider />` 时，分割线上下各增加 `0.18125rem` 外边距以承接收窄的行距空间。
 
 ## 5. Markdown 与内容组件
 
@@ -1002,7 +1006,7 @@ content/
 - **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航与可配置页脚），左侧全幅舞台；移动端顶栏 + 全屏抽屉（底部同样渲染页脚）。页脚默认包含社交图标、分割线与语言标签，来源为 `content/footer/<locale>.md`（见 4.8）。无旧顶栏/底栏/音效/音乐/主题切换按钮。
 - **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect` 三态：`none`（默认，无阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影与移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光、提亮侧幕/移动端顶栏并使用浅色遮罩）；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
 - **首页四模块**：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格 + 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（首页 Markdown 正文）。`showLatestRelease: false` 时欢迎区隐藏最新作品卡；Text Brand 与最新作品卡在横向空间不足时立即换行并靠左堆叠，不压缩卡片宽度。
-- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
+- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；专辑页 backdrop 以 `.syn-album-hero` 中心点为图像重心并与视口一起铺满到侧幕下方边缘（`backdropCenter` 指定图像内部重心，默认 `[0.5, 0.5]`），其他页面只使用视口居中的全局背景；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
 - **SEO 与订阅**：每页 canonical、Open Graph、所有配置语言的 `hreflang` 与 `og:locale:alternate`（同一 URL）、JSON-LD；草稿/回退页标 `noindex`；`sitemap.xml` 为索引，`sitemap.{locale}.xml` 与 `rss.{locale}.xml` 按语言输出；RSS 只收录非草稿且未回退的 news/release。
 - **草稿标记**：`showDrafts: true` 时草稿页面/卡片显示本地化 `draft` 文案。
 - **404**：生成 `404.html`，使用当前主题壳层与返回首页文案。
@@ -1053,6 +1057,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 | `INVALID_PALETTE` | release 缺少完整四色或 hex 不合法 |
 | `INVALID_DATE` / `INVALID_DATE_ORDER` | 日期必须是真实 `YYYY-MM-DD`，`updated` 不能早于 `date` |
 | `INVALID_BACKDROP` | `backdrop` 不是支持扩展名的媒体路径 |
+| `INVALID_BACKDROP_CENTER` | `backdropCenter` 不是 `[x, y]` 两个 0–1 之间的数字 |
 | `INVALID_LOGO_EFFECT` | `logoEffect` 只允许 `none` / `dark` / `light` |
 | `INVALID_HINT` | `hint` 不是字符串或缺少 `mainLocale` 的 locale map |
 | `MISSING_FOOTER_MAIN_LOCALE` / `INVALID_FOOTER` | `content/footer/` 存在其他语言 Markdown 但缺少 `mainLocale.md`；或 `content/footer` 不是目录/无法读取 |
@@ -1073,6 +1078,6 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 3. 提供全局 `palette`（四色 hex）、`brand`（3 个资产）、`background.src`（受支持媒体扩展名）、完整 `seo`。
 4. `content/` 下恰好一个 Home；`content/definitions.yml` 存在且声明所有 news tags；如需配置导航页脚，准备 `content/footer/<locale>.md`（包含主语言）并用 `<SocialLinks />`、`<Divider />`、`<LanguageSwitcher />` 组合。
 5. 每个内容包有 `content.yml` 与至少主语言 `{mainLocale}.md`；frontmatter 只有 `title` / `description` / `draft`。
-6. Release 有 `date` 与完整 `palette`；图片/背景使用包内 `./assets/...`；`logoEffect` 默认 `none`（无阴影/无遮罩/不改 navbar），需要深色阴影用 `dark`，需要浅色辉光用 `light`。
+6. Release 有 `date` 与完整 `palette`；图片/背景使用包内 `./assets/...`；`backdropCenter` 为可选 `[x, y]`（默认 `[0.5, 0.5]`，值域 0–1）；`logoEffect` 默认 `none`（无阴影/无遮罩/不改 navbar），需要深色阴影用 `dark`，需要浅色辉光用 `light`。
 7. 组件只用第 5 节白名单与合法属性/嵌套；不要在 Markdown 写原始 HTML 标签。
 8. 构建后检查 `dist/`：`index.html`、`404.html`、`assets/`、`sitemap.xml`、`sitemap.{locale}.xml`、`rss.{locale}.xml`、`synctrol-csp.json`。

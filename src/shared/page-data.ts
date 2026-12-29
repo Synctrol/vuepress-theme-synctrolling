@@ -3,6 +3,7 @@ import type { Palette4 } from './palette.js'
 import type { RenderUnit } from './render-unit.js'
 import type { HeadTag } from './seo/types.js'
 import type {
+  BackdropCenter,
   BookCredit,
   ContentType,
   LocaleKey,
@@ -33,6 +34,8 @@ export interface MediaRef {
 
 export interface PageBackground extends MediaRef {
   credits?: Multilanguage
+  /** Album backdrop focal point; present on album overlays. */
+  backdropCenter?: BackdropCenter
 }
 
 export interface PageBrand {

@@ -100,6 +100,9 @@ export type LocalePath = string
 
 export type LogoEffect = 'none' | 'dark' | 'light'
 
+/** Normalized [x, y] focal point of an album backdrop, each coordinate in 0..1. */
+export type BackdropCenter = [number, number]
+
 export interface ContentManifestBase {
   type: ContentType
   draft: boolean
@@ -127,6 +130,8 @@ export interface ReleaseManifest extends ContentManifestBase {
   palette: Palette4
   /** Optional album backdrop media; falls back to artwork. */
   backdrop?: string
+  /** Normalized [x, y] focal point of the backdrop media; defaults to [0.5, 0.5]. */
+  backdropCenter?: BackdropCenter
 }
 
 export interface NewsManifest extends ContentManifestBase {
@@ -260,5 +265,6 @@ export interface RouteContentPackage {
   logoEffect?: LogoEffect
   palette?: Palette4
   backdrop?: string
+  backdropCenter?: BackdropCenter
   locales: Partial<Record<LocaleKey, LocaleMarkdown>>
 }

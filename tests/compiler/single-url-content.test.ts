@@ -78,7 +78,7 @@ function makeSite(): {
     const dir = join(content, 'releases', slug)
     write(
       join(dir, 'content.yml'),
-      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ${i === 1 ? "'./assets/%63over.png'" : './assets/cover.png'}\nbackdrop: ${i === 1 ? "'.\\assets\\cover.png'" : './assets/cover.png'}\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\nlogoEffect: light\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
+      `type: release\nslug: ${slug}\ndate: 2026-01-0${i}\nartwork: ./assets/artwork.png\ncover: ${i === 1 ? "'./assets/%63over.png'" : './assets/cover.png'}\nbackdrop: ${i === 1 ? "'.\\assets\\cover.png'" : './assets/cover.png'}\nhint:\n  zh: '2026 · \u4e13\u8f91 ${i}'\n  en: '2026 · Album ${i}'\n${i === 1 ? 'logo: ./assets/logo.png\nlogoEffect: light\nbackdropCenter: [0.3, 0.6]\n' : ''}palette:\n  base: '#001B33'\n  surface: '#0E4A5C'\n  accent: '#7FB7C4'\n  highlight: '#D8EEF2'\n`,
     )
     writeBytes(join(dir, 'assets', 'artwork.png'), Buffer.from(`art-${i}`))
     writeBytes(join(dir, 'assets', 'cover.png'), Buffer.from(`cover-${i}`))
@@ -336,8 +336,12 @@ describe('single-URL localized compiler pipeline', () => {
       kind: 'image',
     })
     expect(r1.background.src).toBe(r1.album?.backdrop?.src)
+    expect(r1.background.backdropCenter).toEqual([0.3, 0.6])
     expect(r1.globalBackground.src).toMatch(/^\/assets\/global\/yoku\./)
     expect(r1.globalBackground.src).not.toBe(r1.background.src)
+    expect(r1.globalBackground.backdropCenter).toBeUndefined()
+    const r2Early = dataFor('release:r2')
+    expect(r2Early.background.backdropCenter).toEqual([0.5, 0.5])
     expect(r1.album?.logo).toMatch(
       /^\/assets\/content\/release\/r1\/logo\./,
     )

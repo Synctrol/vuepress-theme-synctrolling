@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- 新增 release `content.yml` 的 `backdropCenter` 配置（归一化 `[x, y]`，默认 `[0.5, 0.5]`）：专辑页 backdrop 以 `.syn-album-hero` 区域中心点为重心并铺满视口（延伸至桌面侧幕下方直到画面边缘）；非专辑页面背景保持视口居中。专辑 backdrop 在定位计算完成前隐藏，避免从默认居中位置切换到 hero 居中时产生跳变。
+
+### Changed
+
+- 调整导航页脚文本排版：页脚正文行距由 `1.75` 行高收窄为 `0.2rem`（行盒高度为字号 + `0.2rem`）；页脚元素间距保持桌面 `18px` / 移动抽屉 `16px` 不变，收窄产生的空间加到 `<Divider />`（上下各 `0.18125rem` 外边距）上。
+
 ## [0.4.2] - 2026-12-30
 
 ### Added

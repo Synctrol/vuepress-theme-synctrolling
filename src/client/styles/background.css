@@ -90,6 +90,17 @@ a {
   filter: saturate(0.96) contrast(1) brightness(0.94);
 }
 
+/* Album overlays stay hidden until their hero-centered geometry is applied,
+   preventing a visible jump from the default viewport-centered layout. */
+.syn-bg-overlay .syn-bg-media {
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.syn-bg-overlay[data-layout-ready='true'] .syn-bg-media {
+  opacity: 1;
+}
+
 .syn-bg-tint {
   position: absolute;
   inset: 0;
@@ -136,5 +147,8 @@ a {
   }
   .syn-bg-media {
     transform: translate(-50%, -50%);
+  }
+  .syn-bg-overlay .syn-bg-media {
+    transition: none;
   }
 }

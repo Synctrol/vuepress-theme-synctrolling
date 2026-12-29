@@ -78,6 +78,7 @@ describe('INSTRUCTION theme documentation', () => {
       'specialThanks',
       'logoEffect',
       'backdrop',
+      'backdropCenter',
       'album.discs',
       'gift.items',
     ]) {

@@ -1,6 +1,7 @@
 import type { AssetManifest } from '../../shared/asset-types.js'
 import type { HeadTag } from '../../shared/seo/types.js'
 import { resolveCollectionCopyForLocale } from '../../shared/collection-copy.js'
+import { copyBackdropCenter, DEFAULT_BACKDROP_CENTER } from '../../shared/backdrop.js'
 import { detectMediaKind } from '../../shared/media.js'
 import { resolveMultilanguage } from '../../shared/multilanguage.js'
 import {
@@ -458,6 +459,9 @@ export function buildPageDataForPage(
       effectiveBackground = {
         src: releaseAssets.backdrop.src,
         kind: releaseAssets.backdrop.kind,
+        backdropCenter: copyBackdropCenter(
+          pkg.backdropCenter ?? DEFAULT_BACKDROP_CENTER,
+        ),
       }
     }
 

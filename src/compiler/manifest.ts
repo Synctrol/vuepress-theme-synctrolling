@@ -1,7 +1,12 @@
 import { basename } from 'node:path'
 import { assertRouteSegment, validatePalette } from '../shared/options-validation.js'
 import { detectMediaKind } from '../shared/media.js'
-import type { LocaleKey, LogoEffect, Multilanguage } from '../shared/types.js'
+import type {
+  BackdropCenter,
+  LocaleKey,
+  LogoEffect,
+  Multilanguage,
+} from '../shared/types.js'
 import { CONTENT_TYPES } from '../shared/types.js'
 import type {
   ContentManifest,
@@ -32,6 +37,7 @@ const ALLOWED_FIELDS: Record<ContentType, readonly string[]> = {
     'logoEffect',
     'palette',
     'backdrop',
+    'backdropCenter',
   ],
   news: [
     'type',
@@ -257,6 +263,38 @@ function parseOptionalHint(
   return { ...(value as Record<string, string>) }
 }
 
+function parseOptionalBackdropCenter(
+  value: unknown,
+  path: string,
+): BackdropCenter | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length !== 2) {
+    invalid(
+      'INVALID_BACKDROP_CENTER',
+      'backdropCenter must be a [x, y] pair of numbers between 0 and 1',
+      path,
+    )
+  }
+  const [x, y] = value
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    x < 0 ||
+    x > 1 ||
+    y < 0 ||
+    y > 1
+  ) {
+    invalid(
+      'INVALID_BACKDROP_CENTER',
+      'backdropCenter coordinates must be numbers between 0 and 1',
+      path,
+    )
+  }
+  return [x, y]
+}
+
 const LOGO_EFFECT_VALUES = ['none', 'dark', 'light'] as const
 
 function parseOptionalLogoEffect(
@@ -372,12 +410,17 @@ export function parseContentManifest(
       contentYmlPath,
     )
     const backdrop = parseOptionalAsset(raw.backdrop, 'backdrop', contentYmlPath)
+    const backdropCenter = parseOptionalBackdropCenter(
+      raw.backdropCenter,
+      contentYmlPath,
+    )
     const hint = parseOptionalHint(raw.hint, mainLocale, contentYmlPath)
     if (cover !== undefined) manifest.cover = cover
     if (artwork !== undefined) manifest.artwork = artwork
     if (logo !== undefined) manifest.logo = logo
     if (logoEffect !== undefined) manifest.logoEffect = logoEffect
     if (backdrop !== undefined) manifest.backdrop = backdrop
+    if (backdropCenter !== undefined) manifest.backdropCenter = backdropCenter
     if (hint !== undefined) manifest.hint = hint
     if (path !== undefined) manifest.path = path
     return manifest
