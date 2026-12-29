@@ -18,13 +18,38 @@ export function headTagsToEntries(
   )
 }
 
+const MULTI_VALUE_META_PROPERTIES = new Set([
+  'og:locale:alternate',
+  'article:tag',
+])
+
 function headEntryIdentifier(entry: HeadConfigEntry): string | null {
   const [tag, attrs, content] = entry
   if (tag === 'title' || tag === 'base') return tag
   if (!['link', 'meta', 'script', 'style', 'noscript', 'template'].includes(tag)) {
     return null
   }
-  if (tag === 'meta' && attrs.name) return `meta.${String(attrs.name)}`
+  if (tag === 'meta') {
+    if (attrs.name !== undefined) {
+      return `meta.name.${String(attrs.name).toLowerCase()}`
+    }
+    if (attrs.property !== undefined) {
+      const property = String(attrs.property).toLowerCase()
+      if (MULTI_VALUE_META_PROPERTIES.has(property)) {
+        const value = attrs.content ?? content ?? ''
+        return `meta.property.${property}.${JSON.stringify(value)}`
+      }
+      return `meta.property.${property}`
+    }
+  }
+  if (tag === 'link') {
+    const rel =
+      typeof attrs.rel === 'string' ? attrs.rel.toLowerCase() : undefined
+    if (rel === 'canonical') return 'link.rel.canonical'
+    if (rel === 'alternate' && attrs.hreflang !== undefined) {
+      return `link.rel.alternate.${String(attrs.hreflang).toLowerCase()}`
+    }
+  }
   if (tag === 'template' && attrs.id) return `template.${String(attrs.id)}`
   return JSON.stringify([
     tag,
@@ -36,6 +61,60 @@ function headEntryIdentifier(entry: HeadConfigEntry): string | null {
       .sort(([left], [right]) => String(left).localeCompare(String(right))),
     content ?? '',
   ])
+}
+
+function sanitizeHeadEntries(value: unknown): HeadConfigEntry[] {
+  if (!Array.isArray(value)) return []
+  const entries: HeadConfigEntry[] = []
+  for (const entry of value) {
+    if (!Array.isArray(entry) || entry.length < 2) continue
+    if (typeof entry[0] !== 'string') continue
+    const rawAttrs = entry[1]
+    const attrs: Record<string, string | boolean> = {}
+    if (typeof rawAttrs === 'object' && rawAttrs !== null) {
+      for (const [key, attrValue] of Object.entries(rawAttrs)) {
+        if (typeof attrValue === 'string' || typeof attrValue === 'boolean') {
+          attrs[key] = attrValue
+        }
+      }
+    }
+    if (entry.length >= 3 && typeof entry[2] === 'string') {
+      entries.push([entry[0], attrs, entry[2]])
+    } else {
+      entries.push([entry[0], attrs])
+    }
+  }
+  return entries
+}
+
+function stripSeoHeadForNotFound(
+  entries: readonly HeadConfigEntry[],
+): HeadConfigEntry[] {
+  return entries.filter(([tag, attrs]) => {
+    if (tag === 'title' || tag === 'base') return false
+    if (tag === 'meta') {
+      const name =
+        typeof attrs.name === 'string' ? attrs.name.toLowerCase() : ''
+      if (name === 'description' || name === 'robots') return false
+      if (name.startsWith('twitter:')) return false
+      const property =
+        typeof attrs.property === 'string' ? attrs.property.toLowerCase() : ''
+      if (property.startsWith('og:')) return false
+    }
+    if (tag === 'link') {
+      const rel = typeof attrs.rel === 'string' ? attrs.rel.toLowerCase() : ''
+      if (rel === 'canonical') return false
+      if (rel === 'alternate' && attrs.hreflang !== undefined) return false
+    }
+    if (
+      tag === 'script' &&
+      typeof attrs.type === 'string' &&
+      attrs.type.toLowerCase() === 'application/ld+json'
+    ) {
+      return false
+    }
+    return true
+  })
 }
 
 export function dedupeHeadEntries(
@@ -65,9 +144,18 @@ export function buildSynctrolHeadConfig(input: {
   data: SynctrolPageData | undefined
   locale: LocaleKey
   theme?: ClientSynctrolThemeOptions | undefined
-  siteHead?: readonly HeadConfigEntry[] | undefined
+  siteHead?: unknown
+  pageHead?: unknown
 }): HeadConfigEntry[] {
-  const { data, locale, theme, siteHead = [] } = input
+  const {
+    data,
+    locale,
+    theme,
+    siteHead = [],
+    pageHead = [],
+  } = input
+  const safeSiteHead = sanitizeHeadEntries(siteHead)
+  const safePageHead = sanitizeHeadEntries(pageHead)
   if (data === undefined) {
     const title =
       theme?.locales[locale]?.messages.notFoundTitle ??
@@ -75,7 +163,6 @@ export function buildSynctrolHeadConfig(input: {
       ''
     const entries: HeadConfigEntry[] = [
       ...FIXED_DARK_HEAD,
-      ...siteHead,
       ['title', {}, title],
       ['meta', { name: 'description', content: '' }],
       ['meta', { name: 'robots', content: 'noindex,follow' }],
@@ -87,6 +174,10 @@ export function buildSynctrolHeadConfig(input: {
         `:root{${paletteInlineCss(theme.palette)}}`,
       ])
     }
+    entries.push(
+      ...stripSeoHeadForNotFound(safePageHead),
+      ...stripSeoHeadForNotFound(safeSiteHead),
+    )
     return dedupeHeadEntries(entries)
   }
   const variant =
@@ -101,7 +192,8 @@ export function buildSynctrolHeadConfig(input: {
       { 'data-synctrol-palette': 'true' },
       `:root{${paletteInlineCss(data.palette)}}`,
     ],
-    ...siteHead,
+    ...safePageHead,
+    ...safeSiteHead,
   ]
   return dedupeHeadEntries(entries)
 }

@@ -96,6 +96,10 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
       },
       {
         tag: 'meta',
+        attrs: { name: 'robots', content: 'index,follow' },
+      },
+      {
+        tag: 'meta',
         attrs: { property: 'og:title', content: '首页' },
       },
       {
@@ -190,6 +194,10 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
       {
         tag: 'meta',
         attrs: { name: 'description', content: 'English home' },
+      },
+      {
+        tag: 'meta',
+        attrs: { name: 'robots', content: 'index,follow' },
       },
       {
         tag: 'meta',

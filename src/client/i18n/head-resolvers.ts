@@ -42,6 +42,7 @@ export function installSynctrolHeadResolvers(): void {
       locale,
       theme,
       siteHead: siteLocaleData.head as HeadConfigEntry[] | undefined,
+      pageHead: (pageFrontmatter as { head?: unknown }).head,
     }) as HeadConfig[]
   }
 
