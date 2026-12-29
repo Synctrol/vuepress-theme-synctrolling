@@ -25,6 +25,9 @@ const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
 const globalVideo = ref<HTMLVideoElement | null>(null)
+const rootElement = ref<HTMLElement | null>(null)
+let pauseGate: { layerId: number; generation: number; elapsed: boolean } | null =
+  null
 
 function copyBackground(background: PageBackground): PageBackground {
   return { ...background }
@@ -86,6 +89,27 @@ function updateViewport(): void {
     typeof window === 'undefined' ? 0 : window.innerHeight
 }
 
+function syncHydratedOverlayMedia(): void {
+  const root = rootElement.value
+  if (root === null) return
+  for (const layer of [...overlayLayers.value]) {
+    const media = root.querySelector<HTMLElement>(
+      `.syn-bg-overlay[data-layer-id="${layer.id}"] .syn-bg-media`,
+    )
+    if (media === null) continue
+    if (media.tagName === 'IMG') {
+      const image = media as HTMLImageElement
+      if (!image.complete) continue
+      if (image.naturalWidth > 0) onOverlayLoaded(layer)
+      else onOverlayError(layer)
+    } else if (media.tagName === 'VIDEO') {
+      const video = media as HTMLVideoElement
+      if (video.error !== null) onOverlayError(layer)
+      else if (video.readyState >= 2) onOverlayLoaded(layer)
+    }
+  }
+}
+
 function onScroll(): void {
   scrollTop.value = window.scrollY
 }
@@ -102,6 +126,7 @@ onMounted(() => {
   reducedMotion.value = mediaQuery.matches
   mediaQuery.addEventListener('change', onMediaQueryChange)
   if (hasOverlay.value) pauseGlobalVideo()
+  syncHydratedOverlayMedia()
 })
 
 onBeforeUnmount(() => {
@@ -128,6 +153,7 @@ watch(
       generation += 1
       const requestGeneration = generation
       clearTimers()
+      pauseGate = null
       if (reducedMotion.value) {
         overlayLayers.value = []
         playGlobalVideo()
@@ -154,6 +180,7 @@ watch(
     generation += 1
     const requestGeneration = generation
     clearTimers()
+    pauseGate = null
     const next: OverlayLayer = {
       id: nextOverlayId++,
       generation: requestGeneration,
@@ -169,6 +196,12 @@ watch(
     }
     for (const layer of overlayLayers.value) layer.state = 'leaving'
     overlayLayers.value.push(next)
+    const gate = {
+      layerId: next.id,
+      generation: requestGeneration,
+      elapsed: false,
+    }
+    pauseGate = gate
     schedule(() => {
       if (generation !== requestGeneration) return
       const created = overlayLayers.value.find(
@@ -178,6 +211,8 @@ watch(
     }, 30)
     schedule(() => {
       if (generation !== requestGeneration) return
+      if (pauseGate !== gate || !hasOverlay.value) return
+      gate.elapsed = true
       if (
         (props.background.src !== props.globalBackground.src ||
           props.background.kind !== props.globalBackground.kind) &&
@@ -185,10 +220,13 @@ watch(
           (layer) =>
             layer.id === next.id &&
             layer.generation === requestGeneration &&
-            layer.state === 'active',
+            layer.state === 'active' &&
+            layer.loaded &&
+            !layer.failed,
         )
       ) {
         pauseGlobalVideo()
+        pauseGate = null
       }
     }, 760)
     schedule(() => {
@@ -213,6 +251,16 @@ function onGlobalError(): void {
 function onOverlayLoaded(layer: OverlayLayer): void {
   layer.loaded = true
   layer.failed = false
+  if (
+    pauseGate !== null &&
+    pauseGate.elapsed &&
+    pauseGate.generation === generation &&
+    pauseGate.layerId === layer.id &&
+    isCurrentTargetLayer(layer)
+  ) {
+    pauseGlobalVideo()
+    pauseGate = null
+  }
 }
 
 function isCurrentTargetLayer(layer: OverlayLayer): boolean {
@@ -234,6 +282,7 @@ function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
     .reverse()
     .find((layer) => layer.loaded && !layer.failed)
   clearTimers()
+  pauseGate = null
   if (previous === undefined) {
     generation += 1
     overlayLayers.value = []
@@ -245,6 +294,7 @@ function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
   previous.state = 'active'
   previous.failed = false
   overlayLayers.value = [previous]
+  pauseGlobalVideo()
   const requestGeneration = generation
   schedule(() => {
     if (generation !== requestGeneration) return
@@ -270,7 +320,7 @@ const veilOpacity = computed(() =>
 </script>
 
 <template>
-  <div class="syn-media-background" aria-hidden="true">
+  <div ref="rootElement" class="syn-media-background" aria-hidden="true">
     <div class="syn-bg-layer syn-bg-global is-active">
       <video
         v-if="globalBackground.kind === 'video'"
@@ -296,6 +346,7 @@ const veilOpacity = computed(() =>
     <div
       v-for="layer in overlayLayers"
       :key="layer.id"
+      :data-layer-id="layer.id"
       class="syn-bg-layer syn-bg-overlay"
       :class="`is-${layer.state}`"
     >

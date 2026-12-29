@@ -259,4 +259,200 @@ describe('MediaBackground', () => {
     }
   })
 
+
+  it('hydrates preloaded overlay images after mount so recovery can restore them', async () => {
+    const complete = vi
+      .spyOn(HTMLImageElement.prototype, 'complete', 'get')
+      .mockReturnValue(true)
+    const naturalWidth = vi
+      .spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get')
+      .mockReturnValue(120)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/a.webp', kind: 'image' },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          scrollVeil: false,
+        },
+      })
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      const b = wrapper
+        .findAll('.syn-bg-overlay img')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      b.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      const active = wrapper.findAll('.syn-bg-overlay.is-active img')
+      expect(active).toHaveLength(1)
+      expect(active[0]!.attributes('src')).toBe('/a.webp')
+      wrapper.unmount()
+    } finally {
+      complete.mockRestore()
+      naturalWidth.mockRestore()
+    }
+  })
+
+  it('hydrates failed overlay images after mount and falls back to the global video', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined)
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const complete = vi
+      .spyOn(HTMLImageElement.prototype, 'complete', 'get')
+      .mockReturnValue(true)
+    const naturalWidth = vi
+      .spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get')
+      .mockReturnValue(0)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/broken.webp', kind: 'image' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(0)
+      expect(play).toHaveBeenCalled()
+      expect(warn).toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      complete.mockRestore()
+      naturalWidth.mockRestore()
+      warn.mockRestore()
+      play.mockRestore()
+      pause.mockRestore()
+    }
+  })
+
+  it('hydrates preloaded and failed overlay videos after mount', async () => {
+    const readyState = vi
+      .spyOn(HTMLMediaElement.prototype, 'readyState', 'get')
+      .mockReturnValue(3)
+    const error = vi
+      .spyOn(HTMLMediaElement.prototype, 'error', 'get')
+      .mockReturnValue(null)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/a.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await wrapper.setProps({
+        background: { src: '/b.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      const b = wrapper
+        .findAll('.syn-bg-overlay video')
+        .find((video) => video.attributes('src') === '/b.mp4')!
+      b.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      const active = wrapper.findAll('.syn-bg-overlay.is-active video')
+      expect(active).toHaveLength(1)
+      expect(active[0]!.attributes('src')).toBe('/a.mp4')
+
+      error.mockReturnValue(new Event('error') as never)
+      const failedWrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/broken.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      expect(failedWrapper.findAll('.syn-bg-overlay')).toHaveLength(0)
+      failedWrapper.unmount()
+      wrapper.unmount()
+    } finally {
+      readyState.mockRestore()
+      error.mockRestore()
+    }
+  })
+
+  it('waits for a new overlay to load before pausing the global video', async () => {
+    vi.useFakeTimers()
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {})
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/a.webp', kind: 'image' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      pause.mockClear()
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(pause).not.toHaveBeenCalled()
+      const b = wrapper
+        .findAll('.syn-bg-overlay img')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      b.element.dispatchEvent(new Event('load'))
+      await nextTick()
+      expect(pause).toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      pause.mockRestore()
+      play.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('pauses the global video when recovering to a previously loaded overlay', async () => {
+    vi.useFakeTimers()
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {})
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/a.webp', kind: 'image' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      const a = wrapper.find('.syn-bg-overlay img').element
+      a.dispatchEvent(new Event('load'))
+      await nextTick()
+      pause.mockClear()
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      const b = wrapper
+        .findAll('.syn-bg-overlay img')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      b.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(pause).toHaveBeenCalled()
+      const active = wrapper.findAll('.syn-bg-overlay.is-active img')
+      expect(active).toHaveLength(1)
+      expect(active[0]!.attributes('src')).toBe('/a.webp')
+      wrapper.unmount()
+    } finally {
+      pause.mockRestore()
+      play.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
 })
