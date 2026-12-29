@@ -124,7 +124,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 导航页脚由 `content/footer/<locale>.md`（纯 Markdown，无 frontmatter/`content.yml`）配置，不是路由内容包；存在页脚文件时必须包含 `mainLocale` 文件，缺失其他语言回退 `mainLocale`；完全不存在页脚文件时回退默认页脚（`<SocialLinks />` + `<Divider />` + `<LanguageSwitcher />`）。页脚资源输出到 `/assets/content/footer/`。
 - 默认路由：`/`、`/{release.urlSegment}/`、`/{release.urlSegment}/{slug}/`、`/{news.urlSegment}/`、`/{news.articleUrlSegment}/{slug}/`、`/{news.urlSegment}/{tags.urlSegment}/...`、`/{pageSlug}/`；集合分页从 `/page/2/` 起；`content.yml` 的 `path` 可覆盖非 Home 详情路径。
 - 草稿与回退：manifest/frontmatter `draft` 生效；非主语言缺失或草稿回退主语言并 `isFallback`/`noindex`；`showDrafts` 控制草稿是否可见；Home 不可发布时构建报错。
-- 作品（release）展示字段在 `content.yml`：`hint`、`logo`、`palette`（必填四色）、`backdrop`（缺省回退 `artwork`）、`backdropCenter`（归一化 `[x, y]`，默认 `[0.5, 0.5]`；仅在固定 cover 缩放的可用溢出内平移取景，不额外放大）、`logoEffect`（默认 `none`；可选 `none`/`dark`/`light`）；`cover` 用于列表/OG，`artwork` 用于方图/详情主视觉；`book.title` 存在时覆盖展示标题。
+- 作品（release）展示字段在 `content.yml`：`hint`、`logo`、`palette`（必填四色）、`backdrop`（缺省回退 `artwork`）、`backdropCenter`（归一化 `[x, y]`，默认 `[0.5, 0.5]`；作为 `object-position` 调整取景重心，backdrop 与视口贴边且不额外缩放）、`logoEffect`（默认 `none`；可选 `none`/`dark`/`light`）；`cover` 用于列表/OG，`artwork` 用于方图/详情主视觉；`book.title` 存在时覆盖展示标题。
 - `book.yml`：`type: album` 分支只含 `album.discs`；`type: gift` 分支只含 `gift.items`；公共字段 `title`/`copyright`/`credit`；credit 固定 key 与顺序；沿用严格字段校验。
 
 ### 壳层、页面与交互
@@ -133,7 +133,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 首页四模块固定顺序：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格，启用索引时 7 专辑 + 1 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（Home Markdown 正文）。
 - 专辑详情页：模板组装封面、本地化标题、`hint`、右上角专辑 Logo/标题回退；进入专辑切换整站 `palette` 与 `backdrop`，离开恢复。`logoEffect` 三态：`none`（默认，无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影 + 移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光 + 提亮侧幕/移动端顶栏与浅色遮罩）。
 - 专辑桌面端悬停专辑 Logo 480ms 后切换显示社团 Logo，移出恢复（`AlbumBrandSlot.vue` 中 `SITE_PREVIEW_DELAY_MS`），仅桌面宽度生效；手机端不受影响。
-- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 以 `.syn-album-hero` 中心点为重心并铺满视口延伸到侧幕下方（`backdropCenter` 默认 `[0.5, 0.5]`），其他页面保持视口居中；完全遮住时暂停全局视频；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、`loading`/`fetchpriority`/`decoding=async`），`OnlinePlayer` 显示加载态；页面隐藏时暂停背景视频；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下即时切换且视频不自动播放。
+- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 与视口贴边并以 `object-fit: cover` 铺满延伸到侧幕下方（不额外缩放，`backdropCenter` 作为 `object-position`，默认 `[0.5, 0.5]`），其他页面保持视口居中；完全遮住时暂停全局视频；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、`loading`/`fetchpriority`/`decoding=async`），`OnlinePlayer` 显示加载态；页面隐藏时暂停背景视频；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下即时切换且视频不自动播放。
 - 语言切换不刷新、不改 URL，初始优先级「`synctrol:locale` → 浏览器语言 → `mainLocale`」，同步 `<html lang>`、title/description、OG 与 JSON-LD。
 
 ### Markdown 组件白名单

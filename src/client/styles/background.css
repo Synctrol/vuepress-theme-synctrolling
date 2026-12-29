@@ -90,9 +90,16 @@ a {
   filter: saturate(0.96) contrast(1) brightness(0.94);
 }
 
-/* Album overlays stay hidden until their hero-centered geometry is applied,
-   preventing a visible jump from the default viewport-centered layout. */
+/* Album overlays are flush with the viewport: object-fit: cover supplies the
+   only scaling; backdropCenter only pans via object-position. */
 .syn-bg-overlay .syn-bg-media {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  transform: none;
   opacity: 0;
   transition: opacity 0.32s ease;
 }

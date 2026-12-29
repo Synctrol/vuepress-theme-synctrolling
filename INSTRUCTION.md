@@ -693,7 +693,7 @@ tags:
 | `logo` | string | 可选 | 专辑 Logo 图片；缺省回退当前语言标题 |
 | `logoEffect` | `'none' \| 'dark' \| 'light'` | 默认 `none` | `none`：无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗；`dark`：深色 Logo 阴影（滚动加强）与移动端深色顶部遮罩，不改变 navbar 明暗；`light`：浅色辉光、提亮侧幕/移动端顶栏并使用浅色顶部遮罩 |
 | `backdrop` | string | 可选 | 专辑背景媒体（视频/GIF/图片）；缺省回退 `artwork` |
-| `backdropCenter` | `[number, number]` | 默认 `[0.5, 0.5]` | backdrop 图像重心，归一化 `[x, y]`（每个值 0–1）；该点对齐 `.syn-album-hero` 中心并铺满视口（桌面端延伸到侧幕下方） |
+| `backdropCenter` | `[number, number]` | 默认 `[0.5, 0.5]` | backdrop 图像重心，归一化 `[x, y]`（值域 0–1），映射为 `object-position`；backdrop 与视口贴边并以 `object-fit: cover` 铺满，不额外缩放 |
 | `palette` | Palette4 | **必填** | 专辑四色，完整 `base/surface/accent/highlight` 且为合法 hex |
 
 示例：
@@ -722,7 +722,7 @@ palette:
 
 - `cover` 用于列表缩略/OG 图；`artwork` 用于作品方图与详情主视觉，二者不要混用。
 - `backdrop` 必须具有受支持的媒体扩展名（`.mp4/.webm/.gif/.png/.jpg/.jpeg/.webp/.avif/.svg`）。
-- `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。专辑页以 `.syn-album-hero` 区域中心点作为 backdrop 重心位置，并让 backdrop 铺满整个视口、延伸到桌面侧幕之下直到画面边缘；`backdropCenter` 只在铺满所需的固定缩放内平移取景（尽量把该点对准 hero 中心，到达图像边界时贴边停靠），不会为了对齐焦点而额外放大图像。其他页面的全局背景保持视口居中。
+- `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。专辑页 backdrop 元素与视口贴边（`inset: 0`），通过 `object-fit: cover` 铺满视口并延伸到桌面侧幕下方，不做额外缩放；`backdropCenter` 直接映射为 `object-position`（如 `[0.1, 0.3]` → `10% 30%`）用于调整图像重心/取景位置。其他页面的全局背景保持视口居中。
 - 桌面端专辑页悬停专辑 Logo 超过 480ms 会切换显示社团 Logo，移出恢复；该交互与 `logoEffect` 无关。手机端导航抽屉右上角始终显示社团 Logo。
 - 内容包内的 `cover` / `artwork` / `logo` / `backdrop` 请使用包内相对路径 `./assets/...`，会进入内容哈希管线。
 
@@ -1006,7 +1006,7 @@ content/
 - **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航与可配置页脚），左侧全幅舞台；移动端顶栏 + 全屏抽屉（底部同样渲染页脚）。页脚默认包含社交图标、分割线与语言标签，来源为 `content/footer/<locale>.md`（见 4.8）。无旧顶栏/底栏/音效/音乐/主题切换按钮。
 - **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect` 三态：`none`（默认，无阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影与移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光、提亮侧幕/移动端顶栏并使用浅色遮罩）；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
 - **首页四模块**：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格 + 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（首页 Markdown 正文）。`showLatestRelease: false` 时欢迎区隐藏最新作品卡；Text Brand 与最新作品卡在横向空间不足时立即换行并靠左堆叠，不压缩卡片宽度。
-- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；专辑页 backdrop 以 `.syn-album-hero` 中心点为图像重心并与视口一起铺满到侧幕下方边缘（`backdropCenter` 指定图像内部重心，默认 `[0.5, 0.5]`），其他页面只使用视口居中的全局背景；慢网络下列表/成员图延迟加载并显示骨架，首屏图异步解码后淡入，全局背景与 backdrop 在媒体就绪后淡入；`OnlinePlayer` 在 iframe/audio 加载完成前显示加载态；页面隐藏时暂停背景视频，返回时按当前背景恢复；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
+- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出，完全遮住时暂停全局视频；专辑页 backdrop 与视口贴边并以 `object-fit: cover` 铺满（延伸到侧幕下方边缘），不额外缩放，`backdropCenter` 直接作为 `object-position` 调整取景重心（默认 `[0.5, 0.5]` 居中）；其他页面只使用视口居中的全局背景；慢网络下列表/成员图延迟加载并显示骨架，首屏图异步解码后淡入，全局背景与 backdrop 在媒体就绪后淡入；`OnlinePlayer` 在 iframe/audio 加载完成前显示加载态；页面隐藏时暂停背景视频，返回时按当前背景恢复；需要 `prefers-reduced-motion: reduce` 时过渡即时、视频不自动播放；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
 - **SEO 与订阅**：每页 canonical、Open Graph、所有配置语言的 `hreflang` 与 `og:locale:alternate`（同一 URL）、JSON-LD；草稿/回退页标 `noindex`；`sitemap.xml` 为索引，`sitemap.{locale}.xml` 与 `rss.{locale}.xml` 按语言输出；RSS 只收录非草稿且未回退的 news/release。
 - **草稿标记**：`showDrafts: true` 时草稿页面/卡片显示本地化 `draft` 文案。
 - **404**：生成 `404.html`，使用当前主题壳层与返回首页文案。

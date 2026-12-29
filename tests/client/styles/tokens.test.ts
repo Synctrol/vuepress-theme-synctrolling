@@ -162,6 +162,10 @@ describe('design tokens and CSS contracts', () => {
   })
 
   it('defines fixed card and media background transitions with reduced-motion support', () => {
+    const blob = readStyle('background.css')
+    expect(blob).toMatch(/\.syn-bg-overlay \.syn-bg-media\s*\{[^}]*top: 0;[^}]*left: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*transform: none;/)
+    expect(blob).not.toMatch(/\.syn-bg-overlay \.syn-bg-media\s*\{[^}]*scale\(/)
+
     const background = readStyle('background.css')
     expect(background).toContain('.syn-bg-veil')
     expect(background).toContain('prefers-reduced-motion: reduce')

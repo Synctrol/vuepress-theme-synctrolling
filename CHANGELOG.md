@@ -6,11 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-30
+
+### Fixed
+
+- 重做 `backdropCenter`：专辑页 backdrop 元素与视口完全贴边（全视口 `object-fit: cover`），移除 JS 尺寸缩放；`backdropCenter` 直接映射为 `object-position` 调整取景重心。
+
 ## [0.4.4] - 2026-12-30
 
 ### Fixed
 
-- 修复 `backdropCenter` 靠近图像边缘时 backdrop 被额外放大（过度缩放）的问题：现在铺满视口的缩放比例固定为默认居中布局的比例，`backdropCenter` 只在可用溢出范围内平移取景，达到图像边界时贴边停靠。
+- 修复 `backdropCenter` 靠近图像边缘时 backdrop 被额外放大（过度缩放）的问题：铺满视口的缩放比例固定为默认居中布局的比例，`backdropCenter` 只在可用溢出范围内平移取景，达到图像边界时贴边停靠。
 - 移动端首页 `home-releases` 区块顶部间距调整为 `14vh`。
 
 ## [0.4.3] - 2026-12-30
