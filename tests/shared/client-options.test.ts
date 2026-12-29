@@ -68,6 +68,7 @@ describe('client theme options', () => {
     expect(clientOptions.brand).toEqual(base.brand)
     expect(clientOptions.background).toEqual(base.background)
     expect(clientOptions.release.index.pagination).toBe(6)
+    expect(clientOptions.showLatestRelease).toBe(true)
     expect(JSON.parse(JSON.stringify(clientOptions))).toEqual(clientOptions)
   })
 

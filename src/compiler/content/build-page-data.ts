@@ -489,7 +489,7 @@ export function buildPageDataForPage(
     const pageVariant = variant(compiled, locale)
 
     if (compiled.contentType === 'home') {
-      const latestEntry = releaseEntries[0]
+      const latestEntry = options.showLatestRelease ? releaseEntries[0] : undefined
       let latestRelease: LatestReleaseView | undefined
       if (latestEntry !== undefined) {
         const hint =

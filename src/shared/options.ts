@@ -103,6 +103,8 @@ export interface SynctrolThemeOptions {
   mainLocale: LocaleKey
   locales: Record<LocaleKey, LocaleOptions>
   showDrafts?: boolean
+  /** Whether the home hero shows the latest release card. */
+  showLatestRelease?: boolean
   /** Site-wide (non-album) four-color palette. Required. */
   palette: Palette4
   brand: BrandOptions
@@ -131,6 +133,7 @@ export interface ResolvedSynctrolThemeOptions {
   mainLocale: LocaleKey
   locales: Record<LocaleKey, ResolvedLocaleOptions>
   showDrafts: boolean
+  showLatestRelease: boolean
   palette: Palette4
   brand: BrandOptions
   background: MediaBackgroundConfig
@@ -324,6 +327,7 @@ export function resolveThemeOptions(
     mainLocale: input.mainLocale,
     locales,
     showDrafts: input.showDrafts ?? false,
+    showLatestRelease: input.showLatestRelease ?? true,
     palette: {
       base: input.palette.base,
       surface: input.palette.surface,

@@ -75,6 +75,13 @@ describe('HomePage', () => {
     expect(wrapper.find('[data-testid="home-about"]').text()).toContain('About us')
   })
 
+  it('hides the latest release card when disabled in theme options', () => {
+    const theme = makeTheme({ showLatestRelease: false })
+    const wrapper = mount(HomePage, provideContext(makeContext({ theme })))
+    expect(wrapper.find('[data-testid="home-hero"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="latest-release"]').exists()).toBe(false)
+  })
+
   it('hides empty news/releases modules and handles non-zh secondary titles', () => {
     const theme = makeTheme()
     const context = makeContext({ theme })

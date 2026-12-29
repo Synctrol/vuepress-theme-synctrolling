@@ -20,6 +20,7 @@ const TOP_LEVEL_FIELDS = [
   'mainLocale',
   'locales',
   'showDrafts',
+  'showLatestRelease',
   'palette',
   'brand',
   'background',
@@ -529,6 +530,10 @@ export function validateThemeOptions(input: SynctrolThemeOptions): void {
   assertRouteSegment(input.mainLocale, 'options.mainLocale')
   validateLocales(input)
   assertOptionalBoolean(input.showDrafts, 'options.showDrafts')
+  assertOptionalBoolean(
+    input.showLatestRelease,
+    'options.showLatestRelease',
+  )
   validatePalette(input.palette, 'options.palette')
   validateBrand(input.brand)
   validateBackground(input.background, input.mainLocale)

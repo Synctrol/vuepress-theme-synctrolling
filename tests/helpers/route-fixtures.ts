@@ -17,6 +17,7 @@ export interface ThemeOptionOverrides {
   mainLocale?: LocaleKey
   locales?: Record<LocaleKey, LocaleOptions>
   showDrafts?: boolean
+  showLatestRelease?: boolean
   release?: {
     urlSegment?: string
     index?: Partial<ReleaseOptions['index']>
@@ -48,6 +49,9 @@ export function themeOptions(
     mainLocale: overrides.mainLocale ?? 'zh',
     locales: overrides.locales ?? baseLocales(),
     showDrafts: overrides.showDrafts ?? false,
+    ...(overrides.showLatestRelease === undefined
+      ? {}
+      : { showLatestRelease: overrides.showLatestRelease }),
     palette: {
       base: '#001B33',
       surface: '#0E4A5C',

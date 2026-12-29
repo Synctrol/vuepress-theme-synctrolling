@@ -50,7 +50,7 @@ const textBrandStyle = computed(() => {
           />
         </div>
         <a
-          v-if="view.latestRelease"
+          v-if="view.latestRelease && context.theme.showLatestRelease"
           class="syn-latest-box"
           :href="view.latestRelease.href"
           data-testid="latest-release"

@@ -307,6 +307,23 @@ describe('single-URL localized compiler pipeline', () => {
       expect(enHome.view.news[0]?.title).toBe('News 5')
     }
 
+    const hiddenLatestOptions = themeOptions({ showLatestRelease: false })
+    const homeWithoutLatest = buildPageDataForPage({
+      compiled: built.site.pages.find((page) => page.identity === 'home')!,
+      allPages: built.site.pages,
+      packages: built.packages,
+      compiledPackages: built.compiledPackages,
+      assetManifest,
+      options: hiddenLatestOptions,
+      definitions: built.definitions,
+    })
+    const zhHomeWithoutLatest = homeWithoutLatest.locales.zh!
+    expect(zhHomeWithoutLatest.view.kind).toBe('home')
+    if (zhHomeWithoutLatest.view.kind === 'home') {
+      expect(zhHomeWithoutLatest.view.latestRelease).toBeUndefined()
+      expect(zhHomeWithoutLatest.view.releases).toHaveLength(8)
+    }
+
     const r1 = dataFor('release:r1')
     expect(r1.palette).toEqual({
       base: '#001B33',

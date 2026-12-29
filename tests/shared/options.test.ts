@@ -104,6 +104,7 @@ describe('resolveThemeOptions', () => {
   it('fills collection, feed, navigation, and palette defaults', () => {
     const options = resolveThemeOptions(base)
     expect(options.feeds).toEqual({ rss: true, sitemap: true })
+    expect(options.showLatestRelease).toBe(true)
     expect(options.release).toEqual({
       urlSegment: 'releases',
       index: {
@@ -395,6 +396,7 @@ describe('resolveThemeOptions', () => {
 
   it.each([
     ['options.showDrafts', { ...base, showDrafts: 'false' }],
+    ['options.showLatestRelease', { ...base, showLatestRelease: 'false' }],
     ['options.feeds.rss', { ...base, feeds: { rss: 1 } }],
     ['options.feeds.sitemap', { ...base, feeds: { sitemap: 'yes' } }],
     [
@@ -549,6 +551,11 @@ describe('resolveThemeOptions', () => {
         },
       }),
     ).toThrow(/messages.*draft/)
+  })
+
+  it('allows disabling the latest release card in theme options', () => {
+    const options = resolveThemeOptions({ ...base, showLatestRelease: false })
+    expect(options.showLatestRelease).toBe(false)
   })
 
   it('defaults missing release and news nesting in runtime config', () => {

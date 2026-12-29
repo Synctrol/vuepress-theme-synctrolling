@@ -18,6 +18,7 @@ export interface ClientSynctrolThemeOptions {
   mainLocale: LocaleKey
   locales: Record<LocaleKey, ResolvedLocaleOptions>
   showDrafts: boolean
+  showLatestRelease: boolean
   palette: Palette4
   brand: BrandOptions
   background: MediaBackgroundConfig
@@ -200,6 +201,7 @@ export function toClientThemeOptions(
     mainLocale: resolved.mainLocale,
     locales: copyLocales(resolved.locales),
     showDrafts: resolved.showDrafts,
+    showLatestRelease: resolved.showLatestRelease,
     palette: {
       base: resolved.palette.base,
       surface: resolved.palette.surface,

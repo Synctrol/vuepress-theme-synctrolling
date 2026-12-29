@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - 专辑页首屏新增制品编号展示：读取 `book.yml` 的 `credit.catalogNumber`，桌面端右对齐显示在日期上方；移动端与日期并排并用 `·` 连接；多个编号用 ` / ` 连接。
 
+### Changed
+
+- 首页 Text Brand 最大宽度调整为 `486px`；欢迎区「最新作品」卡片在横向空间不足时立即换行而不压缩，并可通过主题配置 `showLatestRelease: false` 隐藏（默认显示）。
+
 ## [0.4.2] - 2026-12-30
 
 ### Changed
