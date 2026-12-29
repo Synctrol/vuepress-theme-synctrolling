@@ -144,7 +144,7 @@
 .syn-nav-footer__content p {
   margin: 0;
   font-size: var(--syn-font-size-meta);
-  line-height: 1.75;
+  line-height: calc(var(--syn-font-size-meta) + 0.2rem);
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -167,6 +167,11 @@
   height: 1px;
   margin: 0;
   background: rgba(var(--highlight-rgb), 0.26);
+}
+
+.syn-nav-footer__content:has(p) .syn-divider {
+  /* Absorb the trimmed line leading (1.75 → 0.2rem) so footer height stays stable. */
+  margin: 0.18125rem 0;
 }
 
 .syn-nav-footer .syn-divider__label {
