@@ -62,6 +62,15 @@ export const COMPONENT_PROP_SPECS: Record<
     alt: { type: 'string' },
     caption: { type: 'string' },
   },
+  Member: {
+    name: { type: 'string', required: true, nonEmpty: true },
+    avatar: { type: 'asset', required: true, nonEmpty: true },
+  },
+  Social: {
+    icon: { type: 'asset', required: true, nonEmpty: true },
+    href: { type: 'link', required: true, nonEmpty: true },
+    label: { type: 'string', required: true, nonEmpty: true },
+  },
   TabView: {},
   TabPanel: {
     label: { type: 'string', required: true, nonEmpty: true },
@@ -95,6 +104,8 @@ export const COMPONENT_STRUCTURE_SPECS: Record<
   Accordion: { placement: 'block' },
   Divider: { placement: 'block' },
   Figure: { placement: 'block' },
+  Member: { placement: 'block' },
+  Social: { placement: 'both', allowedChildren: [] },
   TabView: {
     placement: 'block',
     allowedChildren: ['TabPanel'],

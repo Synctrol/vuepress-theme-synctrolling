@@ -306,6 +306,54 @@ After Link`,
     }
   })
 
+  it('renders Member and Social components with resolved assets during SSR', async () => {
+    const compiled = compileMarkdownToRenderUnits(`<Member name="Alice Chen" avatar="./assets/alice.webp">
+**编曲 / 制作。** 负责旋律与编曲。
+
+<Social icon="./assets/github.svg" href="https://github.com/alice" label="GitHub" />
+</Member>
+
+<Social icon="/assets/icons/x.svg" href="https://x.com/synctrol" label="X" />`)
+    const units = resolveRenderUnitLinks(compiled, {
+      base: '/docs/',
+      knownRoutes: new Set(),
+      resolveContentAsset: (ref) => {
+        const assets: Record<string, string> = {
+          './assets/alice.webp':
+            '/docs/assets/content/page/about/alice.deadbeef.webp',
+          './assets/github.svg':
+            '/docs/assets/content/page/about/github.deadbeef.svg',
+        }
+        return assets[ref]
+      },
+    })
+    const context = makeContext()
+    const app = createSSRApp({
+      render: () => h(LocaleContent, { units }),
+    })
+    app.provide(SYNCTROL_CONTEXT_KEY, context)
+    app.provide(SYNCTROL_THEME_OPTIONS_KEY, context.theme)
+    const html = await renderToString(app)
+    expect(html).toContain('class="syn-member"')
+    expect(html).toContain(
+      'src="/docs/assets/content/page/about/alice.deadbeef.webp"',
+    )
+    expect(html).toContain('alt="Alice Chen"')
+    expect(html).toContain('class="syn-member__bio"')
+    expect(html).toContain('<strong>编曲 / 制作。</strong>')
+    expect(html).toContain('class="syn-member__socials"')
+    expect(html).toContain(
+      'href="https://github.com/alice" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"',
+    )
+    expect(html).toContain(
+      'url(&quot;/docs/assets/content/page/about/github.deadbeef.svg&quot;)',
+    )
+    expect(html).toContain('url(&quot;/docs/assets/icons/x.svg&quot;)')
+    expect(html).toContain('class="syn-social"')
+    expect(html).not.toContain('&lt;Member')
+    expect(html).not.toContain('&lt;Social')
+  })
+
   it('renders the README TabView example as players during SSR', async () => {
     const readme = readFileSync(resolve('README.md'), 'utf8')
     const blocks = [...readme.matchAll(/```md\n([\s\S]*?)```/g)].map(

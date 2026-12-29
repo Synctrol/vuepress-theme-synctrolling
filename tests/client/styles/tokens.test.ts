@@ -111,6 +111,14 @@ describe('design tokens and CSS contracts', () => {
     expect(components).toContain('.syn-button-group')
     expect(components).toMatch(/\.syn-button-group\s*\{[^}]*border-top: 1px solid var\(--line-strong\);[^}]*border-left: 1px solid var\(--line-strong\);/)
     expect(components).toContain('.syn-badge')
+    expect(components).toMatch(/\.syn-member\s*\{[^}]*display: grid;[^}]*grid-template-columns: 112px minmax\(0, 1fr\);/)
+    expect(components).toMatch(/\.syn-member::after\s*\{[^}]*height: 2px;[^}]*background: var\(--blue-400\);/)
+    expect(components).toMatch(/\.syn-member__avatar\s*\{[^}]*width: 112px;[^}]*height: 112px;/)
+    expect(components).toMatch(/\.syn-social\s*\{[^}]*width: 32px;[^}]*height: 32px;[^}]*border: 1px solid var\(--line\);/)
+    expect(components).toMatch(/\.syn-social:hover,\s*\n\.syn-social:focus-visible\s*\{[^}]*background: var\(--blue-400\);/)
+    expect(components).toMatch(/\.syn-social__icon\s*\{[^}]*background-color: currentColor;[^}]*mask-image: var\(--syn-social-icon\)/)
+    expect(components).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-member\s*\{[^}]*grid-template-columns: 78px minmax\(0, 1fr\);/)
+    expect(components).toMatch(/@media \(max-width: 900px\)[\s\S]*\.syn-member__avatar\s*\{[^}]*width: 78px;[^}]*height: 78px;/)
     expect(components).toMatch(/\.syn-tabview__tab\.is-active::after/)
     expect(components).toMatch(/\.syn-online-player__activate/)
 
@@ -141,8 +149,8 @@ describe('design tokens and CSS contracts', () => {
     expect(release).toMatch(/@media \(max-width: 1199px\)[\s\S]*\.syn-release-grid[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/)
     expect(readStyle('news.css')).toMatch(/\.syn-news-list\s*\{[^}]*max-width: var\(--syn-content-width\);/)
     expect(readStyle('article.css')).toMatch(/\.syn-content\s*\{[^}]*max-width: var\(--syn-content-width\);/)
-    expect(readStyle('article.css')).toContain('.syn-content a:not(.syn-button)')
-    expect(readStyle('article.css')).toContain('.syn-content a:not(.syn-button):hover')
+    expect(readStyle('article.css')).toContain('.syn-content a:not(.syn-button):not(.syn-social)')
+    expect(readStyle('article.css')).toContain('.syn-content a:not(.syn-button):not(.syn-social):hover')
     expect(readStyle('article.css')).toMatch(/\.syn-article-body\s*\{[^}]*max-width: var\(--syn-content-width\);/)
     const layout = readFileSync(
       resolve('src/client/layouts/Layout.vue'),

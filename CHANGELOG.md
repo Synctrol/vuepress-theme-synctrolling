@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- 重新实现 `Member` / `Social` 内容组件：`Member` 渲染横向成员资料卡（方图头像、姓名、介绍与底部社交行），插槽内嵌套的 `Social` 自动归入社交行；`Social` 使用 CSS mask 图标外链，支持内容包资源、站点根路径与远程 URL。
+
 ### Changed
 
 - 整体重设计为方案 A「侧幕舞台」：固定 `240px` 右侧侧幕、全幅舞台、固定深色、硬编码排版角色与四色调色板；定稿原型与组件库保存在 `docs/prototypes/`。

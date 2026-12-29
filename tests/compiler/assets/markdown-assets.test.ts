@@ -71,6 +71,17 @@ describe('extractMarkdownAssetRefs', () => {
     ).toEqual(['./assets/封面 图.webp'])
   })
 
+  it('collects Member avatar and nested Social icon assets', () => {
+    expect(
+      extractMarkdownAssetRefs(
+        `<Member name="Alice Chen" avatar="./assets/alice.webp">
+<Social icon="./assets/github.svg" href="https://github.com/alice" label="GitHub" />
+<Social icon="/assets/icons/x.svg" href="https://x.com/alice" label="X" />
+</Member>`,
+      ),
+    ).toEqual(['./assets/alice.webp', './assets/github.svg'])
+  })
+
   it('only collects asset-typed component props', () => {
     expect(
       extractMarkdownAssetRefs(

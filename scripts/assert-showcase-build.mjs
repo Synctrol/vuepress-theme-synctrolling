@@ -91,6 +91,13 @@ assert.match(album, /Masterpiece/)
 assert.match(album, /--palette-base:#291424/)
 assert.match(album, /syn-album-brand/)
 
+const about = readFileSync(resolve(dist, 'about/index.html'), 'utf8')
+assert.match(about, /class="syn-member"/)
+assert.match(about, /class="syn-member__socials"/)
+assert.match(about, /class="syn-social"/)
+assert.match(about, /\/assets\/content\/page\/about\/avatar-alice\.[0-9a-f]{8}\.jpg/)
+assert.match(about, /--syn-social-icon:url\(&quot;\/assets\/icons\/github\.svg&quot;\)/)
+
 const index = readFileSync(resolve(dist, 'releases/index.html'), 'utf8')
 assert.equal((index.match(/data-testid="release-index-tile"/g) ?? []).length, 8)
 

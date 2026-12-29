@@ -186,6 +186,88 @@ Second panel
     ])
   })
 
+  it('compiles Member cards with nested and inline Social links', () => {
+    const units = compileMarkdownToRenderUnits(`<Member name="Alice Chen" avatar="./assets/alice.webp">
+编曲 / 制作。负责旋律与编曲。
+
+<Social icon="./assets/github.svg" href="https://github.com/alice" label="GitHub" />
+</Member>
+
+Follow <Social icon="/assets/icons/x.svg" href="https://x.com/synctrol" label="X" />`)
+    expect(units).toEqual([
+      {
+        type: 'component',
+        name: 'Member',
+        props: {
+          name: 'Alice Chen',
+          avatar: './assets/alice.webp',
+        },
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'text', text: '编曲 / 制作。负责旋律与编曲。' },
+            ],
+          },
+          {
+            type: 'component',
+            name: 'Social',
+            props: {
+              icon: './assets/github.svg',
+              href: 'https://github.com/alice',
+              label: 'GitHub',
+            },
+            children: [],
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'Follow ' },
+          {
+            type: 'component',
+            name: 'Social',
+            props: {
+              icon: '/assets/icons/x.svg',
+              href: 'https://x.com/synctrol',
+              label: 'X',
+            },
+            inlineChildren: [],
+          },
+        ],
+      },
+    ])
+  })
+
+  it('validates Member and Social required props and placement', () => {
+    expectDiagnostic(
+      '<Member avatar="./assets/a.webp">Body</Member>',
+      'MISSING_COMPONENT_PROP',
+      /name/,
+    )
+    expectDiagnostic(
+      '<Member name="Alice">Body</Member>',
+      'MISSING_COMPONENT_PROP',
+      /avatar/,
+    )
+    expectDiagnostic(
+      '<Social href="https://example.com" label="Example" />',
+      'MISSING_COMPONENT_PROP',
+      /icon/,
+    )
+    expectDiagnostic(
+      '<Social icon="/assets/x.svg" href="javascript:alert(1)" label="Bad" />',
+      'UNSAFE_LINK_URL',
+      /href/,
+    )
+    expectDiagnostic(
+      'a <Member name="Alice" avatar="./assets/a.webp">Body</Member> b',
+      'INVALID_COMPONENT_PLACEMENT',
+      /must be used as a block component/,
+    )
+  })
+
   it('rejects retired components, formatters and raw HTML', () => {
     expectDiagnostic('<AlbumArtwork />', 'UNKNOWN_COMPONENT', /AlbumArtwork/)
     expectDiagnostic(

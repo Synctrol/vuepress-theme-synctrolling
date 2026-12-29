@@ -17,6 +17,8 @@ export const CONTENT_COMPONENTS = new Set([
   'Accordion',
   'Divider',
   'Figure',
+  'Member',
+  'Social',
   'TabView',
   'TabPanel',
   'AlbumTracklist',

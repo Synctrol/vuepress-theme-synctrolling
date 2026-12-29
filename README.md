@@ -139,7 +139,7 @@ interface Palette4 {
 - `<TabView>` / `<TabPanel>`：默认选中第一个面板；活动面板内的 `OnlinePlayer` 在激活（含初始面板）时自动加载。
 - `<OnlinePlayer type="..." link="..." label="..." />`：独立放置时需点击激活；失败时显示文字与外链回退。内置类型：`netease`、`spotify`、`soundcloud`、`youtube`、`bilibili`、`apple_music`、`audio`。
 - `<Button href="...">`、`<ButtonGroup>`：普通外链、购买链接与行动按钮；外部链接自动设置 `target="_blank"` 与 `rel`。
-- 其他内容组件：`<Box>`、`<Notice type="info|warning|success" title="...">`、`<Accordion label="...">`、`<Divider>`、`<Figure src="..." caption="..." />`。
+- 其他内容组件：`<Box>`、`<Notice type="info|warning|success" title="...">`、`<Accordion label="...">`、`<Divider>`、`<Figure src="..." caption="..." />`、`<Member name="..." avatar="./assets/avatar.webp">`、`<Social icon="./assets/github.svg" href="..." label="..." />`。`Member` 渲染横向成员资料卡（头像、姓名、介绍与底部社交行），插槽正文中的 `<Social>` 自动归入社交行；`Social` 也可独立使用，图标以 CSS mask 用当前主题色着色。`Member` 的 `avatar` 与 `Social` 的 `icon` 支持内容包相对路径（`./assets/...`）、站点根路径与远程 URL。
 - 组件属性：字符串属性写 `prop="value"`；布尔属性支持 `prop`、`prop="true|false"` 以及动态绑定语法 `:prop="true|false"`（也支持 `v-bind:prop`）。属性名可使用 camelCase 或 kebab-case（如 `showArtist` / `show-artist`）。未知属性、重复属性、缺失必填属性、空必填值、错误类型、非法枚举值或不安全 URL 都会导致构建失败。`TabPanel` 只能直接放在 `TabView` 中，`ButtonGroup` 只能包含 `Button`，`Button` 仅允许单段非交互 inline 内容且链接中不能嵌套 `Button`，`Box` 等块级组件不能内联在段落文本中。Markdown 正文支持标准表格与 `~~删除线~~`。
 
 ### 关于我们与内容组件

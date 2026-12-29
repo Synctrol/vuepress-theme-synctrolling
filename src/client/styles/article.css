@@ -85,13 +85,13 @@
   font-size: 1.25rem;
 }
 
-.syn-content a:not(.syn-button) {
+.syn-content a:not(.syn-button):not(.syn-social) {
   color: var(--blue-100);
   border-bottom: 1px solid var(--blue-400);
   transition: color 0.2s, border-color 0.2s;
 }
 
-.syn-content a:not(.syn-button):hover {
+.syn-content a:not(.syn-button):not(.syn-social):hover {
   color: var(--blue-400);
 }
 

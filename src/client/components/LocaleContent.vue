@@ -16,8 +16,10 @@ import Button from './Button.vue'
 import ButtonGroup from './ButtonGroup.vue'
 import Divider from './Divider.vue'
 import Figure from './Figure.vue'
-import GiftItem from './release/GiftItem.vue'
+import Member from './Member.vue'
 import Notice from './Notice.vue'
+import Social from './Social.vue'
+import GiftItem from './release/GiftItem.vue'
 import OnlinePlayer from './OnlinePlayer.vue'
 import TabPanel from './release/TabPanel.vue'
 import TabView from './release/TabView.vue'
@@ -34,6 +36,8 @@ const componentMap = {
   Accordion,
   Divider,
   Figure,
+  Member,
+  Social,
   TabView,
   TabPanel,
   AlbumTracklist,

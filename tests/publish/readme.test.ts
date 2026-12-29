@@ -26,6 +26,8 @@ describe('consumer README', () => {
     expect(readme).toContain('<OnlinePlayer')
     expect(readme).toContain('<AlbumTracklist />')
     expect(readme).toContain('<GiftItem id="poster" />')
+    expect(readme).toContain('<Member name="..."')
+    expect(readme).toContain('<Social icon="')
     expect(readme).toContain('sitemap.{locale}.xml')
     expect(readme).toContain('rss.{locale}.xml')
     expect(readme).toContain('docs/prototypes/index.html')
