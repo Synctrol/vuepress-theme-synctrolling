@@ -11,8 +11,8 @@ function pushUnique(target: string[], value: string): void {
 function collectFromBook(book: Book, target: string[]): void {
   if (book.type !== 'gift') return
   for (const item of book.gift.items) {
-    for (const detail of item.giftDetails ?? []) {
-      if (isRelativeAssetRef(detail)) pushUnique(target, detail)
+    for (const image of item.giftImages ?? []) {
+      if (isRelativeAssetRef(image)) pushUnique(target, image)
     }
   }
 }

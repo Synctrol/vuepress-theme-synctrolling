@@ -267,7 +267,7 @@
   font-size: 0.875rem;
 }
 
-.syn-gift-item__details h4 {
+.syn-gift-item__images h4 {
   margin: 0 0 10px;
   font-size: var(--syn-font-size-meta);
   font-weight: var(--fw-meta);
@@ -276,7 +276,7 @@
   color: var(--muted);
 }
 
-.syn-gift-item__details ul {
+.syn-gift-item__images ul {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
@@ -285,7 +285,7 @@
   padding: 0;
 }
 
-.syn-gift-item__details img {
+.syn-gift-item__images img {
   display: block;
   width: 100%;
   height: auto;
@@ -302,14 +302,14 @@
 
 @media (max-width: 1199px) {
   .syn-release-grid,
-  .syn-gift-item__details ul {
+  .syn-gift-item__images ul {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 900px) {
   .syn-release-grid,
-  .syn-gift-item__details ul {
+  .syn-gift-item__images ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

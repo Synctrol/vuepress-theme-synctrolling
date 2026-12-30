@@ -481,7 +481,7 @@ async function createFixture(imageSizes?: ImageSizesInput) {
             {
               id: 'set',
               title: 'Gift set',
-              giftDetails: ['./assets/artwork.webp', './assets/gift.webp'],
+              giftImages: ['./assets/artwork.webp', './assets/gift.webp'],
             },
           ],
         },
@@ -608,7 +608,7 @@ describe('processImageAssets', () => {
 
     const giftWebp = bySource('webp-album/assets/gift.webp')
     expect(giftWebp.image).toMatchObject({
-      role: 'giftDetails',
+      role: 'giftImages',
       format: 'webp',
       width: 800,
       height: 800,
@@ -799,7 +799,7 @@ describe('processImageAssets', () => {
       width: 1400,
       height: 1400,
     })
-    expect(classification.imageSizes.giftDetails).toEqual({
+    expect(classification.imageSizes.giftImages).toEqual({
       width: 800,
       height: 800,
     })
@@ -827,7 +827,7 @@ describe('processImageAssets', () => {
         }),
         expect.objectContaining({
           publicPath: giftWebp.publicPath,
-          role: 'giftDetails',
+          role: 'giftImages',
           resized: true,
         }),
         expect.objectContaining({
@@ -855,7 +855,7 @@ describe('processImageAssets', () => {
     const giftEntry = classification.assets.find(
       (entry) => entry.publicPath === giftWebp.publicPath,
     )
-    expect(giftEntry).toMatchObject({ role: 'giftDetails' })
+    expect(giftEntry).toMatchObject({ role: 'giftImages' })
     expect(giftEntry?.thumbnail).toBeUndefined()
     const attachmentEntry = classification.assets.find(
       (entry) => entry.publicPath === attachment.publicPath,

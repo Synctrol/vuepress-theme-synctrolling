@@ -192,8 +192,8 @@ describe('showcase content', () => {
     expect(giftBook.type).toBe('gift')
     if (giftBook.type === 'gift') {
       expect(giftBook.gift.items).toHaveLength(2)
-      expect(giftBook.gift.items[0]?.giftDetails).toHaveLength(4)
-      expect(giftBook.gift.items[1]?.giftDetails).toHaveLength(2)
+      expect(giftBook.gift.items[0]?.giftImages).toHaveLength(4)
+      expect(giftBook.gift.items[1]?.giftImages).toHaveLength(2)
     }
 
     const newsDir = resolve(contentRoot, 'news/winter-gift-notes')

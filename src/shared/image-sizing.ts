@@ -1,7 +1,7 @@
 export const IMAGE_SOURCE_ROLES = [
   'releaseArtwork',
   'newsArtwork',
-  'giftDetails',
+  'giftImages',
   'backdrop',
   'albumLogo',
   'textBrand',
@@ -19,7 +19,7 @@ export type ImageSourceRole = (typeof IMAGE_SOURCE_ROLES)[number]
 export const IMAGE_SIZE_ROLES = [
   'releaseArtwork',
   'newsArtwork',
-  'giftDetails',
+  'giftImages',
   'backdrop',
   'albumLogo',
   'textBrand',
@@ -50,7 +50,7 @@ export type ImageSizesConfig = Record<ImageSizeRole, ImageSizeRule>
 export const DEFAULT_IMAGE_SIZES: ImageSizesConfig = {
   releaseArtwork: { width: 800, height: 800 },
   newsArtwork: { width: 1400, height: 1400 },
-  giftDetails: { width: 800, height: 800 },
+  giftImages: { width: 800, height: 800 },
   backdrop: { width: 2000, height: 2000 },
   albumLogo: { width: 840, height: 220 },
   textBrand: { width: 800, height: 800 },

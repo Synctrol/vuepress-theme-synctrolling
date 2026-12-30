@@ -725,7 +725,7 @@ export function buildPageDataForPage(
               ...(item.desc === undefined
                 ? {}
                 : { desc: localeText(item.desc, locale, mainLocale) }),
-              giftDetails: (item.giftDetails ?? []).flatMap((ref) => {
+              giftImages: (item.giftImages ?? []).flatMap((ref) => {
                 const resolved = resolveContentRef(
                   assetManifest,
                   pkgEntry.identity,

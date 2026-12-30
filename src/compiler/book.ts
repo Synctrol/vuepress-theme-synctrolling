@@ -21,7 +21,7 @@ const ALBUM_BOOK_FIELDS = ['type', 'title', 'copyright', 'credit', 'album'] as c
 const GIFT_BOOK_FIELDS = ['type', 'title', 'copyright', 'credit', 'gift'] as const
 const ALBUM_FIELDS = ['discs'] as const
 const GIFT_FIELDS = ['items'] as const
-const GIFT_ITEM_FIELDS = ['id', 'title', 'desc', 'giftDetails', 'copyright'] as const
+const GIFT_ITEM_FIELDS = ['id', 'title', 'desc', 'giftImages', 'copyright'] as const
 const DISC_FIELDS = ['title', 'desc', 'tracks'] as const
 const TRACK_FIELDS = ['title', 'artists', 'duration', 'desc', 'copyright'] as const
 
@@ -150,7 +150,7 @@ function parseArtists(
   return artists
 }
 
-function parseCovers(
+function parseGiftImages(
   value: unknown,
   path: string,
   fieldPath: string,
@@ -352,10 +352,10 @@ function parseGiftItem(
     path,
     `${fieldPath}.desc`,
   )
-  const giftDetails = parseCovers(
-    raw.giftDetails,
+  const giftImages = parseGiftImages(
+    raw.giftImages,
     path,
-    `${fieldPath}.giftDetails`,
+    `${fieldPath}.giftImages`,
   )
   const copyright = parseOptionalCopyright(
     raw.copyright,
@@ -367,7 +367,7 @@ function parseGiftItem(
     id: raw.id,
     title: assertMultilanguage(raw.title, mainLocale, path, `${fieldPath}.title`),
     ...(desc === undefined ? {} : { desc }),
-    ...(giftDetails === undefined ? {} : { giftDetails }),
+    ...(giftImages === undefined ? {} : { giftImages }),
     ...(copyright === undefined ? {} : { copyright }),
   }
 }

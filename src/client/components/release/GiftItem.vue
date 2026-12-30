@@ -31,14 +31,14 @@ watchEffect(() => {
   >
     <h3>{{ item.title }}</h3>
     <p v-if="item.desc" class="syn-gift-item__desc">{{ item.desc }}</p>
-    <div v-if="item.giftDetails.length" class="syn-gift-item__details">
-      <h4>{{ context.messages.value.giftDetails }}</h4>
+    <div v-if="item.giftImages.length" class="syn-gift-item__images">
+      <h4>{{ context.messages.value.giftImages }}</h4>
       <ul>
-        <li v-for="(detail, i) in item.giftDetails" :key="detail">
+        <li v-for="(image, i) in item.giftImages" :key="image">
           <SynImage
-            data-testid="gift-item-detail"
-            :src="detail"
-            :alt="`${item.title} ${context.messages.value.giftDetails} ${i + 1}`"
+            data-testid="gift-item-image"
+            :src="image"
+            :alt="`${item.title} ${context.messages.value.giftImages} ${i + 1}`"
             loading="lazy"
             fetchpriority="low"
           />

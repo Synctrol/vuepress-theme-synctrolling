@@ -142,7 +142,7 @@ try {
   assert.equal(assetClassification.imageSizes.embedded.width, 1400)
   assert.equal(assetClassification.imageSizes.releaseArtwork.width, 800)
   assert.equal(assetClassification.imageSizes.newsArtwork.width, 1400)
-  assert.equal(assetClassification.imageSizes.giftDetails.width, 800)
+  assert.equal(assetClassification.imageSizes.giftImages.width, 800)
   assert.equal(assetClassification.imageSizes.sharingImage.width, 500)
   assert.ok(Array.isArray(assetClassification.assets))
   assert.ok(

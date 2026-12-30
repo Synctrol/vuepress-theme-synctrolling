@@ -79,7 +79,7 @@ describe('INSTRUCTION theme documentation', () => {
       'sharingImage',
       'releaseArtwork',
       'newsArtwork',
-      'giftDetails',
+      'giftImages',
       'artworkThumbnail',
       'pagination',
       'externalTarget',

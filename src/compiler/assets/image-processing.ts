@@ -87,7 +87,7 @@ function copyImageSizes(config: ImageSizesConfig): ImageSizesConfig {
   return {
     releaseArtwork: { ...config.releaseArtwork },
     newsArtwork: { ...config.newsArtwork },
-    giftDetails: { ...config.giftDetails },
+    giftImages: { ...config.giftImages },
     backdrop: { ...config.backdrop },
     albumLogo: { ...config.albumLogo },
     textBrand: { ...config.textBrand },
@@ -312,10 +312,10 @@ export async function processImageAssets(
       const book = booksByDir.get(pkg.dir)
       if (book?.type === 'gift') {
         for (const item of book.gift.items) {
-          for (const detail of item.giftDetails ?? []) {
+          for (const image of item.giftImages ?? []) {
             assignRole(
-              lookupContentPublicPath(assetManifest, pkg.identity, detail),
-              'giftDetails',
+              lookupContentPublicPath(assetManifest, pkg.identity, image),
+              'giftImages',
             )
           }
         }

@@ -141,7 +141,7 @@ export interface GiftItemView {
   id: string
   title: string
   desc?: string
-  giftDetails: string[]
+  giftImages: string[]
   copyright?: string
 }
 

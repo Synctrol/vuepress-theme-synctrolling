@@ -23,7 +23,7 @@ describe('default locale messages', () => {
     expect(zhMessages.album).toBe('专辑')
     expect(zhMessages.disc).toBe('第 {number} 碟')
     expect(zhMessages.track).toBe('第 {number} 曲')
-    expect(zhMessages.giftDetails).toBe('封面')
+    expect(zhMessages.giftImages).toBe('封面')
     expect(zhMessages.gifts).toBe('周边')
     expect(zhMessages.giftItems).toBe('周边清单')
     expect(zhMessages.readMore).toBe('阅读更多')

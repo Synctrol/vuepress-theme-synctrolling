@@ -39,7 +39,7 @@ export interface LocaleMessages {
   album: string
   disc: string
   track: string
-  giftDetails: string
+  giftImages: string
   gifts: string
   giftItems: string
   readMore: string
@@ -207,7 +207,7 @@ export interface GiftItem {
   id: string
   title: Multilanguage
   desc?: Multilanguage
-  giftDetails?: AssetPath[]
+  giftImages?: AssetPath[]
   copyright?: string
 }
 

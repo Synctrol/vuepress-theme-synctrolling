@@ -15,7 +15,7 @@ gift:
       desc:
         zh: '一套包含四款封面设计的典藏包装：主视觉、背面设定、歌词小册子与场景明信片。GiftItem 会把多张封面放进同一组网格展示。'
         en: 'A collector box with four cover variants: key art, back cover, lyric booklet and scene postcard. GiftItem shows every cover together in one grid.'
-      giftDetails:
+      giftImages:
         - ./assets/cover-front.webp
         - ./assets/cover-back.webp
         - ./assets/cover-booklet.webp
@@ -28,7 +28,7 @@ gift:
       desc:
         zh: '两枚珐琅徽章配一枚异形贴纸，沿用冬季波形主题；这里展示第二组多封面（两张不同画幅）。'
         en: 'Two enamel pins and a die-cut sticker sharing the winter wave theme, shown as a second multi-cover group with mixed aspect ratios.'
-      giftDetails:
+      giftImages:
         - ./assets/cover-pin.webp
         - ./assets/cover-sticker.webp
       copyright: '© 2026 Synctrol · Concept merch preview'

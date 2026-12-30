@@ -78,7 +78,7 @@ assert.deepEqual(assetClassification.imageSizes.newsArtwork, {
   width: 1400,
   height: 1400,
 })
-assert.deepEqual(assetClassification.imageSizes.giftDetails, {
+assert.deepEqual(assetClassification.imageSizes.giftImages, {
   width: 800,
   height: 800,
 })
@@ -152,7 +152,7 @@ for (const entry of sharingImageEntries) {
   assert.equal(entry.thumbnail, undefined)
 }
 const giftDetailEntries = assetClassification.assets.filter(
-  (entry) => entry.role === 'giftDetails',
+  (entry) => entry.role === 'giftImages',
 )
 assert.equal(giftDetailEntries.length, 6)
 for (const entry of giftDetailEntries) {
@@ -253,7 +253,7 @@ const gift = readFileSync(
   'utf8',
 )
 assert.equal((gift.match(/data-testid="gift-item"/g) ?? []).length, 2)
-assert.equal((gift.match(/data-testid="gift-item-detail"/g) ?? []).length, 6)
+assert.equal((gift.match(/data-testid="gift-item-image"/g) ?? []).length, 6)
 
 const winterNews = readFileSync(
   resolve(dist, 'article/winter-gift-notes/index.html'),

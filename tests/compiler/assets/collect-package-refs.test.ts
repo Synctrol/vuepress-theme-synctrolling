@@ -10,7 +10,7 @@ const palette = {
 }
 
 describe('collectPackageDeclaredPaths', () => {
-  it('collects artwork, sharing image, logo, backdrop and gift details without duplicates', () => {
+  it('collects artwork, sharing image, logo, backdrop and gift images without duplicates', () => {
     const pkg: CompiledContentPackage = {
       dir: '/content/releases/demo',
       identity: 'release:demo',
@@ -33,7 +33,7 @@ describe('collectPackageDeclaredPaths', () => {
             {
               id: 'poster',
               title: 'Poster',
-              giftDetails: ['./assets/poster.webp', './assets/cover.webp'],
+              giftImages: ['./assets/poster.webp', './assets/cover.webp'],
             },
           ],
         },
@@ -48,7 +48,7 @@ describe('collectPackageDeclaredPaths', () => {
     ])
   })
 
-  it('skips remote URLs and collects gift details for gift books', () => {
+  it('skips remote URLs and collects gift images for gift books', () => {
     const pkg: CompiledContentPackage = {
       dir: '/content/releases/demo',
       identity: 'release:demo',
@@ -65,7 +65,7 @@ describe('collectPackageDeclaredPaths', () => {
         title: 'Merch',
         gift: {
           items: [
-            { id: 'sticker', title: 'Sticker', giftDetails: ['./assets/sticker.webp'] },
+            { id: 'sticker', title: 'Sticker', giftImages: ['./assets/sticker.webp'] },
           ],
         },
       },

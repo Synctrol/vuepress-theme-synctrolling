@@ -327,7 +327,7 @@ interface SynctrolThemeOptions {
 type ImageSourceRole =
   | 'releaseArtwork'
   | 'newsArtwork'
-  | 'giftDetails'
+  | 'giftImages'
   | 'backdrop'
   | 'albumLogo'
   | 'textBrand'
@@ -340,7 +340,7 @@ type ImageSourceRole =
 type ImageSizeRole =
   | 'releaseArtwork'
   | 'newsArtwork'
-  | 'giftDetails'
+  | 'giftImages'
   | 'backdrop'
   | 'albumLogo'
   | 'textBrand'
@@ -486,7 +486,7 @@ interface SeoOptions {
   - key 为 `zh` / `en` 时可直接复用导出的 `zhMessages` / `enMessages`，也可只传部分字段覆盖；
   - 其他语言 key 必须提供完整 `LocaleMessages` 对象；
   - 允许的字段集合固定（未知字段会报错）：
-    `draft`、`translationUnavailable`、`menu`、`close`、`home`、`language`、`published`、`previousPage`、`nextPage`、`updated`、`album`、`disc`、`track`、`giftDetails`、`gifts`、`giftItems`、`readMore`、`allReleases`、`allNews`、`latestRelease`、`listenAndGet`、`activateEmbed`、`embedFailed`、`openExternal`、`emptyReleases`、`emptyNews`、`notFoundTitle`、`notFoundDescription`、`notFoundBackHome`、`paginatedTitle`、`tagArchiveTitle`、`credits`、`creditCopyright`、`creditReleaseDate`、`creditCatalogNumber`、`creditIllustrator`、`creditDesigner`、`creditMastering`、`creditMix`、`creditWebDesign`、`creditProducer`、`creditSpecialThanks`、`navigationLoading`、`navigationFailed`
+    `draft`、`translationUnavailable`、`menu`、`close`、`home`、`language`、`published`、`previousPage`、`nextPage`、`updated`、`album`、`disc`、`track`、`giftImages`、`gifts`、`giftItems`、`readMore`、`allReleases`、`allNews`、`latestRelease`、`listenAndGet`、`activateEmbed`、`embedFailed`、`openExternal`、`emptyReleases`、`emptyNews`、`notFoundTitle`、`notFoundDescription`、`notFoundBackHome`、`paginatedTitle`、`tagArchiveTitle`、`credits`、`creditCopyright`、`creditReleaseDate`、`creditCatalogNumber`、`creditIllustrator`、`creditDesigner`、`creditMastering`、`creditMix`、`creditWebDesign`、`creditProducer`、`creditSpecialThanks`、`navigationLoading`、`navigationFailed`
   - 文案模板占位符：`disc` / `track` 用 `{number}`；`activateEmbed` / `embedFailed` / `openExternal` 用 `{platform}`；`paginatedTitle` 用 `{title}` / `{page}`；`tagArchiveTitle` 用 `{tag}` / `{title}`。
 
 ### 3.4 调色板与固定视觉 token
@@ -603,7 +603,7 @@ socialLinks: {
 | --- | --- | --- |
 | `releaseArtwork` | `800×800` | release `artwork`、`release.artworkPlaceholder`、page `artwork` |
 | `newsArtwork` | `1400×1400` | news `artwork`（生成 LQIP 占位；页面最大展示 700×700） |
-| `giftDetails` | `800×800` | `gift.items[].giftDetails`（Gift 商品多图；不生成 LQIP 与缩略图） |
+| `giftImages` | `800×800` | `gift.items[].giftImages`（Gift 商品多图；不生成 LQIP 与缩略图） |
 | `sharingImage` | `500×500` | release/news/page 的 `sharingImage`（仅 OG/分享，不用于页面展示） |
 | `backdrop` | `2000×2000` | release/news `backdrop`、全局 `background.src`（仅栅格静态图；视频/SVG/GIF 原样保留） |
 | `albumLogo` | `840×220` | release `logo` |
@@ -616,8 +616,8 @@ socialLinks: {
 | `unmanaged` | — | 其余进入哈希管线的文件，例如 PDF 等附件、仅用于 SEO 的 `seo.defaultImage` / 独立 `organization.logo`、未命中的配置资源；仅作分类，不缩放、不生成缩略图，也不可写入 `imageSizes` |
 
 - 缩放方式为 `fit: inside` + `withoutEnlargement`：宽高是最大边界盒，源图已小于边界盒时不重写文件；需要缩放时使用原格式输出，并在内容哈希路径中写入新哈希。
-- 同一源图被多个角色引用时，按 `releaseArtwork → newsArtwork → giftDetails → backdrop → albumLogo → textBrand → desktopLogo → mobileLogo → sharingImage → avatar → embedded → unmanaged` 的优先级选定一个角色。
-- 入口封面缩略图以 `<name>.thumb.<hash>.<ext>` 同目录输出（源图本身不超过 `thumbnail` 边界时直接复用主图 URL）；首页最新作品卡、首页作品网格与作品目录卡片的 `artworkThumbnail` 使用该缩略图，组件在缺失时回退到 `artwork`。专辑详情页仍使用完整 `artwork`。`gift.items[].giftDetails` 归入 `giftDetails` 但默认不生成 LQIP 或缩略图；同一源图若同时是入口封面，仍会生成并关联缩略图；news `artwork` 生成 LQIP 且不生成缩略图，page `artwork` 与 `sharingImage` 不生成缩略图。
+- 同一源图被多个角色引用时，按 `releaseArtwork → newsArtwork → giftImages → backdrop → albumLogo → textBrand → desktopLogo → mobileLogo → sharingImage → avatar → embedded → unmanaged` 的优先级选定一个角色。
+- 入口封面缩略图以 `<name>.thumb.<hash>.<ext>` 同目录输出（源图本身不超过 `thumbnail` 边界时直接复用主图 URL）；首页最新作品卡、首页作品网格与作品目录卡片的 `artworkThumbnail` 使用该缩略图，组件在缺失时回退到 `artwork`。专辑详情页仍使用完整 `artwork`。`gift.items[].giftImages` 归入 `giftImages` 但默认不生成 LQIP 或缩略图；同一源图若同时是入口封面，仍会生成并关联缩略图；news `artwork` 生成 LQIP 且不生成缩略图，page `artwork` 与 `sharingImage` 不生成缩略图。
 - 内容包 Markdown 中实际渲染的图片与组件媒体（如 `Figure`、`Social` 图标、`Member.avatar`）、页脚 Markdown 媒体及全局 `socialLinks` 相对路径图标会被归入对应角色；Markdown 中仅作为链接出现的附件、仅用于 SEO 元数据的图片与未命中角色的哈希资源归入 `unmanaged`。`.vuepress/public` 下的固定路径资源不进入清单。
 - 构建会在输出根目录写出 `synctrol-assets.json`：包含 `version`、`base`、解析后的 `imageSizes` 以及 `assets` 清单；每项均带明确的 `role`（不会再出现 `null`），记录 `kind`、`role`、`path`、`publicPath`、`format`、缩放前后宽高与 `resized`，有缩略图的主资源带 `thumbnail`，独立缩略图条目角色为 `thumbnail` 并带 `source` / `sourceRole`。清单不包含本机绝对路径。
 
@@ -630,7 +630,7 @@ socialLinks: {
 - `locales.*.path` 或任何语言路由前缀；没有 `/{locale}/` 页面、根语言路由页或 `?lang=`
 - `definitions.yml` 中的 `platforms` 或标签之外字段
 - `book.yml` 的 `links`、`album.covers`、顶层 `desc` / `authors` 等字段
-- Gift `book.yml` 的旧字段 `gift.items[].covers`（已改名为 `gift.items[].giftDetails`）
+- Gift `book.yml` 的旧字段 `gift.items[].covers`（已改名为 `gift.items[].giftImages`）
 - `content.yml` 的旧字段 `cover`（已改名为 `sharingImage`；News/Page 另增 `artwork` 作为页面主图）
 - `home-logo` formatter
 - 旧组件：`AlbumArtwork`、`AlbumIdentity`、`AlbumCovers`、`AlbumPlatform`、`NewAlbumReleased`、`LinkCloud`、`ThemeMode`、旧 `Player` 等；请使用当前组件表
@@ -775,7 +775,7 @@ palette:
 说明：
 
 - `artwork` 用于作品方图/详情主视觉与入口卡片（优先 `artworkThumbnail` 400px 缩略图）；`sharingImage` 只用于社交分享/OG 图，二者不要混用；`sharingImage` 不显示在详情页 Hero 或作品卡片上，也不生成缩略图。旧字段 `cover` 不再接受。
-- Gift 与 Album 都使用 release 的 `artwork` / `sharingImage`；`book.yml` 中 `gift.items[].giftDetails` 是商品自身的多张详情图，与 release 级字段独立。
+- Gift 与 Album 都使用 release 的 `artwork` / `sharingImage`；`book.yml` 中 `gift.items[].giftImages` 是商品自身的多张详情图，与 release 级字段独立。
 - `backdrop` 必须具有受支持的媒体扩展名（`.mp4/.webm/.gif/.apng/.png/.jpg/.jpeg/.webp/.avif/.svg`）。
 - `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。桌面端计算重心时在左侧假设存在一个与右侧侧幕等宽的区域，backdrop 盒从该假设区域左缘延伸到实际视口右缘（中心对齐 `.syn-album-hero` 中心）；移动端导航位于顶部，直接使用视口。盒内通过 `object-fit: cover` 铺满并延伸到侧幕下方，不做额外缩放；`backdropCenter` 控制 `object-position` 在可用溢出内调整取景重心。其他页面的全局背景保持视口居中。
 - 桌面端专辑页悬停专辑 Logo 超过 480ms 会切换显示社团 Logo，移出恢复；该交互与 `logoEffect` 无关。手机端导航抽屉右上角始终显示社团 Logo。
@@ -916,13 +916,13 @@ gift:
       desc:
         zh: 说明
         en: Description
-      giftDetails:
+      giftImages:
         - ./assets/poster-1.webp
         - ./assets/poster-2.webp
       copyright: © 2026 Example
 ```
 
-- 每项：`id`（必填非空且在 items 中唯一）、`title`（必填 Multilanguage）、`desc?`（Multilanguage）、`giftDetails?`（非空字符串数组，指向包内资源）、`copyright?`（string）。
+- 每项：`id`（必填非空且在 items 中唯一）、`title`（必填 Multilanguage）、`desc?`（Multilanguage）、`giftImages?`（非空字符串数组，指向包内资源）、`copyright?`（string）。
 - 未知字段报错。
 
 ### 4.8 导航栏页脚（`content/footer/<locale>.md`）
@@ -991,7 +991,7 @@ content/
 | `TabPanel` | block | `label` 必填非空 string | 只能直接放在 `TabView` 内；包含面板正文/组件 |
 | `AlbumTracklist` | block | `showArtist?` boolean（默认 `true`）、`showDesc?` boolean（默认 `false`） | 读取当前 release 的 `book.yml` album 分支 `album.discs`；无曲目时不渲染；每首曲目名称独占第一行，艺人/说明在第二行，曲目显示编号、标题、艺人、时长与可选描述 |
 | `AlbumCredit` | block | 无 | 读取当前 release 的 `book.yml` credit/copyright 与发行日期，按固定顺序渲染；没有 credit 且没有 copyright 时不渲染 |
-| `GiftItem` | block | `id` 必填非空 string | 读取当前 release 的 gift 分支 `gift.items` 中匹配项，渲染标题/说明/giftDetails/版权；未知 id 仅 console 警告且不渲染 |
+| `GiftItem` | block | `id` 必填非空 string | 读取当前 release 的 gift 分支 `gift.items` 中匹配项，渲染标题/说明/giftImages/版权；未知 id 仅 console 警告且不渲染 |
 | `OnlinePlayer` | block | `type` 必填 string、`link` 必填 link、`label?` string | 内置播放器；类型与链接格式在构建时校验；独立放置需点击激活；`TabView` 活动面板内自动加载；加载失败 console 警告一次并显示文字 + 外链回退 |
 
 ### 5.3 `OnlinePlayer` 链接与 CSP
