@@ -98,6 +98,16 @@ const clientJs = readdirSync(resolve(dist, 'assets'))
 assert.doesNotMatch(clientJs, /markdown-it|linkify-it/)
 assert.doesNotMatch(clientJs, /reference_definition/)
 
+const gemini = readFileSync(
+  resolve(dist, 'releases/gemini-fables/index.html'),
+  'utf8',
+)
+assert.match(
+  gemini,
+  /<iframe(?=[^>]*music\.163\.com)[^>]*sandbox="[^"]*allow-scripts[^"]*"[^>]*>/,
+)
+assert.doesNotMatch(gemini, /sandbox="[^"]*allow-modals/)
+
 const album = readFileSync(resolve(dist, 'releases/masterpiece/index.html'), 'utf8')
 assert.match(album, /class="syn-app is-initial-album"/)
 assert.match(album, /data-testid="release-detail-root"/)

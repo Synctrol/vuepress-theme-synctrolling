@@ -23,6 +23,9 @@ describe('OnlinePlayer', () => {
     expect(iframe.attributes('src')).toBe(
       'https://www.youtube.com/embed/dQw4w9WgXcQ',
     )
+    expect(iframe.attributes('sandbox')).toContain('allow-scripts')
+    expect(iframe.attributes('sandbox')).toContain('allow-same-origin')
+    expect(iframe.attributes('sandbox')).not.toContain('allow-modals')
     expect(wrapper.find('.syn-online-player').attributes('data-state')).toBe(
       'loading',
     )

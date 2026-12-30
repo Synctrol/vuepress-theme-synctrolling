@@ -100,6 +100,7 @@ if (panelActive !== null) {
         :title="resolved.title"
         loading="lazy"
         referrerpolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowfullscreen
         @load="onReady"
