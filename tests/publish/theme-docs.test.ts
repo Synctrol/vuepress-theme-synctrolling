@@ -45,6 +45,7 @@ describe('INSTRUCTION theme documentation', () => {
     expect(instruction).toContain('CNAME')
     expect(instruction).toContain('404.html')
     expect(instruction).toContain('synctrol-csp.json')
+    expect(instruction).toContain('synctrol-assets.json')
     expect(instruction).toContain('单一 URL')
     expect(instruction).toContain('sitemap.{locale}.xml')
     expect(instruction).toContain('rss.{locale}.xml')
@@ -67,6 +68,15 @@ describe('INSTRUCTION theme documentation', () => {
       'news',
       'seo',
       'artworkPlaceholder',
+      'imageSizes',
+      'thumbnail',
+      'avatar',
+      'embedded',
+      'unmanaged',
+      '100×100',
+      '1400×1400',
+      'decode()',
+      'artworkThumbnail',
       'pagination',
       'externalTarget',
       'dateFormat',

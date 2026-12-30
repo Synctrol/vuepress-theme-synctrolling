@@ -19,9 +19,9 @@ TypeScript（NodeNext ESM）+ Vue 3 `<script setup>` + VuePress 2 + markdown-it 
 | --- | --- |
 | `src/shared/` | 主题选项类型与校验、内容/Book 类型、调色板、媒体类型、多语言、页面数据、RenderUnit、消息文案、OnlinePlayer URL 解析 |
 | `src/compiler/content/` | Markdown 与自定义组件解析/校验、`content/footer/<locale>.md` 加载、RenderUnit 编译、链接与资源改写、页面数据组装 |
-| `src/compiler/assets/` | 内容包与全局资源哈希管线、Markdown 资源提取、旧 public 镜像检查 |
+| `src/compiler/assets/` | 内容包与全局资源哈希管线、语义角色缩放/缩略图与 `synctrol-assets.json` 清单、Markdown 资源提取、旧 public 镜像检查 |
 | `src/compiler/seo/`、`src/compiler/feeds/` | canonical/Open Graph/hreflang/JSON-LD、分语言 sitemap 与 RSS |
-| `src/compiler/theme.ts` | VuePress 主题入口：编译内容、生成页面数据、写入 SEO/feeds 与 `synctrol-csp.json` |
+| `src/compiler/theme.ts` | VuePress 主题入口：编译内容、生成页面数据、写入 SEO/feeds、`synctrol-csp.json` 与 `synctrol-assets.json` |
 | `src/client/components/` | `LocaleContent`（Markdown RenderUnit 渲染）、`NavFooter`（侧幕/抽屉页脚）、页面模板、壳层、专辑/内容组件 |
 | `src/client/layouts/`、`src/client/composables/`、`src/client/i18n/` | 布局壳层、Synctrol 上下文、页内语言状态与 head 同步 |
 | `src/client/media/`、`src/client/navigation/`、`src/client/assets/` | 调色板/滚动遮罩纯函数、内部链接拦截、内容资产解析辅助 |
@@ -47,6 +47,7 @@ npm run test:consumer-smoke
 npm run verify:release           # 发布前全套门禁（test + build + 上述断言 + consumer smoke）
 npm run build:showcase           # 构建主题并构建 examples/showcase
 npm run test:showcase            # 校验 showcase 产物、客户端行为与边界构建
+npm run test:navigation-browser  # 真实 Chromium 下验证原生历史后退/前进/恢复（无可用浏览器时跳过）
 node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/showcase
 ```
 
@@ -81,10 +82,10 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 ### CSS 与视觉
 
 - 四个色槽固定在 `src/client/styles/tokens.css`：`--palette-base`、`--palette-surface`、`--palette-accent`、`--palette-highlight`（及其 `--*-rgb`、语义别名）。
-- 除 `tokens.css` 四色默认值与 `color-mix` 中的 `#000` 外，其他样式不得出现硬编码 hex/rgb 颜色；所有 UI 颜色通过四色变量、`rgba(var(--*-rgb), α)` 或 `color-mix()` 派生。`tests/client/styles/tokens.test.ts` 会检查。
+- 除 `tokens.css` 四色默认值、固定导航失败红 `--syn-route-loader-error` 与 `color-mix` 中的 `#000` 外，其他样式不得出现硬编码 hex/rgb 颜色；所有 UI 颜色通过四色变量、`rgba(var(--*-rgb), α)` 或 `color-mix()` 派生。`tests/client/styles/tokens.test.ts` 会检查。
 - 固定深色主题，不提供真实亮暗切换；保留 `color-scheme: dark`、`data-theme="dark"` 与兼容性媒体查询。
 - 排版角色固定在 `typography.css`/`tokens.css`：Display `3rem`/200、Heading `1.5rem`/300、Body `1rem`/400、Nav `1rem`/400、Meta `0.75rem`/600；字体 `Plus Jakarta Sans` + `Noto Sans SC`。不要用 `var(--fs-*)` 旧变量或新增字体配置。
-- 断点与壳层几何沿用现有规范：移动壳层 ≤ `900px`、桌面侧幕 `min-width: 901px`、较窄桌面/平板调整 ≤ `1199px`；侧幕宽度 `240px` 固定。
+- 断点与壳层几何沿用现有规范：移动壳层 ≤ `900px`、桌面侧幕 `min-width: 901px`、较窄桌面/平板调整 ≤ `1199px`；侧幕宽度 `240px` 固定；桌面侧幕、移动顶栏、导航抽屉/面板及导航项保持直角（`border-radius: 0`）。
 - 背景与品牌过渡要支持 `prefers-reduced-motion: reduce`；从普通页进入独立 backdrop 时新 overlay 立即播放、全局保持播放直到 overlay 具备可见内容（poster 或定位完成的高清媒体）且淡入完成并接管后再暂停并保留进度，独立 backdrop 之间切换全局保持暂停，返回全局背景时 overlay 开始离场即恢复，overlay 离场完成后暂停清理；reduced-motion、页面隐藏与用户交互不改变播放归属；媒体加载失败保持上一状态并只在 console 警告一次。
 - CSS 选择器使用 `syn-` 前缀；组件样式集中在 `components.css`，壳层在 `shell.css`，内容排版在 `article.css`。
 
@@ -133,8 +134,10 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 首页四模块固定顺序：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格，启用索引时 7 专辑 + 1 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（Home Markdown 正文）。
 - 专辑详情页：模板组装封面、本地化标题、`hint`、右上角专辑 Logo/标题回退；进入专辑切换整站 `palette` 与 `backdrop`，离开恢复。`logoEffect` 三态：`none`（默认，无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影 + 移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光 + 提亮侧幕/移动端顶栏与浅色遮罩）。
 - 专辑桌面端悬停专辑 Logo 480ms 后切换显示社团 Logo，移出恢复（`AlbumBrandSlot.vue` 中 `SITE_PREVIEW_DELAY_MS`），仅桌面宽度生效；手机端不受影响。
-- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 桌面端使用左侧补侧幕宽度的虚拟盒（从 -rail 到视口右缘，中心对齐 hero），移动端直接使用视口，`object-fit: cover` 铺满不额外缩放，`backdropCenter` 控制 `object-position`（默认 `[0.5, 0.5]`），其他页面保持视口居中；全局视频无原生 `autoplay`，由状态机按实际展示层控制：全局背景可见时播放；从普通页进入独立 backdrop 时新 overlay 立即播放、全局持续到 overlay 实际可见并完成淡入接管后再暂停并保留同一 DOM/currentTime；独立 backdrop 间切换全局保持暂停；返回全局背景时 overlay 开始离场即恢复，overlay 离场完成后暂停清理；自动播放被拒绝或浏览器被动暂停时仅对允许播放的视频按冷却重试；直达专辑页首屏不播放全局视频（可预加载）且直到首次 SPA 导航前关闭所有首屏自动过渡/动画；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、`loading`/`fetchpriority`/`decoding=async`），`OnlinePlayer` 显示加载态；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下仅关闭过渡，不改变背景播放归属。
-- LQIP / 页面过渡：release artwork、backdrop、全局 background 在构建期生成 32px WebP LQIP（视频/动图首帧；视频依赖 ffmpeg，可用 `SYNCTROL_FFMPEG_PATH`，失败只警告跳过）；SPA 页面在目标数据加载完成后做 0.2s 淡出/淡入，跨页滚动等待目标页面挂载，背景定位通过注册的实际 hero 元素计算。
+- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 桌面端使用左侧补侧幕宽度的虚拟盒（从 -rail 到视口右缘，中心对齐 hero），移动端直接使用视口，`object-fit: cover` 铺满不额外缩放，`backdropCenter` 控制 `object-position`（默认 `[0.5, 0.5]`），其他页面保持视口居中；全局与 overlay 视频无原生 `autoplay` 且使用 `preload="none"`，文档 `load` 完成且连接不受限（无 `saveData`、非慢速 `effectiveType`、`downlink >= 2`、`rtt <= 400`）后才由状态机按实际展示层加载/播放，受限连接保持 LQIP poster 并监听连接变化：全局背景可见时播放；从普通页进入独立 backdrop 时新 overlay 立即播放、全局持续到 overlay 实际可见并完成淡入接管后再暂停并保留同一 DOM/currentTime；独立 backdrop 间切换全局保持暂停；返回全局背景时 overlay 开始离场即恢复，overlay 离场完成后暂停清理；自动播放被拒绝或浏览器被动暂停时仅对允许播放的视频按冷却重试；直达专辑页首屏不加载也不播放全局视频，且直到首次 SPA 导航前关闭所有首屏自动过渡/动画；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、原生 `loading="lazy"`/`loading="eager"`、`fetchpriority`、`decoding="async"`；Cover（含入口缩略图）与 Backdrop/全局背景图片须在 `load` 后继续等待 `HTMLImageElement.decode()` 成功才标记就绪并淡入，decode 失败按加载失败处理，视频按首帧/可播放就绪除外；SSR 直接输出真实 `src`，由浏览器原生懒加载策略接管；不手工中断图片、背景视频或背景图片请求，路由 chunk 由动态 `import()` 按浏览器原生高优先级并行加载），`OnlinePlayer` 显示加载态且 iframe 使用不含 `allow-modals` 的 `sandbox` 阻止第三方弹窗；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下仅关闭过渡，不改变背景播放归属。
+- LQIP / 页面过渡：release artwork、backdrop、全局 background 在构建期生成 32px WebP LQIP（视频/动图首帧；视频依赖 ffmpeg，可用 `SYNCTROL_FFMPEG_PATH`，失败只警告跳过）；SPA 页面在目标数据加载完成后做 0.2s 淡出/淡入，跨页滚动等待目标页面挂载，背景定位通过注册的实际 hero 元素计算；站内链接仅主鼠标/触控笔 pointerdown（触摸/键盘在点击时）立即开始路由导航，路由 chunk 由动态 `import()` 按浏览器原生高优先级并行请求加载；图片使用原生懒加载与 `fetchpriority` 提示，不手工撤回图片 `src`、不中止背景视频/背景图片或重启其请求；悬停/聚焦不触发路由预取或请求操作。
+- 图片尺寸与资产分类：`options.imageSizes` 按可调整语义角色配置最大边界盒（默认 `cover 800×800`、`backdrop 2000×2000`、`albumLogo 840×220`、`textBrand 800×800`、`desktopLogo 256×256`、`mobileLogo 160×48`、`avatar 100×100`、`embedded 1400×1400`、`thumbnail 400×400`；`unmanaged` 仅分类，不进入 `imageSizes` 且严格校验拒绝该键）；上游只按边界盒等比缩小、不放大、不改格式/扩展名/alpha（视频、SVG、GIF/APNG 原样保留）；同一源图多角色按 `cover > backdrop > albumLogo > textBrand > desktopLogo > mobileLogo > avatar > embedded > unmanaged` 优先。`gift.items[].covers` 归入 `cover` 但默认不生成缩略图（同源同时是入口封面时仍生成）；`Member.avatar` 归入 `avatar`；Markdown 图片/`Figure`/`Social` 图标/页脚媒体/相对路径社交图标等页面实际渲染媒体归入 `embedded`；附件、SEO 独占资源与其余哈希文件归入 `unmanaged`；public 资源不进入清单。首页与作品目录入口封面生成同格式 400px 级 `.thumb.<hash>` 缩略图，`ReleaseTileView`/`LatestReleaseView` 带 `artworkThumbnail` 且组件缺失时回退 `artwork`，专辑详情仍用完整 `artwork`；构建输出 `synctrol-assets.json` 分类清单（`version`/`base`/`imageSizes`/`assets`，每项 role 非空，含 role、path、publicPath、format、尺寸、resized、thumbnail/source/sourceRole），不得写入绝对本机路径。
+- 导航加载提示：30px 调色板圆环（6px 线宽，完整轨道 + 圆角旋转弧段，填充率从 30% 时间驱动渐增至 95% 并始终保留至少 5% 缺口持续旋转，加载中不显示满环；按左上、左下、右上、右下的顺序临场选择首个能完整放入安全区的象限，圆环与点击点在横纵方向各保持 1.5rem 间距，避免被鼠标/手指/笔遮挡；整个环夹取在 viewport 内距四边至少 1rem，四个象限都放不下时才向内夹取，无点击坐标时回退到左上角 1rem 安全位置；`z-index: 70`，高于移动端全屏抽屉的 `60`；新点击开始新导航时旧环淡出约 0.22s 后移除 DOM，新环在新点击位置对应象限同时淡入）；只响应最新导航 token，旧导航完成/失败/取消/延迟重定向一律忽略，重定向继承原 token，失效重定向取消；同页 hash/query 与重复导航清理旧提示且不报错；成功补满后淡出，失败（guard abort/loader error）立即补满、整体变红并左右抖动后淡出；加载失败不留下未处理 Promise；使用持续挂载的视觉隐藏 live region 播报 loading/failed、成功清空；`prefers-reduced-motion` 下关闭旋转/抖动；不阻塞点击，连续点击由最新导航决定最终页面；浏览器原生前进/后退与失败回滚保持页面、地址与加载状态一致，Web 历史与 Memory 历史分别走保留 forward/state 的恢复路径；显式静默 `history.go(delta, false)` 保持原生调用语义并按设计绕过导航监听。标准 VuePress 通过 `enhance` 在首次导航前安装状态机且 route meta 可注入时，完整支持重定向、并发隔离与历史恢复；手动晚安装或 route meta 不可注入执行标记只提供尽力而为的单次直接导航兼容，不保证进度守卫之前发生的直接失败/重定向，也不保证前置异步守卫存在时的并发历史隔离，应避免依赖这些用法。Memory History 的完整既有历史边界与并发恢复同样要求在首次导航前安装；晚安装不会探测或改写既有历史游标。Memory 历史恢复目标固定为原始历史导航的目标条目，期间外部静默移动不改变待恢复目标；恢复成功后以该目标条目作为已提交位置并保留 forward/state。
 - 语言切换不刷新、不改 URL，初始优先级「`synctrol:locale` → 浏览器语言 → `mainLocale`」，同步 `<html lang>`、title/description、OG 与 JSON-LD。
 
 ### Markdown 组件白名单

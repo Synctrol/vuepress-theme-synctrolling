@@ -12,13 +12,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 视频与动图 LQIP：对视频（mp4/webm）提取第一帧作为 LQIP，对 GIF/动态图片读取首帧；视频首帧依赖构建环境中的 `ffmpeg`（可用 `SYNCTROL_FFMPEG_PATH` 指定），缺失或提取失败时仅跳过对应 LQIP 并警告，不阻断构建。
 - `sharp` 加入主题运行时依赖，仅在编译器端按需加载生成缩略图，不进入客户端 bundle。
 - SPA 页面切换加入 0.2s 淡出 / 0.2s 淡入过渡；切换在当前页面数据加载完成后才开始，缓存命中的路由同样执行过渡。
-- 背景视频播放状态机：全局视频改为无原生 `autoplay`（`preload="auto"` 可预加载），按实际展示层播放：从普通页进入独立 backdrop 时新 overlay 视频立即播放、全局视频在进入过渡期间继续播放，待 overlay 实际可展示（LQIP poster 或已定位的高清媒体）且进入淡入完成并接管后再暂停并保留同一 DOM/播放进度；独立 backdrop 之间切换全局保持暂停；返回全局背景时 overlay 开始离场即恢复；overlay 视频离场完成后暂停清理；失败回退按恢复层决定；`prefers-reduced-motion`、页面隐藏/恢复与用户交互不改变播放归属；直达独立背景专辑页时全局视频只预加载、不播放。
+- SPA 导航加载提示：显示 30px 调色板圆环（6px 线宽，完整轨道与圆角旋转弧段；按左上、左下、右上、右下的顺序临场选择首个能完整放入安全区的象限，圆环与点击点在横纵方向各保持 1.5rem 间距，避免被鼠标/手指/笔遮挡；整个环夹取在 viewport 内距四边至少 1rem，四个象限都放不下时才向内夹取，无点击坐标时回退到左上角 1rem 安全位置；新点击开始新导航时旧环淡出约 0.22s 后移除 DOM，新环在新点击位置对应象限同时淡入；加强圆环双层 drop-shadow 阴影；填充率从 30% 开始随时间渐增至 95% 并始终保留至少 5% 缺口旋转，成功补满后淡出，失败立即补满、整环变红并左右抖动后淡出）；仅跟踪最新导航，旧导航完成、取消或延迟重定向不会影响新导航；同页 hash/query 导航与重复导航会取消旧的加载提示，重定向回当前路径会正常收尾；浏览器前进/后退与失败回滚保持页面、地址和加载状态一致，恢复时保留 forward 条目与 state；显式静默 `history.go(delta, false)` 保持原生调用语义；标准 VuePress 首次导航前安装且 route meta 可注入路径完整支持重定向、并发隔离与历史恢复，手动晚安装或不可注入 route meta 仅提供尽力而为的单次直接导航兼容，不保证进度守卫前的失败/重定向或存在前置异步守卫时的并发隔离；Memory 完整既有边界/并发恢复需首次导航前安装，晚安装不会探测或改写既有游标；Memory 历史恢复以原始目标条目为准；新增 `navigationLoading` / `navigationFailed` 文案（使用完整自定义语言包的第三方站点升级时需补上这两个必填字段），支持 reduced-motion 与持久 live region 状态播报。
+- 背景视频播放状态机：全局与 overlay 视频均无原生 `autoplay` 且使用 `preload="none"`，文档 `load` 完成且连接不受限后才按实际展示层加载与播放（受限连接保留 LQIP poster 并监听连接变化），按实际展示层播放：从普通页进入独立 backdrop 时新 overlay 视频立即播放、全局视频在进入过渡期间继续播放，待 overlay 实际可展示（LQIP poster 或已定位的高清媒体）且进入淡入完成并接管后再暂停并保留同一 DOM/播放进度；独立 backdrop 之间切换全局保持暂停；返回全局背景时 overlay 开始离场即恢复；overlay 视频离场完成后暂停清理；失败回退按恢复层决定；`prefers-reduced-motion`、页面隐藏/恢复与用户交互不改变播放归属；直达独立背景专辑页时全局视频不加载、不播放。
 - 修复 SPA 页面过渡与背景定位：页面过渡统一使用真实单根容器；专辑 hero 挂载后重新计算 backdrop 定位；跨页锚点与历史滚动恢复等待目标页面挂载；缓存背景与锚点导航的定位/滚动时序恢复正常。
 - 媒体类型补充 `.apng` 支持；LQIP 媒体类型优先基于 URL 编码后的公开路径判断，修复含 `#`/`?` 的视频文件误判；对默认图像独立于动画帧的 APNG 提取第一动画帧并保留 `PLTE`/`tRNS` 等必要元数据；FFmpeg 首帧先缩小到 64px 再输出 PNG，并加强子进程结束处理。
 - 自动播放被拒绝或浏览器被动暂停时，仅对当前允许播放的视频在用户交互、媒体就绪、可见性变化或背景切换时重试，并按视频使用冷却窗口避免重试循环；overlay 离场时保留其最后一次有效定位，避免高清背景回退到 poster。
 - 直达专辑详情页首屏在首次 SPA 导航前关闭全部自动过渡/动画（页面、封面、Logo、背景/poster、底色与滚动遮罩），全局背景被独立 backdrop 覆盖时隐藏并禁止播放。
 - 404 未匹配路由的 SPA 过渡 key 与 enter 通知使用实际路由路径，与滚动协调路径保持一致。
 - 修复 reduced-motion 下 overlay poster 过渡优先级，以及首页「全部作品」卡片的滤镜/缩放覆盖 LQIP 占位层的问题。
+- 慢网导航与媒体加载：主鼠标/触控笔在站内链接上按下时立即开始路由导航（触摸/键盘在点击时触发，悬停/聚焦不触发，不做路由预取）；路由 chunk 由 Vue Router 的动态 `import()` 按浏览器原生高优先级并行请求加载，不手工撤回或中止图片、背景视频、背景图片请求，保持当前画面；全局背景视频不再在首屏提前下载或播放，受限连接保持 LQIP 占位并稍后重试；非 eager 的 `SynImage` 图片使用原生 `loading="lazy"`、`fetchpriority="low"` 与 `decoding="async"`，首屏 eager 图 `loading="eager"` + `fetchpriority="high"`，SSR 直接输出真实 `src`；`OnlinePlayer` iframe 加入不含 `allow-modals` 的 `sandbox`，阻止第三方试听页弹窗阻断整页点击；showcase 关闭 VuePress 默认全路由预取（`shouldPrefetch: false`）并移除阻塞渲染的外部 Google Fonts 请求，文档推荐系统字体回退或自托管字体子集。
+- 图片完整解码后淡入：Cover（含入口缩略图）与 Backdrop/全局背景图片在 `load` 后继续等待 `HTMLImageElement.decode()` 成功才标记就绪并淡入，decode 失败按加载失败处理；视频仍按首帧/可播放就绪，不等待完整下载。
+- 图片尺寸配置与入口缩略图：新增 `options.imageSizes` 按可调整语义角色覆盖最大宽高（`cover 800×800`、`backdrop 2000×2000`、`albumLogo 840×220`、`textBrand 800×800`、`desktopLogo 256×256`、`mobileLogo 160×48`、`avatar 100×100`、`embedded 1400×1400`、`thumbnail 400×400`）；上游只等比缩小、不放大、保持原格式/扩展名/alpha，需要重编码时保持高保真设置；同一源图多角色按固定优先级选取；`gift.items[].covers` 归入 `cover` 且默认不生成缩略图（同源同时为入口封面时仍生成）；`Member.avatar` 归入 `avatar`；Markdown/页脚嵌入媒体归入 `embedded`；其余哈希资源明确标记 `unmanaged`（不缩放、不可配置）；主页与作品目录入口封面生成 400px 级 `.thumb.<hash>` 同格式缩略图并通过 `artworkThumbnail` 暴露（组件缺失时回退 `artwork`，专辑详情仍用完整 `artwork`）；构建输出 `synctrol-assets.json` 资产分类清单，列出角色、路径、格式、尺寸与缩略图关系，方便下游只做压缩与后处理。
 
 ## [0.4.6] - 2026-12-30
 
