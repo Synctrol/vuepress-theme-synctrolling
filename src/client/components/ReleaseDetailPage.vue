@@ -23,6 +23,7 @@ const catalogNumber = computed(() => {
 const heroEl = ref<HTMLElement | null>(null)
 const metaEl = ref<HTMLElement | null>(null)
 const titleEl = ref<HTMLHeadingElement | null>(null)
+let registeredHero: HTMLElement | null = null
 let observer: ResizeObserver | undefined
 let observedWidth = 0
 let frame: number | undefined
@@ -79,7 +80,22 @@ function scheduleFit(): void {
   })
 }
 
+function updateAlbumHero(element: HTMLElement | null): void {
+  if (element === registeredHero) return
+  if (
+    registeredHero !== null &&
+    context.albumHero.value === registeredHero
+  ) {
+    context.setAlbumHero(null)
+  }
+  registeredHero = element
+  if (element !== null) context.setAlbumHero(element)
+}
+
+watch(heroEl, updateAlbumHero, { flush: 'post' })
+
 onMounted(() => {
+  updateAlbumHero(heroEl.value)
   scheduleFit()
   void document.fonts?.ready.then(() => scheduleFit())
 
@@ -99,6 +115,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  updateAlbumHero(null)
   if (frame !== undefined) window.cancelAnimationFrame(frame)
   observer?.disconnect()
   window.removeEventListener('resize', scheduleFit)

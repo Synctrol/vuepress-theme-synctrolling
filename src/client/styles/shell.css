@@ -5,6 +5,36 @@
   color: var(--blue-100);
 }
 
+/* Direct album entry: suppress automatic first-paint background/media/brand
+   animations until the first SPA navigation, while keeping user interactions
+   (drawer, hover preview, players, buttons) and later SPA transitions intact. */
+.syn-app.is-initial-album .syn-bg-layer,
+.syn-app.is-initial-album .syn-bg-media,
+.syn-app.is-initial-album .syn-bg-poster,
+.syn-app.is-initial-album .syn-bg-veil,
+.syn-app.is-initial-album .syn-img,
+.syn-app.is-initial-album .syn-image__lqip,
+.syn-app.is-initial-album .syn-album-brand {
+  transition: none !important;
+}
+
+.syn-app.is-initial-album .syn-album-brand,
+.syn-app.is-initial-album .syn-album-cover:has(.syn-img.is-pending),
+.syn-app.is-initial-album .syn-cover:has(.syn-img.is-pending),
+.syn-app.is-initial-album .syn-latest-box__cover:has(.syn-img.is-pending),
+.syn-app.is-initial-album .syn-member__avatar:has(.syn-img.is-pending) {
+  animation: none !important;
+}
+
+.syn-app.is-initial-album .syn-media-background:has(.syn-bg-overlay) .syn-bg-global {
+  opacity: 0;
+}
+
+html:has(.syn-app.is-initial-album),
+html:has(.syn-app.is-initial-album) body {
+  transition: none !important;
+}
+
 .syn-stage {
   position: relative;
   z-index: 5;

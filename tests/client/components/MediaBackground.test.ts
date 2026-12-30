@@ -3,31 +3,474 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MediaBackground from '../../../src/client/components/MediaBackground.vue'
 
-describe('MediaBackground', () => {
-  it('resumes the global video when the only album overlay fails to load', async () => {
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockResolvedValue(undefined)
-    const pause = vi
-      .spyOn(HTMLMediaElement.prototype, 'pause')
-      .mockImplementation(() => {})
-
-    const wrapper = mount(MediaBackground, {
-      props: {
-        background: { src: '/backdrop.mp4', kind: 'video' },
-        globalBackground: { src: '/global.mp4', kind: 'video' },
-        scrollVeil: true,
-      },
+function mockMediaPlayback() {
+  const pausedStates = new WeakMap<HTMLMediaElement, boolean>()
+  const play = vi
+    .spyOn(HTMLMediaElement.prototype, 'play')
+    .mockImplementation(function (this: HTMLMediaElement) {
+      pausedStates.set(this, false)
+      return Promise.resolve()
     })
+  const pause = vi
+    .spyOn(HTMLMediaElement.prototype, 'pause')
+    .mockImplementation(function (this: HTMLMediaElement) {
+      pausedStates.set(this, true)
+    })
+  const paused = vi
+    .spyOn(HTMLMediaElement.prototype, 'paused', 'get')
+    .mockImplementation(function (this: HTMLMediaElement) {
+      return pausedStates.get(this) ?? true
+    })
+  return {
+    play,
+    pause,
+    setPaused(element: HTMLMediaElement, value: boolean): void {
+      pausedStates.set(element, value)
+    },
+    restore(): void {
+      play.mockRestore()
+      pause.mockRestore()
+      paused.mockRestore()
+    },
+  }
+}
 
-    expect(pause).toHaveBeenCalled()
-    await wrapper.find('.syn-bg-overlay video').trigger('error')
-    expect(wrapper.find('.syn-bg-overlay').exists()).toBe(false)
-    expect(play).toHaveBeenCalled()
+describe('MediaBackground', () => {
+  it('plays the album video on direct album entry without playing global in background', async () => {
+    const media = mockMediaPlayback()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/backdrop.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: true,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      const overlayVideo = wrapper.find('.syn-bg-overlay video')
+        .element as HTMLVideoElement
+      expect(globalVideo.hasAttribute('autoplay')).toBe(false)
+      expect(globalVideo.getAttribute('preload')).toBe('auto')
+      expect(globalVideo.paused).toBe(true)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
+      expect(media.play.mock.instances).toContain(overlayVideo)
+      expect(overlayVideo.paused).toBe(false)
 
-    wrapper.unmount()
-    play.mockRestore()
-    pause.mockRestore()
+      media.play.mockClear()
+      media.pause.mockClear()
+      await wrapper.find('.syn-bg-overlay video').trigger('error')
+      await nextTick()
+      expect(wrapper.find('.syn-bg-overlay').exists()).toBe(false)
+      expect(media.play.mock.instances).toContain(globalVideo)
+      expect(globalVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).toContain(overlayVideo)
+      wrapper.unmount()
+    } finally {
+      media.restore()
+    }
+  })
+
+  it('keeps global playing during the incoming fade, then pauses and resumes on return', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(media.play.mock.instances).toContain(globalVideo)
+      expect(globalVideo.paused).toBe(false)
+      globalVideo.currentTime = 37.5
+
+      media.play.mockClear()
+      media.pause.mockClear()
+      await wrapper.setProps({
+        background: {
+          src: '/album.mp4',
+          kind: 'video',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      // The new backdrop video starts immediately while the still-visible
+      // global video keeps playing through the transition.
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
+      const firstOverlayVideo = wrapper.find('.syn-bg-overlay video')
+        .element as HTMLVideoElement
+      expect(firstOverlayVideo.paused).toBe(false)
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      expect(globalVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).not.toContain(globalVideo)
+      await vi.advanceTimersByTimeAsync(700)
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      expect(firstOverlayVideo.paused).toBe(false)
+
+      // Pause only once the independent backdrop has finished taking over.
+      await vi.advanceTimersByTimeAsync(60)
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      expect(media.pause.mock.instances).toContain(globalVideo)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
+      expect(firstOverlayVideo.paused).toBe(false)
+
+      // Switching between independent backdrops keeps global paused.
+      await wrapper.setProps({
+        background: { src: '/album-2.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      const secondOverlayVideo = wrapper
+        .findAll('.syn-bg-overlay video')
+        .at(-1)!
+        .element as HTMLVideoElement
+      expect(secondOverlayVideo.paused).toBe(false)
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      expect(secondOverlayVideo.paused).toBe(false)
+
+      media.play.mockClear()
+      media.pause.mockClear()
+      await wrapper.setProps({
+        background: { src: '/global.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      expect(media.play.mock.instances).toContain(globalVideo)
+      expect(globalVideo.paused).toBe(false)
+      expect(globalVideo.currentTime).toBe(37.5)
+      expect(wrapper.find('.syn-bg-global video').element).toBe(globalVideo)
+      expect(secondOverlayVideo.paused).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(secondOverlayVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('keeps global playing when an incoming overlay fails during its transition', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(globalVideo.paused).toBe(false)
+      media.pause.mockClear()
+      await wrapper.setProps({
+        background: { src: '/broken.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await wrapper.find('.syn-bg-overlay video').trigger('error')
+      await nextTick()
+      expect(wrapper.find('.syn-bg-overlay').exists()).toBe(false)
+      expect(globalVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).not.toContain(globalVideo)
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('keeps global playing until a slow high-resolution backdrop is actually visible', async () => {
+    const hero = document.createElement('section')
+    hero.className = 'syn-album-hero'
+    Object.defineProperty(hero, 'getBoundingClientRect', {
+      value: () => ({
+        left: 0,
+        top: 0,
+        right: 1200,
+        bottom: 900,
+        width: 1200,
+        height: 900,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    })
+    document.body.appendChild(hero)
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(globalVideo.paused).toBe(false)
+
+      await wrapper.setProps({
+        background: { src: '/slow.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      // Outer fade is done, but there is no poster and no positioned media.
+      expect(globalVideo.paused).toBe(false)
+
+      const image = wrapper.find('.syn-bg-overlay img.syn-bg-media')
+        .element as HTMLImageElement
+      Object.defineProperty(image, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: -240,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1680,
+          height: 900,
+          x: -240,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(image, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(image, 'naturalHeight', { value: 1000 })
+      image.dispatchEvent(new Event('load'))
+      await nextTick()
+      const layer = wrapper.find('.syn-bg-overlay').element as HTMLElement
+      expect(layer.dataset.layoutReady).toBe('true')
+      // High-resolution media is fading in and does not own the stage yet.
+      expect(globalVideo.paused).toBe(false)
+      await vi.advanceTimersByTimeAsync(200)
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      await vi.advanceTimersByTimeAsync(200)
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+      raf.mockRestore()
+      hero.remove()
+    }
+  })
+
+  it('keeps global playing when recovering a previous overlay that has not taken over', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(globalVideo.paused).toBe(false)
+
+      await wrapper.setProps({
+        background: {
+          src: '/a.webp',
+          kind: 'image',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      const aImage = wrapper.find('.syn-bg-overlay img.syn-bg-media')
+        .element as HTMLImageElement
+      aImage.dispatchEvent(new Event('load'))
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(100)
+      await nextTick()
+      // A is loaded, but it has neither a loaded poster nor layout yet.
+      expect(globalVideo.paused).toBe(false)
+
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      const bImage = wrapper
+        .findAll('.syn-bg-overlay img.syn-bg-media')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      bImage.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
+      expect(
+        wrapper.find('.syn-bg-overlay img.syn-bg-media').attributes('src'),
+      ).toBe('/a.webp')
+      expect(globalVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).not.toContain(globalVideo)
+
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      await vi.advanceTimersByTimeAsync(700)
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      await vi.advanceTimersByTimeAsync(60)
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('cancels old takeover timers when navigating global → A → global or A → B', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+
+      await wrapper.setProps({
+        background: {
+          src: '/a.mp4',
+          kind: 'video',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      await vi.advanceTimersByTimeAsync(100)
+      await wrapper.setProps({
+        background: { src: '/global.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      expect(wrapper.find('.syn-bg-overlay').exists()).toBe(false)
+
+      await wrapper.setProps({
+        background: {
+          src: '/a.mp4',
+          kind: 'video',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      await vi.advanceTimersByTimeAsync(100)
+      await wrapper.setProps({
+        background: {
+          src: '/b.mp4',
+          kind: 'video',
+          lqip: 'data:image/webp;base64,BBBB',
+        },
+      } as never)
+      await nextTick()
+      const bPoster = wrapper
+        .findAll('.syn-bg-overlay .syn-bg-poster')
+        .at(-1)!
+      await bPoster.trigger('load')
+      await vi.advanceTimersByTimeAsync(660)
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      await vi.advanceTimersByTimeAsync(120)
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('finishes takeover immediately when reduced-motion turns on during entry', async () => {
+    const media = mockMediaPlayback()
+    let changeHandler: ((event: MediaQueryListEvent) => void) | undefined
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: false,
+      addEventListener: (
+        _type: string,
+        listener: (event: MediaQueryListEvent) => void,
+      ) => {
+        changeHandler = listener
+      },
+      removeEventListener: () => {},
+    } as never)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      await wrapper.setProps({
+        background: {
+          src: '/album.webp',
+          kind: 'image',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      expect(globalVideo.paused).toBe(false)
+      changeHandler?.({ matches: true } as MediaQueryListEvent)
+      expect(globalVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      matchMedia.mockRestore()
+      media.restore()
+    }
   })
 
   it('ignores delayed error events from stale overlay generations', async () => {
@@ -44,32 +487,15 @@ describe('MediaBackground', () => {
       await wrapper.setProps({
         background: { src: '/b.webp', kind: 'image' },
       } as never)
-      await vi.advanceTimersByTimeAsync(800)
       await nextTick()
-      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
-      expect(wrapper.find('.syn-bg-overlay').classes()).toContain('is-active')
-
-      await wrapper.setProps({
-        background: { src: '/global.webp', kind: 'image' },
-      } as never)
-      await nextTick()
-      const leaving = wrapper.find('.syn-bg-overlay')
-      expect(leaving.exists()).toBe(true)
-      expect(leaving.classes()).toContain('is-leaving')
-
       staleImage.dispatchEvent(new Event('error'))
       await nextTick()
-      expect(wrapper.find('.syn-bg-overlay').classes()).toContain('is-leaving')
-
-      await wrapper.setProps({
-        background: { src: '/a.webp', kind: 'image' },
-      } as never)
-      await nextTick()
-      expect(wrapper.findAll('.syn-bg-overlay').length).toBeGreaterThan(1)
       await vi.advanceTimersByTimeAsync(800)
       await nextTick()
-      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
-      expect(wrapper.find('.syn-bg-overlay').classes()).toContain('is-active')
+      const layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(1)
+      expect(layers[0]!.classes()).toContain('is-active')
+      expect(layers[0]!.find('img').attributes('src')).toBe('/b.webp')
       wrapper.unmount()
     } finally {
       vi.useRealTimers()
@@ -178,6 +604,28 @@ describe('MediaBackground', () => {
     }
   })
 
+  it('renders LQIP posters for the global background and album backdrop', async () => {
+    const lqip = 'data:image/webp;base64,AAAA'
+    const wrapper = mount(MediaBackground, {
+      props: {
+        background: { src: '/backdrop.webp', kind: 'image', lqip },
+        globalBackground: { src: '/global.webp', kind: 'image', lqip },
+        scrollVeil: false,
+      },
+    })
+    expect(
+      wrapper.find('.syn-bg-global .syn-bg-poster').attributes('src'),
+    ).toBe(lqip)
+    expect(
+      wrapper.find('.syn-bg-overlay .syn-bg-poster').attributes('src'),
+    ).toBe(lqip)
+    await wrapper.find('.syn-bg-global img.syn-bg-media').trigger('load')
+    expect(wrapper.find('.syn-bg-global').classes()).toContain('is-media-ready')
+    await wrapper.find('.syn-bg-overlay img.syn-bg-media').trigger('load')
+    expect(wrapper.find('.syn-bg-overlay').classes()).toContain('is-media-ready')
+    wrapper.unmount()
+  })
+
   it('fades in the global background once its media is ready', async () => {
     const wrapper = mount(MediaBackground, {
       props: {
@@ -196,13 +644,8 @@ describe('MediaBackground', () => {
     wrapper.unmount()
   })
 
-  it('pauses background video when the tab is hidden and resumes on return', async () => {
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockResolvedValue(undefined)
-    const pause = vi
-      .spyOn(HTMLMediaElement.prototype, 'pause')
-      .mockImplementation(() => {})
+  it('does not override playback ownership on tab visibility changes', async () => {
+    const media = mockMediaPlayback()
     const hiddenDescriptor = Object.getOwnPropertyDescriptor(document, 'hidden')
     try {
       const wrapper = mount(MediaBackground, {
@@ -212,21 +655,31 @@ describe('MediaBackground', () => {
           scrollVeil: false,
         },
       })
-      pause.mockClear()
-      play.mockClear()
+      await nextTick()
+      const video = wrapper.find('video.syn-bg-media')
+        .element as HTMLVideoElement
+      expect(video.paused).toBe(false)
+      media.play.mockClear()
+      media.pause.mockClear()
       Object.defineProperty(document, 'hidden', {
         configurable: true,
         value: true,
       })
       document.dispatchEvent(new Event('visibilitychange'))
-      expect(pause).toHaveBeenCalled()
+      expect(media.pause).not.toHaveBeenCalled()
+      expect(video.paused).toBe(false)
 
+      // Simulate a browser-initiated pause; visibility recovery may retry it.
+      media.setPaused(video, true)
+      media.play.mockClear()
       Object.defineProperty(document, 'hidden', {
         configurable: true,
         value: false,
       })
       document.dispatchEvent(new Event('visibilitychange'))
-      expect(play).toHaveBeenCalled()
+      expect(media.play).toHaveBeenCalled()
+      expect(video.paused).toBe(false)
+      expect(media.pause).not.toHaveBeenCalled()
       wrapper.unmount()
     } finally {
       if (hiddenDescriptor) {
@@ -234,8 +687,81 @@ describe('MediaBackground', () => {
       } else {
         delete (document as { hidden?: boolean }).hidden
       }
-      play.mockRestore()
-      pause.mockRestore()
+      media.restore()
+    }
+  })
+
+  it('keeps playback ownership when prefers-reduced-motion is enabled', async () => {
+    const media = mockMediaPlayback()
+    let changeHandler: ((event: MediaQueryListEvent) => void) | undefined
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        changeHandler = listener
+      },
+      removeEventListener: () => {},
+    } as never)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/bg.mp4', kind: 'video' },
+          globalBackground: { src: '/bg.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('video.syn-bg-media')
+        .element as HTMLVideoElement
+      expect(video.hasAttribute('autoplay')).toBe(false)
+      expect(video.paused).toBe(false)
+      expect(media.play.mock.instances).toContain(video)
+      expect(media.pause).not.toHaveBeenCalled()
+      media.play.mockClear()
+      changeHandler?.({ matches: true } as MediaQueryListEvent)
+      expect(video.paused).toBe(false)
+      expect(media.pause).not.toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      matchMedia.mockRestore()
+      media.restore()
+    }
+  })
+
+  it('pauses a leaving overlay video only after its leave transition finishes', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      await wrapper.setProps({
+        background: { src: '/album.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await nextTick()
+      const overlayVideo = wrapper.find('.syn-bg-overlay video')
+        .element as HTMLVideoElement
+      expect(overlayVideo.paused).toBe(false)
+      media.pause.mockClear()
+      await wrapper.setProps({
+        background: { src: '/global.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      expect(overlayVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).not.toContain(overlayVideo)
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(overlayVideo.paused).toBe(true)
+      expect(media.pause.mock.instances).toContain(overlayVideo)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
     }
   })
 
@@ -530,14 +1056,8 @@ describe('MediaBackground', () => {
     }
   })
 
-  it('waits for a new overlay to load before pausing the global video', async () => {
-    vi.useFakeTimers()
-    const pause = vi
-      .spyOn(HTMLMediaElement.prototype, 'pause')
-      .mockImplementation(() => {})
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockResolvedValue(undefined)
+  it('keeps global video paused across independent backdrop changes and events', async () => {
+    const media = mockMediaPlayback()
     try {
       const wrapper = mount(MediaBackground, {
         props: {
@@ -546,36 +1066,345 @@ describe('MediaBackground', () => {
           scrollVeil: false,
         },
       })
-      pause.mockClear()
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(globalVideo.paused).toBe(true)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
+
       await wrapper.setProps({
         background: { src: '/b.webp', kind: 'image' },
       } as never)
       await nextTick()
-      await vi.advanceTimersByTimeAsync(800)
       await nextTick()
-      expect(pause).not.toHaveBeenCalled()
       const b = wrapper
         .findAll('.syn-bg-overlay img')
         .find((image) => image.attributes('src') === '/b.webp')!
       b.element.dispatchEvent(new Event('load'))
       await nextTick()
-      expect(pause).toHaveBeenCalled()
+      document.dispatchEvent(new Event('pointerdown'))
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(globalVideo.paused).toBe(true)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
       wrapper.unmount()
     } finally {
-      pause.mockRestore()
-      play.mockRestore()
-      vi.useRealTimers()
+      media.restore()
     }
   })
 
-  it('pauses the global video when recovering to a previously loaded overlay', async () => {
+  it('recalculates backdrop layout when the registered hero mounts later', async () => {
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: {
+            src: '/backdrop.webp',
+            kind: 'image',
+            backdropCenter: [0.3, 0.6],
+          },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          heroElement: null,
+          scrollVeil: true,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const image = wrapper.find('.syn-bg-overlay img')
+        .element as HTMLImageElement
+      Object.defineProperty(image, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: -240,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1680,
+          height: 900,
+          x: -240,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(image, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(image, 'naturalHeight', { value: 1000 })
+      image.dispatchEvent(new Event('load'))
+      await nextTick()
+      const layer = wrapper.find('.syn-bg-overlay').element as HTMLElement
+      expect(layer.dataset.layoutReady).toBeUndefined()
+
+      const hero = document.createElement('section')
+      hero.className = 'syn-album-hero'
+      Object.defineProperty(hero, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1200,
+          bottom: 900,
+          width: 1200,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      await wrapper.setProps({ heroElement: hero } as never)
+      await nextTick()
+      expect(layer.dataset.layoutReady).toBe('true')
+      expect(image.style.objectPosition).toMatch(
+        /^50% 71\.5384615384615[34]%$/,
+      )
+
+      await wrapper.setProps({ heroElement: null } as never)
+      await nextTick()
+      expect(layer.dataset.layoutReady).toBe('true')
+      expect(image.style.objectPosition).toMatch(
+        /^50% 71\.5384615384615[34]%$/,
+      )
+      wrapper.unmount()
+    } finally {
+      raf.mockRestore()
+    }
+  })
+
+  it('retries playback after autoplay rejection and browser-initiated pause', async () => {
+    const media = mockMediaPlayback()
+    media.play.mockRejectedValueOnce(new Error('NotAllowedError'))
     vi.useFakeTimers()
-    const pause = vi
-      .spyOn(HTMLMediaElement.prototype, 'pause')
-      .mockImplementation(() => {})
-    const play = vi
-      .spyOn(HTMLMediaElement.prototype, 'play')
-      .mockResolvedValue(undefined)
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/bg.mp4', kind: 'video' },
+          globalBackground: { src: '/bg.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('video.syn-bg-media')
+        .element as HTMLVideoElement
+      expect(media.play).toHaveBeenCalledTimes(1)
+      await Promise.resolve()
+      media.play.mockClear()
+      media.pause.mockClear()
+      document.dispatchEvent(new Event('pointerdown'))
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+      expect(media.pause).not.toHaveBeenCalled()
+
+      media.play.mockClear()
+      media.setPaused(video, true)
+      video.dispatchEvent(new Event('pause'))
+      expect(media.play).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60)
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+      expect(media.pause).not.toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('limits repeated passive-pause retries until a new interaction', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/bg.mp4', kind: 'video' },
+          globalBackground: { src: '/bg.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('video.syn-bg-media')
+        .element as HTMLVideoElement
+      expect(video.paused).toBe(false)
+      media.play.mockClear()
+      media.pause.mockClear()
+      media.setPaused(video, true)
+      video.dispatchEvent(new Event('pause'))
+      await vi.advanceTimersByTimeAsync(60)
+      expect(media.play).toHaveBeenCalledTimes(1)
+      expect(video.paused).toBe(false)
+      media.play.mockClear()
+      for (let index = 0; index < 4; index += 1) {
+        media.setPaused(video, true)
+        video.dispatchEvent(new Event('pause'))
+        await vi.advanceTimersByTimeAsync(60)
+      }
+      expect(media.play).not.toHaveBeenCalled()
+      expect(media.pause).not.toHaveBeenCalled()
+
+      document.dispatchEvent(new Event('pointerdown'))
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+      media.play.mockClear()
+      media.setPaused(video, true)
+      video.dispatchEvent(new Event('pause'))
+      await vi.advanceTimersByTimeAsync(60)
+      expect(media.play.mock.instances).toContain(video)
+      expect(media.play).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('clears playPending after a delayed play promise resolves despite extra reconciles', async () => {
+    const media = mockMediaPlayback()
+    let resolvePlay!: () => void
+    const deferred = new Promise<void>((resolve) => {
+      resolvePlay = resolve
+    })
+    media.play.mockImplementationOnce(function (this: HTMLMediaElement) {
+      media.setPaused(this, false)
+      return deferred
+    })
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/bg.mp4', kind: 'video' },
+          globalBackground: { src: '/bg.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('video.syn-bg-media')
+        .element as HTMLVideoElement
+      expect(media.play).toHaveBeenCalledTimes(1)
+      await wrapper.find('video.syn-bg-media').trigger('canplay')
+      expect(media.play).toHaveBeenCalledTimes(1)
+      resolvePlay()
+      await Promise.resolve()
+      await Promise.resolve()
+
+      media.play.mockClear()
+      media.setPaused(video, true)
+      video.dispatchEvent(new Event('pause'))
+      await vi.advanceTimersByTimeAsync(60)
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('clears playPending after a delayed play rejection and retries on user gesture', async () => {
+    const media = mockMediaPlayback()
+    let rejectPlay!: (error: Error) => void
+    const deferred = new Promise<void>((_resolve, reject) => {
+      rejectPlay = reject
+    })
+    media.play.mockImplementationOnce(function (this: HTMLMediaElement) {
+      media.setPaused(this, true)
+      return deferred
+    })
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/bg.mp4', kind: 'video' },
+          globalBackground: { src: '/bg.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('video.syn-bg-media')
+        .element as HTMLVideoElement
+      expect(media.play).toHaveBeenCalledTimes(1)
+      await wrapper.find('video.syn-bg-media').trigger('canplay')
+      expect(media.play).toHaveBeenCalledTimes(1)
+      rejectPlay(new Error('NotAllowedError'))
+      await Promise.resolve()
+      await Promise.resolve()
+
+      media.play.mockClear()
+      document.dispatchEvent(new Event('pointerdown'))
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+      wrapper.unmount()
+    } finally {
+      media.restore()
+    }
+  })
+
+  it('keeps at most one old overlay layer during rapid video backdrop navigation', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      for (let index = 0; index < 6; index += 1) {
+        await wrapper.setProps({
+          background: {
+            src: `/album-${index}.mp4`,
+            kind: 'video',
+            lqip: 'data:image/webp;base64,AAAA',
+          },
+        } as never)
+        await nextTick()
+        await nextTick()
+        expect(wrapper.findAll('.syn-bg-overlay').length).toBeLessThanOrEqual(2)
+        expect(
+          wrapper.findAll('video.syn-bg-media').length,
+        ).toBeLessThanOrEqual(3)
+        await vi.advanceTimersByTimeAsync(50)
+      }
+      const finalPoster = wrapper
+        .findAll('.syn-bg-overlay .syn-bg-poster')
+        .at(-1)!
+      await finalPoster.trigger('load')
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
+      const videos = wrapper.findAll('video.syn-bg-media')
+      expect(videos).toHaveLength(2)
+      expect(
+        wrapper.find('.syn-bg-overlay video').element as HTMLVideoElement,
+      ).toHaveProperty('paused', false)
+      expect(
+        wrapper.find('.syn-bg-global video').element as HTMLVideoElement,
+      ).toHaveProperty('paused', true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('keeps the last loaded overlay over an unready intermediate layer', async () => {
+    const media = mockMediaPlayback()
     try {
       const wrapper = mount(MediaBackground, {
         props: {
@@ -584,10 +1413,244 @@ describe('MediaBackground', () => {
           scrollVeil: false,
         },
       })
+      await nextTick()
+      const aImage = wrapper.find('.syn-bg-overlay img.syn-bg-media')
+        .element as HTMLImageElement
+      aImage.dispatchEvent(new Event('load'))
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(globalVideo.paused).toBe(true)
+
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      // B has not loaded. Navigate immediately to C.
+      await wrapper.setProps({
+        background: { src: '/c.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      let layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(2)
+      expect(
+        layers.some((layer) =>
+          layer.find('img[src="/a.webp"]').exists(),
+        ),
+      ).toBe(true)
+      expect(
+        layers.some((layer) =>
+          layer.find('img[src="/b.webp"]').exists(),
+        ),
+      ).toBe(false)
+
+      const cImage = wrapper
+        .findAll('.syn-bg-overlay img.syn-bg-media')
+        .find((image) => image.attributes('src') === '/c.webp')!
+      cImage.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(1)
+      const active = wrapper.findAll('.syn-bg-overlay.is-active img')
+      expect(active).toHaveLength(1)
+      expect(active[0]!.attributes('src')).toBe('/a.webp')
+      expect(globalVideo.paused).toBe(true)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
+      wrapper.unmount()
+    } finally {
+      media.restore()
+    }
+  })
+
+  it('releases removed overlay video playback state and retry timers', async () => {
+    const media = mockMediaPlayback()
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as never)
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      await wrapper.setProps({
+        background: { src: '/a.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await nextTick()
+      const video = wrapper.find('.syn-bg-overlay video')
+        .element as HTMLVideoElement
+      expect(video.paused).toBe(false)
+      media.play.mockClear()
+      media.setPaused(video, true)
+      video.dispatchEvent(new Event('pause'))
+      await wrapper.setProps({
+        background: { src: '/b.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(80)
+      expect(media.play.mock.instances).not.toContain(video)
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      matchMedia.mockRestore()
+      media.restore()
+    }
+  })
+
+  it('attempts to play a newly inserted overlay video', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined)
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      play.mockClear()
+      await wrapper.setProps({
+        background: { src: '/album.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await nextTick()
+      const overlayVideo = wrapper.find('.syn-bg-overlay video').element
+      expect(play.mock.instances).toContain(overlayVideo)
+      wrapper.unmount()
+    } finally {
+      play.mockRestore()
+    }
+  })
+
+  it('keeps a leaving overlay layout and poster state when the hero unregisters', async () => {
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    try {
+      const hero = document.createElement('section')
+      hero.className = 'syn-album-hero'
+      Object.defineProperty(hero, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1200,
+          bottom: 900,
+          width: 1200,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: {
+            src: '/a.webp',
+            kind: 'image',
+            backdropCenter: [0.3, 0.6],
+            lqip: 'data:image/webp;base64,AAAA',
+          },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          heroElement: hero,
+          scrollVeil: true,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const image = wrapper.find('.syn-bg-overlay img.syn-bg-media')
+        .element as HTMLImageElement
+      Object.defineProperty(image, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: -240,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1680,
+          height: 900,
+          x: -240,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(image, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(image, 'naturalHeight', { value: 1000 })
+      image.dispatchEvent(new Event('load'))
+      await nextTick()
+      const oldLayer = wrapper.find('.syn-bg-overlay').element as HTMLElement
+      expect(oldLayer.dataset.layoutReady).toBe('true')
+
+      await wrapper.setProps({
+        background: {
+          src: '/b.webp',
+          kind: 'image',
+          lqip: 'data:image/webp;base64,BBBB',
+        },
+        heroElement: null,
+      } as never)
+      await nextTick()
+      const layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(2)
+      const leaving = layers[0]!
+      const entering = layers[1]!
+      expect(leaving.classes()).toContain('is-leaving')
+      expect(leaving.classes()).toContain('is-media-ready')
+      expect((leaving.element as HTMLElement).dataset.layoutReady).toBe('true')
+      expect((entering.element as HTMLElement).dataset.layoutReady).toBeUndefined()
+      wrapper.unmount()
+    } finally {
+      raf.mockRestore()
+    }
+  })
+
+  it('keeps global video paused when recovering to a previously loaded overlay', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/a.webp', kind: 'image' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
       const a = wrapper.find('.syn-bg-overlay img').element
       a.dispatchEvent(new Event('load'))
       await nextTick()
-      pause.mockClear()
+      expect(globalVideo.paused).toBe(true)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
+
       await wrapper.setProps({
         background: { src: '/b.webp', kind: 'image' },
       } as never)
@@ -597,14 +1660,14 @@ describe('MediaBackground', () => {
         .find((image) => image.attributes('src') === '/b.webp')!
       b.element.dispatchEvent(new Event('error'))
       await nextTick()
-      expect(pause).toHaveBeenCalled()
+      expect(globalVideo.paused).toBe(true)
+      expect(media.play.mock.instances).not.toContain(globalVideo)
       const active = wrapper.findAll('.syn-bg-overlay.is-active img')
       expect(active).toHaveLength(1)
       expect(active[0]!.attributes('src')).toBe('/a.webp')
       wrapper.unmount()
     } finally {
-      pause.mockRestore()
-      play.mockRestore()
+      media.restore()
       vi.useRealTimers()
     }
   })

@@ -66,6 +66,15 @@ describe('ReleaseDetailPage', () => {
     )
   })
 
+  it('registers its hero element for background layout and clears it on unmount', () => {
+    const context = makeReleaseContext()
+    const wrapper = mount(ReleaseDetailPage, provideContext(context))
+    const hero = wrapper.find('.syn-album-hero').element
+    expect(context.albumHero.value).toBe(hero)
+    wrapper.unmount()
+    expect(context.albumHero.value).toBeNull()
+  })
+
   it('omits the catalog number when the release has none', () => {
     const context = makeReleaseContext({ illustrator: 'Test Artist' })
     const wrapper = mount(ReleaseDetailPage, provideContext(context))

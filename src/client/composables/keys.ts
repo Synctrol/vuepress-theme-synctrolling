@@ -18,6 +18,8 @@ export interface SynctrolClientContext {
   isNotFound: ComputedRef<boolean>
   base: ComputedRef<string>
   routePath: ComputedRef<string>
+  albumHero: Ref<HTMLElement | null>
+  setAlbumHero(element: HTMLElement | null): void
   drawerOpen: Ref<boolean>
   setDrawerOpen(open: boolean): void
   formatDate(date: string): string

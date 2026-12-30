@@ -61,6 +61,11 @@ const transitionPath = computed(() =>
 const localeKeys = Object.keys(theme.locales)
 const locale = ref<LocaleKey>(theme.mainLocale)
 const drawerOpen = ref(false)
+const albumHero = ref<HTMLElement | null>(null)
+
+function setAlbumHero(element: HTMLElement | null): void {
+  albumHero.value = element
+}
 
 function onPageEntered(): void {
   notifyPageEntered(transitionPath.value)
@@ -137,6 +142,14 @@ const isAlbum = computed(
   () =>
     data.value?.contentType === 'release' && data.value.album !== undefined,
 )
+const initialIsAlbum = isAlbum.value
+const hasNavigated = ref(false)
+const suppressInitialMotion = computed(
+  () => initialIsAlbum && !hasNavigated.value,
+)
+watch(transitionPath, (next, previous) => {
+  if (next !== previous) hasNavigated.value = true
+})
 const logoEffect = computed(() => {
   if (!isAlbum.value) return undefined
   return data.value?.album?.logoEffect ?? 'none'
@@ -154,6 +167,8 @@ const context: SynctrolClientContext = {
   isNotFound,
   base,
   routePath,
+  albumHero,
+  setAlbumHero,
   drawerOpen,
   setDrawerOpen,
   formatDate,
@@ -210,6 +225,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="syn-app"
+    :class="{ 'is-initial-album': suppressInitialMotion }"
     :data-album="isAlbum ? 'true' : 'false'"
     :data-logo-effect="logoEffect"
     :data-content="data?.contentType ?? 'not-found'"
@@ -218,6 +234,7 @@ onBeforeUnmount(() => {
     <MediaBackground
       :background="activeBackground"
       :global-background="globalBackground"
+      :hero-element="albumHero"
       :scroll-veil="isHome || isAlbum"
     />
     <SideRail />

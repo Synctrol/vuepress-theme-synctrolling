@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { PageBackground } from '../../shared/page-data.js'
 import {
   backdropObjectPosition,
@@ -12,16 +12,31 @@ interface OverlayLayer {
   generation: number
   background: PageBackground
   state: 'entering' | 'active' | 'leaving'
+  /** True once the outer layer fade has finished (or transitions are off). */
+  entered: boolean
   loaded: boolean
   failed: boolean
+  posterReady: boolean
+  mediaShown: boolean
+  mediaFadePending: boolean
   /** Computed CSS object-position for the flush viewport box. */
   position?: string
+}
+
+interface VideoPlaybackState {
+  intendedPlaying: boolean
+  requestId: number
+  playPending: boolean
+  lastPassiveRetryAt: number
+  retryTimer?: ReturnType<typeof setTimeout>
 }
 
 const props = defineProps<{
   background: PageBackground
   globalBackground: PageBackground
   scrollVeil: boolean
+  /** Explicitly registered album hero element; undefined falls back to DOM lookup. */
+  heroElement?: HTMLElement | null
 }>()
 
 const reducedMotion = ref(false)
@@ -32,10 +47,15 @@ const globalPending = ref(false)
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
-const globalVideo = ref<HTMLVideoElement | null>(null)
 const rootElement = ref<HTMLElement | null>(null)
-let pauseGate: { layerId: number; generation: number; elapsed: boolean } | null =
-  null
+const USER_GESTURE_EVENTS = ['pointerdown', 'keydown', 'touchstart'] as const
+const PASSIVE_PAUSE_RETRY_COOLDOWN_MS = 1000
+const PASSIVE_PAUSE_RETRY_DELAY_MS = 50
+const OVERLAY_ACTIVATE_DELAY_MS = 30
+const OVERLAY_ENTER_SETTLE_MS = 760
+const OVERLAY_MEDIA_FADE_MS = 320
+const OVERLAY_MEDIA_FADE_FALLBACK_MS = OVERLAY_MEDIA_FADE_MS + 40
+const playbackStates = new WeakMap<HTMLVideoElement, VideoPlaybackState>()
 let layoutFrame: number | undefined
 let layoutScheduled = false
 let heroObserver: ResizeObserver | undefined
@@ -65,11 +85,11 @@ function overlayMediaStyle(
   return { objectPosition: backdropObjectPosition(background.backdropCenter) }
 }
 
-function observeAlbumHero(hero: HTMLElement): void {
+function syncObservedHero(hero: HTMLElement | null): void {
   if (observedHero === hero) return
   if (observedHero !== null) heroObserver?.unobserve(observedHero)
   observedHero = hero
-  heroObserver?.observe(hero)
+  if (hero !== null) heroObserver?.observe(hero)
 }
 
 function layoutAlbumBackdrops(): void {
@@ -78,9 +98,17 @@ function layoutAlbumBackdrops(): void {
   if (typeof window === 'undefined') return
   const root = rootElement.value
   if (root === null) return
-  const hero = root.ownerDocument.querySelector<HTMLElement>('.syn-album-hero')
-  if (hero === null) return
-  observeAlbumHero(hero)
+  const hero =
+    props.heroElement === undefined
+      ? root.ownerDocument.querySelector<HTMLElement>('.syn-album-hero')
+      : props.heroElement
+  syncObservedHero(hero)
+  if (hero === null) {
+    // Keep the last valid placement for layers that are currently visible or
+    // leaving; newly entering layers stay without data-layout-ready until the
+    // new page registers its hero element.
+    return
+  }
 
   const rootRect = root.getBoundingClientRect()
   const viewportWidth = rootRect.width || window.innerWidth
@@ -98,6 +126,7 @@ function layoutAlbumBackdrops(): void {
     heroRect.top + (window.scrollY || 0) + heroRect.height / 2
 
   for (const layer of overlayLayers.value) {
+    if (layer.state === 'leaving') continue
     const element = root.querySelector<HTMLElement>(
       `.syn-bg-overlay[data-layer-id="${layer.id}"]`,
     )
@@ -132,6 +161,7 @@ function layoutAlbumBackdrops(): void {
     if (position === undefined) continue
     layer.position = `${position.xPercent}% ${position.yPercent}%`
     element.dataset.layoutReady = 'true'
+    checkOverlayMediaReady(layer)
   }
 }
 
@@ -157,6 +187,11 @@ const hasOverlay = computed(
 
 let nextOverlayId = 0
 let generation = 0
+// Once an overlay has finished entering (or was present on initial load), it
+// owns the stage and global playback stays paused until the route returns to
+// the global background. Entering from global keeps global playing until the
+// overlay fade completes.
+let overlayOwnsStage = hasOverlay.value
 const overlayLayers = ref<OverlayLayer[]>(
   hasOverlay.value
     ? [
@@ -165,8 +200,12 @@ const overlayLayers = ref<OverlayLayer[]>(
           generation,
           background: copyBackground(props.background),
           state: 'active',
+          entered: true,
           loaded: false,
           failed: false,
+          posterReady: false,
+          mediaShown: false,
+          mediaFadePending: false,
         },
       ]
     : [],
@@ -181,75 +220,314 @@ function clearTimers(): void {
   timers.length = 0
 }
 
-function removeLeavingOverlays(): void {
-  overlayLayers.value = overlayLayers.value.filter(
-    (layer) => layer.state !== 'leaving',
+// ---------------------------------------------------------------------------
+// Playback policy: global video is paused only while an independent overlay
+// actually owns the visible background; reduced-motion, visibility changes,
+// user gestures and media ready events never override that ownership.
+// ---------------------------------------------------------------------------
+
+function playbackStateFor(video: HTMLVideoElement): VideoPlaybackState {
+  let state = playbackStates.get(video)
+  if (state === undefined) {
+    state = {
+      intendedPlaying: false,
+      requestId: 0,
+      playPending: false,
+      lastPassiveRetryAt: Number.NEGATIVE_INFINITY,
+    }
+    playbackStates.set(video, state)
+  }
+  return state
+}
+
+function cancelPassiveRetry(state: VideoPlaybackState): void {
+  if (state.retryTimer === undefined) return
+  clearTimeout(state.retryTimer)
+  state.retryTimer = undefined
+}
+
+function resetPassivePauseRetryBudgets(): void {
+  const root = rootElement.value
+  if (root === null) return
+  for (const video of root.querySelectorAll<HTMLVideoElement>(
+    'video.syn-bg-media',
+  )) {
+    const state = playbackStates.get(video)
+    if (state !== undefined) {
+      state.lastPassiveRetryAt = Number.NEGATIVE_INFINITY
+    }
+  }
+}
+
+function wantsGlobalPlayback(): boolean {
+  if (props.globalBackground.kind !== 'video') return false
+  return !hasOverlay.value || !overlayOwnsStage
+}
+
+function wantsOverlayPlayback(layer: OverlayLayer): boolean {
+  return layer.background.kind === 'video' && !layer.failed
+}
+
+function isOverlayVisuallyReady(layer: OverlayLayer): boolean {
+  return layer.posterReady || layer.mediaShown
+}
+
+function isCurrentTargetLayer(layer: OverlayLayer): boolean {
+  if (!hasOverlay.value) return false
+  if (layer.generation !== generation) return false
+  return overlayLayers.value.some(
+    (candidate) =>
+      candidate.id === layer.id &&
+      candidate.generation === layer.generation,
   )
 }
 
-function pauseGlobalVideo(): void {
-  globalVideo.value?.pause()
+function tryTakeOverStage(layer: OverlayLayer): void {
+  if (overlayOwnsStage) return
+  if (!isCurrentTargetLayer(layer)) return
+  if (layer.state === 'leaving' || layer.failed) return
+  if (!layer.entered || !isOverlayVisuallyReady(layer)) return
+  overlayOwnsStage = true
+  reconcilePlayback()
 }
 
-function playGlobalVideo(): void {
-  const video = globalVideo.value
+function markOverlayMediaShown(layer: OverlayLayer): void {
+  if (layer.mediaShown) return
+  layer.mediaFadePending = false
+  layer.mediaShown = true
+  tryTakeOverStage(layer)
+}
+
+function checkOverlayMediaReady(layer: OverlayLayer): void {
   if (
-    reducedMotion.value ||
-    (typeof document !== 'undefined' && document.hidden) ||
-    video === null ||
-    !video.paused
+    layer.failed ||
+    layer.mediaShown ||
+    !layer.loaded ||
+    layer.position === undefined
   ) {
     return
   }
-  void video.play().catch(() => {
-    // Autoplay may be blocked until a user gesture; keep the video paused.
-  })
+  if (reducedMotion.value) {
+    markOverlayMediaShown(layer)
+    return
+  }
+  if (layer.mediaFadePending) return
+  layer.mediaFadePending = true
+  const layerId = layer.id
+  const layerGeneration = layer.generation
+  schedule(() => {
+    const current = overlayLayers.value.find(
+      (candidate) =>
+        candidate.id === layerId &&
+        candidate.generation === layerGeneration,
+    )
+    if (current !== layer) return
+    layer.mediaFadePending = false
+    markOverlayMediaShown(layer)
+  }, OVERLAY_MEDIA_FADE_FALLBACK_MS)
 }
 
-function pauseAllVideos(): void {
-  rootElement.value
-    ?.querySelectorAll<HTMLVideoElement>('video.syn-bg-media')
-    .forEach((video) => video.pause())
+function onOverlayMediaTransitionEnd(layer: OverlayLayer, event: Event): void {
+  if (event.target !== event.currentTarget) return
+  const propertyName = (event as TransitionEvent).propertyName
+  if (propertyName !== undefined && propertyName !== 'opacity') return
+  markOverlayMediaShown(layer)
 }
 
-function activeOverlayVideo(): HTMLVideoElement | null {
-  const root = rootElement.value
-  if (root === null) return null
-  const layers = [
-    ...root.querySelectorAll<HTMLElement>('.syn-bg-overlay.is-active'),
-  ]
-  for (let index = layers.length - 1; index >= 0; index -= 1) {
-    const video = layers[index]?.querySelector<HTMLVideoElement>(
+function allowedBackgroundVideos(root: HTMLElement): Set<HTMLVideoElement> {
+  const allowed = new Set<HTMLVideoElement>()
+  if (wantsGlobalPlayback()) {
+    const globalVideo = root.querySelector<HTMLVideoElement>(
+      '.syn-bg-global video.syn-bg-media',
+    )
+    if (globalVideo !== null) allowed.add(globalVideo)
+  }
+  for (const layer of overlayLayers.value) {
+    if (!wantsOverlayPlayback(layer)) continue
+    const element = root.querySelector<HTMLElement>(
+      `.syn-bg-overlay[data-layer-id="${layer.id}"]`,
+    )
+    const video = element?.querySelector<HTMLVideoElement>(
       'video.syn-bg-media',
     )
-    if (video) return video
+    if (video !== null && video !== undefined) allowed.add(video)
   }
-  return null
+  return allowed
 }
 
-function resumeBackgroundVideos(): void {
-  if (
-    reducedMotion.value ||
-    (typeof document !== 'undefined' && document.hidden)
-  ) {
+function isVideoPlaybackAllowed(video: HTMLVideoElement): boolean {
+  const root = rootElement.value
+  if (root === null) return false
+  return allowedBackgroundVideos(root).has(video)
+}
+
+function pauseVideoElement(video: HTMLVideoElement): void {
+  if (video.paused) return
+  try {
+    video.pause()
+  } catch {
+    // Ignore media implementation errors during cleanup.
+  }
+}
+
+function syncVideoPlayback(video: HTMLVideoElement, shouldPlay: boolean): void {
+  if (!shouldPlay) {
+    const state = playbackStates.get(video)
+    if (state === undefined) {
+      // The video was already released (possibly still present until Vue
+      // patches the DOM); pause it if needed without re-tracking it.
+      pauseVideoElement(video)
+      return
+    }
+    state.intendedPlaying = false
+    state.requestId += 1
+    cancelPassiveRetry(state)
+    state.playPending = false
+    pauseVideoElement(video)
     return
   }
-  const overlayVideo = hasOverlay.value ? activeOverlayVideo() : null
-  if (overlayVideo !== null) {
-    void overlayVideo.play().catch(() => {})
+
+  const state = playbackStateFor(video)
+  if (state.intendedPlaying && (state.playPending || !video.paused)) return
+
+  state.intendedPlaying = true
+  state.requestId += 1
+  const requestId = state.requestId
+  if (video.error || !video.paused) {
+    state.playPending = false
     return
   }
-  playGlobalVideo()
+  state.playPending = true
+  try {
+    const played = video.play()
+    if (played !== undefined && typeof played.then === 'function') {
+      void Promise.resolve(played).then(
+        () => {
+          if (state.requestId !== requestId) {
+            if (!state.intendedPlaying) pauseVideoElement(video)
+            return
+          }
+          state.playPending = false
+        },
+        () => {
+          if (state.requestId === requestId) state.playPending = false
+          // Autoplay may be blocked until user interaction; do not treat this
+          // as a passive pause loop. Gesture/ready/visibility events retry.
+        },
+      )
+    } else {
+      state.playPending = false
+    }
+  } catch {
+    state.playPending = false
+  }
+}
+
+function releaseVideo(video: HTMLVideoElement): void {
+  const state = playbackStates.get(video)
+  if (state !== undefined) {
+    state.intendedPlaying = false
+    state.requestId += 1
+    cancelPassiveRetry(state)
+    state.playPending = false
+    pauseVideoElement(video)
+    playbackStates.delete(video)
+  }
+}
+
+function reconcilePlayback(): void {
+  const root = rootElement.value
+  if (root === null) return
+  const allowed = allowedBackgroundVideos(root)
+  for (const video of root.querySelectorAll<HTMLVideoElement>(
+    'video.syn-bg-media',
+  )) {
+    syncVideoPlayback(video, allowed.has(video))
+  }
+}
+
+function releaseOverlayLayerVideos(layers: readonly OverlayLayer[]): void {
+  const root = rootElement.value
+  if (root === null) return
+  for (const layer of layers) {
+    const video = root.querySelector<HTMLVideoElement>(
+      `.syn-bg-overlay[data-layer-id="${layer.id}"] video.syn-bg-media`,
+    )
+    if (video !== null) releaseVideo(video)
+  }
+}
+
+function overlayRetentionPriority(layer: OverlayLayer): number {
+  if (layer.failed) return -1
+  if (layer.loaded) {
+    if (layer.state === 'active') return 5
+    if (layer.state === 'entering') return 4
+    return 3
+  }
+  if (layer.background.lqip !== undefined) {
+    return layer.state === 'leaving' ? 1 : 2
+  }
+  return -1
+}
+
+function selectOverlayToKeep(layers: readonly OverlayLayer[]): OverlayLayer | undefined {
+  let best: OverlayLayer | undefined
+  let bestPriority = -1
+  for (const layer of layers) {
+    const priority = overlayRetentionPriority(layer)
+    if (priority >= bestPriority && priority >= 0) {
+      best = layer
+      bestPriority = priority
+    }
+  }
+  return best
+}
+
+function removeLeavingOverlays(): void {
+  const leaving = overlayLayers.value.filter(
+    (layer) => layer.state === 'leaving',
+  )
+  if (leaving.length > 0) releaseOverlayLayerVideos(leaving)
+  overlayLayers.value = overlayLayers.value.filter(
+    (layer) => layer.state !== 'leaving',
+  )
+  void nextTick(reconcilePlayback)
+}
+
+function onVideoPause(event: Event): void {
+  const video = event.currentTarget as HTMLVideoElement | null
+  if (video === null || video.ended) return
+  const state = playbackStates.get(video)
+  if (state === undefined || !state.intendedPlaying) return
+  if (!isVideoPlaybackAllowed(video)) return
+  const now = Date.now()
+  if (now - state.lastPassiveRetryAt < PASSIVE_PAUSE_RETRY_COOLDOWN_MS) return
+  state.lastPassiveRetryAt = now
+  cancelPassiveRetry(state)
+  const timer = setTimeout(() => {
+    if (state.retryTimer === timer) state.retryTimer = undefined
+    if (!state.intendedPlaying) return
+    if (!isVideoPlaybackAllowed(video)) return
+    syncVideoPlayback(video, true)
+  }, PASSIVE_PAUSE_RETRY_DELAY_MS)
+  state.retryTimer = timer
+}
+
+function onUserGesture(): void {
+  resetPassivePauseRetryBudgets()
+  reconcilePlayback()
 }
 
 function onVisibilityChange(): void {
-  if (document.hidden) pauseAllVideos()
-  else resumeBackgroundVideos()
+  resetPassivePauseRetryBudgets()
+  reconcilePlayback()
 }
 
 function onGlobalReady(): void {
   globalLoaded.value = true
   globalPending.value = false
+  resetPassivePauseRetryBudgets()
+  reconcilePlayback()
 }
 
 function syncHydratedGlobalMedia(): void {
@@ -276,20 +554,32 @@ function syncHydratedOverlayMedia(): void {
   const root = rootElement.value
   if (root === null) return
   for (const layer of [...overlayLayers.value]) {
-    const media = root.querySelector<HTMLElement>(
-      `.syn-bg-overlay[data-layer-id="${layer.id}"] .syn-bg-media`,
+    const element = root.querySelector<HTMLElement>(
+      `.syn-bg-overlay[data-layer-id="${layer.id}"]`,
     )
-    if (media === null) continue
-    if (media.tagName === 'IMG') {
-      const image = media as HTMLImageElement
-      if (!image.complete) continue
-      if (image.naturalWidth > 0) onOverlayLoaded(layer)
-      else onOverlayError(layer)
-    } else if (media.tagName === 'VIDEO') {
-      const video = media as HTMLVideoElement
-      if (video.error !== null) onOverlayError(layer)
-      else if (video.readyState >= 2) onOverlayLoaded(layer)
+    if (element === null) continue
+    const poster = element.querySelector<HTMLImageElement>(
+      'img.syn-bg-poster',
+    )
+    if (poster !== null && poster.complete) {
+      if (poster.naturalWidth > 0) layer.posterReady = true
     }
+    const media = element.querySelector<HTMLElement>('.syn-bg-media')
+    if (media !== null) {
+      if (media.tagName === 'IMG') {
+        const image = media as HTMLImageElement
+        if (image.complete) {
+          if (image.naturalWidth > 0) onOverlayLoaded(layer)
+          else onOverlayError(layer)
+        }
+      } else if (media.tagName === 'VIDEO') {
+        const video = media as HTMLVideoElement
+        if (video.error !== null) onOverlayError(layer)
+        else if (video.readyState >= 2) onOverlayLoaded(layer)
+      }
+    }
+    checkOverlayMediaReady(layer)
+    tryTakeOverStage(layer)
   }
 }
 
@@ -299,10 +589,20 @@ function onScroll(): void {
 
 function onMediaQueryChange(event: MediaQueryListEvent): void {
   reducedMotion.value = event.matches
-  if (event.matches) pauseAllVideos()
-  else if (typeof document !== 'undefined' && !document.hidden) {
-    resumeBackgroundVideos()
+  if (event.matches) {
+    // Transitions are disabled immediately; visible overlays can take over
+    // now and leaving layers no longer need to consume resources.
+    for (const layer of overlayLayers.value) {
+      if (layer.failed || layer.state === 'leaving') continue
+      layer.state = 'active'
+      layer.entered = true
+      checkOverlayMediaReady(layer)
+      tryTakeOverStage(layer)
+    }
+    removeLeavingOverlays()
   }
+  resetPassivePauseRetryBudgets()
+  reconcilePlayback()
 }
 
 onMounted(() => {
@@ -316,6 +616,12 @@ onMounted(() => {
   reducedMotion.value = mediaQuery.matches
   mediaQuery.addEventListener('change', onMediaQueryChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
+  for (const type of USER_GESTURE_EVENTS) {
+    document.addEventListener(type, onUserGesture, {
+      capture: true,
+      passive: true,
+    })
+  }
   if (typeof ResizeObserver !== 'undefined') {
     heroObserver = new ResizeObserver(scheduleAlbumBackdropLayout)
     rootObserver = new ResizeObserver(scheduleAlbumBackdropLayout)
@@ -323,14 +629,21 @@ onMounted(() => {
   }
   globalPending.value = true
   syncHydratedGlobalMedia()
-  if (reducedMotion.value || document.hidden) pauseAllVideos()
-  else if (hasOverlay.value) pauseGlobalVideo()
   syncHydratedOverlayMedia()
+  reconcilePlayback()
   scheduleAlbumBackdropLayout()
 })
 
 onBeforeUnmount(() => {
   clearTimers()
+  const root = rootElement.value
+  if (root !== null) {
+    for (const video of root.querySelectorAll<HTMLVideoElement>(
+      'video.syn-bg-media',
+    )) {
+      releaseVideo(video)
+    }
+  }
   if (
     layoutFrame !== undefined &&
     typeof window !== 'undefined' &&
@@ -346,6 +659,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', scheduleAlbumBackdropLayout)
   mediaQuery?.removeEventListener('change', onMediaQueryChange)
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  for (const type of USER_GESTURE_EVENTS) {
+    document.removeEventListener(type, onUserGesture, true)
+  }
 })
 
 watch(
@@ -353,6 +669,14 @@ watch(
     overlayLayers.value
       .map((layer) => `${layer.id}:${layer.background.src}`)
       .join('|'),
+  () => {
+    scheduleAlbumBackdropLayout()
+    void nextTick(reconcilePlayback)
+  },
+)
+
+watch(
+  () => props.heroElement,
   () => scheduleAlbumBackdropLayout(),
 )
 
@@ -382,22 +706,26 @@ watch(
     const top = overlayLayers.value[overlayLayers.value.length - 1]
 
     if (!overlayActive) {
-      if (overlayLayers.value.length === 0) return
+      overlayOwnsStage = false
+      if (overlayLayers.value.length === 0) {
+        reconcilePlayback()
+        return
+      }
       generation += 1
       const requestGeneration = generation
       clearTimers()
-      pauseGate = null
       if (reducedMotion.value) {
+        releaseOverlayLayerVideos(overlayLayers.value)
         overlayLayers.value = []
-        playGlobalVideo()
+        reconcilePlayback()
         return
       }
       for (const layer of overlayLayers.value) layer.state = 'leaving'
+      reconcilePlayback()
       schedule(() => {
         if (generation !== requestGeneration) return
         removeLeavingOverlays()
-      }, 760)
-      playGlobalVideo()
+      }, OVERLAY_ENTER_SETTLE_MS)
       return
     }
 
@@ -407,65 +735,68 @@ watch(
       top.background.kind === kind &&
       top.state !== 'leaving'
     ) {
+      top.background = copyBackground(props.background)
+      reconcilePlayback()
+      scheduleAlbumBackdropLayout()
       return
     }
 
     generation += 1
     const requestGeneration = generation
     clearTimers()
-    pauseGate = null
+    const existing = overlayLayers.value
+    const keepPrevious = selectOverlayToKeep(existing)
+    const stale = existing.filter((layer) => layer !== keepPrevious)
+    if (stale.length > 0) {
+      releaseOverlayLayerVideos(stale)
+      overlayLayers.value =
+        keepPrevious === undefined ? [] : [keepPrevious]
+    }
+    const previous = overlayLayers.value
     const next: OverlayLayer = {
       id: nextOverlayId++,
       generation: requestGeneration,
       background: copyBackground(props.background),
       state: reducedMotion.value ? 'active' : 'entering',
+      entered: reducedMotion.value,
       loaded: false,
       failed: false,
+      posterReady: false,
+      mediaShown: false,
+      mediaFadePending: false,
     }
     if (reducedMotion.value) {
+      releaseOverlayLayerVideos(previous)
       overlayLayers.value = [next]
-      pauseGlobalVideo()
+      checkOverlayMediaReady(next)
+      tryTakeOverStage(next)
+      reconcilePlayback()
+      void nextTick(reconcilePlayback)
       return
     }
-    for (const layer of overlayLayers.value) layer.state = 'leaving'
+    for (const layer of previous) layer.state = 'leaving'
     overlayLayers.value.push(next)
-    const gate = {
-      layerId: next.id,
-      generation: requestGeneration,
-      elapsed: false,
-    }
-    pauseGate = gate
+    reconcilePlayback()
+    void nextTick(reconcilePlayback)
     schedule(() => {
       if (generation !== requestGeneration) return
       const created = overlayLayers.value.find(
         (layer) => layer.id === next.id && layer.generation === requestGeneration,
       )
       if (created !== undefined) created.state = 'active'
-    }, 30)
+    }, OVERLAY_ACTIVATE_DELAY_MS)
     schedule(() => {
       if (generation !== requestGeneration) return
-      if (pauseGate !== gate || !hasOverlay.value) return
-      gate.elapsed = true
-      if (
-        (props.background.src !== props.globalBackground.src ||
-          props.background.kind !== props.globalBackground.kind) &&
-        overlayLayers.value.some(
-          (layer) =>
-            layer.id === next.id &&
-            layer.generation === requestGeneration &&
-            layer.state === 'active' &&
-            layer.loaded &&
-            !layer.failed,
-        )
-      ) {
-        pauseGlobalVideo()
-        pauseGate = null
+      const created = overlayLayers.value.find(
+        (layer) => layer.id === next.id && layer.generation === requestGeneration,
+      )
+      if (created !== undefined && !created.failed) {
+        created.entered = true
+        checkOverlayMediaReady(created)
+        tryTakeOverStage(created)
       }
-    }, 760)
-    schedule(() => {
-      if (generation !== requestGeneration) return
       removeLeavingOverlays()
-    }, 760)
+    }, OVERLAY_ENTER_SETTLE_MS)
   },
 )
 
@@ -486,27 +817,20 @@ function onGlobalError(): void {
 function onOverlayLoaded(layer: OverlayLayer): void {
   layer.loaded = true
   layer.failed = false
+  resetPassivePauseRetryBudgets()
+  reconcilePlayback()
   scheduleAlbumBackdropLayout()
-  if (
-    pauseGate !== null &&
-    pauseGate.elapsed &&
-    pauseGate.generation === generation &&
-    pauseGate.layerId === layer.id &&
-    isCurrentTargetLayer(layer)
-  ) {
-    pauseGlobalVideo()
-    pauseGate = null
-  }
+  checkOverlayMediaReady(layer)
 }
 
-function isCurrentTargetLayer(layer: OverlayLayer): boolean {
-  if (!hasOverlay.value) return false
-  if (layer.generation !== generation) return false
-  return overlayLayers.value.some(
-    (candidate) =>
-      candidate.id === layer.id &&
-      candidate.generation === layer.generation,
-  )
+function onOverlayPosterReady(layer: OverlayLayer): void {
+  layer.posterReady = true
+  tryTakeOverStage(layer)
+}
+
+function onOverlayPosterError(layer: OverlayLayer): void {
+  layer.posterReady = false
+  tryTakeOverStage(layer)
 }
 
 function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
@@ -518,30 +842,55 @@ function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
     .reverse()
     .find((layer) => layer.loaded && !layer.failed)
   clearTimers()
-  pauseGate = null
+  const dropped = overlayLayers.value.filter(
+    (layer) => layer.id !== previous?.id,
+  )
+  if (dropped.length > 0) releaseOverlayLayerVideos(dropped)
   if (previous === undefined) {
     generation += 1
+    overlayOwnsStage = false
     overlayLayers.value = []
-    playGlobalVideo()
+    reconcilePlayback()
+    void nextTick(reconcilePlayback)
     return
   }
   generation += 1
   previous.generation = generation
   previous.state = 'active'
   previous.failed = false
+  previous.entered = reducedMotion.value
+  previous.mediaFadePending = false
   overlayLayers.value = [previous]
-  pauseGlobalVideo()
+  checkOverlayMediaReady(previous)
+  tryTakeOverStage(previous)
+  reconcilePlayback()
+  void nextTick(reconcilePlayback)
   const requestGeneration = generation
   schedule(() => {
     if (generation !== requestGeneration) return
+    const current = overlayLayers.value.find(
+      (layer) => layer.id === previous.id && layer.generation === requestGeneration,
+    )
+    if (current === previous && !previous.entered && !previous.failed) {
+      previous.entered = true
+      checkOverlayMediaReady(previous)
+      tryTakeOverStage(previous)
+    }
     removeLeavingOverlays()
-  }, 760)
+  }, OVERLAY_ENTER_SETTLE_MS)
 }
 
 function onOverlayError(layer: OverlayLayer): void {
   layer.failed = true
   layer.loaded = false
   warnOnce(layer.background.src)
+  const root = rootElement.value
+  const failedVideo = root?.querySelector<HTMLVideoElement>(
+    `.syn-bg-overlay[data-layer-id="${layer.id}"] video.syn-bg-media`,
+  )
+  if (failedVideo !== null && failedVideo !== undefined) {
+    releaseVideo(failedVideo)
+  }
   if (!isCurrentTargetLayer(layer)) return
   recoverFromCurrentOverlayFailure(layer)
 }
@@ -566,16 +915,15 @@ const veilOpacity = computed(() =>
     >
       <video
         v-if="globalBackground.kind === 'video'"
-        ref="globalVideo"
         class="syn-bg-media"
         :src="globalBackground.src"
-        :autoplay="!reducedMotion"
         muted
         loop
         playsinline
-        preload="metadata"
+        preload="auto"
         @loadeddata="onGlobalReady"
         @canplay="onGlobalReady"
+        @pause="onVideoPause"
         @error="onGlobalError"
       />
       <img
@@ -588,6 +936,14 @@ const veilOpacity = computed(() =>
         @load="onGlobalReady"
         @error="onGlobalError"
       />
+      <img
+        v-if="globalBackground.lqip"
+        class="syn-bg-poster"
+        :src="globalBackground.lqip"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
     </div>
 
     <div
@@ -596,22 +952,27 @@ const veilOpacity = computed(() =>
       :data-layer-id="layer.id"
       :data-layout-ready="layer.position !== undefined ? 'true' : undefined"
       class="syn-bg-layer syn-bg-overlay"
-      :class="`is-${layer.state}`"
+      :class="[
+        `is-${layer.state}`,
+        { 'is-media-ready': layer.loaded && !layer.failed },
+      ]"
     >
       <video
         v-if="layer.background.kind === 'video'"
         class="syn-bg-media"
         :src="layer.background.src"
         :style="overlayMediaStyle(layer.background, layer)"
-        :autoplay="!reducedMotion"
+        autoplay
         muted
         loop
         playsinline
         preload="metadata"
+        @pause="onVideoPause"
         @error="onOverlayError(layer)"
         @loadedmetadata="scheduleAlbumBackdropLayout"
         @loadeddata="onOverlayLoaded(layer)"
         @canplay="onOverlayLoaded(layer)"
+        @transitionend="onOverlayMediaTransitionEnd(layer, $event)"
       />
       <img
         v-else
@@ -623,6 +984,18 @@ const veilOpacity = computed(() =>
         fetchpriority="high"
         @error="onOverlayError(layer)"
         @load="onOverlayLoaded(layer)"
+        @transitionend="onOverlayMediaTransitionEnd(layer, $event)"
+      />
+      <img
+        v-if="layer.background.lqip"
+        class="syn-bg-poster"
+        :src="layer.background.lqip"
+        :style="overlayMediaStyle(layer.background, layer)"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        @load="onOverlayPosterReady(layer)"
+        @error="onOverlayPosterError(layer)"
       />
     </div>
 

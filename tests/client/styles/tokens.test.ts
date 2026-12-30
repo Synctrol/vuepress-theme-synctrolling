@@ -132,6 +132,10 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toMatch(/\.syn-home-about\s*\{[^}]*max-width: var\(--syn-content-width\);/)
     expect(shell).toMatch(/\.syn-home-news-foot\s*\{[^}]*max-width: var\(--syn-content-width\);/)
 
+    expect(shell).toContain('.syn-app.is-initial-album')
+    expect(shell).toMatch(/\.syn-page-enter-active,\s*\n\.syn-page-leave-active\s*\{[^}]*transition: opacity 0\.2s ease;/)
+    expect(shell).toMatch(/\.syn-page-enter-from,\s*\n\.syn-page-leave-to\s*\{[^}]*opacity: 0;/)
+    expect(shell).toMatch(/\.syn-home-tile\.is-all \.syn-cover img\.syn-img\s*\{[^}]*filter:/)
     const components = readStyle('components.css')
     expect(components).toContain('.syn-button__arrow')
     expect(components).toContain('.syn-button-group')
@@ -170,6 +174,7 @@ describe('design tokens and CSS contracts', () => {
     const background = readStyle('background.css')
     expect(background).toContain('.syn-bg-veil')
     expect(background).toContain('prefers-reduced-motion: reduce')
+    expect(background).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.syn-bg-overlay \.syn-bg-poster\s*\{[^}]*transition: none;/)
     const shell = readStyle('shell.css')
     expect(shell).toContain('.syn-latest-box')
     expect(shell).toContain('.syn-home-releases')

@@ -310,6 +310,7 @@ export function makeContext(
   const data = overrides.data ?? computed(() => makeHomeData(theme))
   const locale = overrides.locale ?? ref('zh')
   const drawerOpen = ref(false)
+  const albumHero = ref<HTMLElement | null>(null)
   const messages = computed(
     () =>
       theme.locales[locale.value]?.messages ??
@@ -337,6 +338,10 @@ export function makeContext(
     isNotFound: computed(() => data.value === undefined),
     base: computed(() => '/'),
     routePath: computed(() => data.value?.routePath ?? '/'),
+    albumHero,
+    setAlbumHero: (element) => {
+      albumHero.value = element
+    },
     drawerOpen,
     setDrawerOpen: (open) => {
       drawerOpen.value = open

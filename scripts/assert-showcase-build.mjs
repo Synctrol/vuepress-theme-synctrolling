@@ -91,6 +91,7 @@ assert.doesNotMatch(clientJs, /markdown-it|linkify-it/)
 assert.doesNotMatch(clientJs, /reference_definition/)
 
 const album = readFileSync(resolve(dist, 'releases/masterpiece/index.html'), 'utf8')
+assert.match(album, /class="syn-app is-initial-album"/)
 assert.match(album, /data-testid="release-detail-root"/)
 assert.match(album, /data-testid="album-tracklist"/)
 assert.match(album, /data-testid="album-credit"/)
