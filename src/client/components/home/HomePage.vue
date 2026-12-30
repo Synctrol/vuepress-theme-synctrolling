@@ -60,6 +60,7 @@ const textBrandStyle = computed(() => {
             <SynImage
               v-if="view.latestRelease.artwork"
               :src="view.latestRelease.artwork"
+              :lqip="view.latestRelease.artworkLqip"
               :alt="view.latestRelease.title"
               loading="eager"
               fetchpriority="high"
@@ -107,6 +108,7 @@ const textBrandStyle = computed(() => {
             <SynImage
               v-if="tile.artwork"
               :src="tile.artwork"
+              :lqip="tile.artworkLqip"
               :alt="tile.title"
               loading="lazy"
               fetchpriority="low"

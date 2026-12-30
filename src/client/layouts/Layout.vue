@@ -108,6 +108,9 @@ const activePalette = computed(() => data.value?.palette ?? theme.palette)
 const fallbackBackground = computed<PageBackground>(() => ({
   src: theme.background.src,
   kind: detectMediaKind(theme.background.src) ?? 'image',
+  ...(theme.background.lqip === undefined
+    ? {}
+    : { lqip: theme.background.lqip }),
   ...(theme.background.credits === undefined
     ? {}
     : { credits: theme.background.credits }),

@@ -12,6 +12,12 @@ import type { Palette4 } from './palette.js'
 import { lookupAssetPublicPath, parseAssetReference } from './asset-ref.js'
 import { joinPublicPath } from './route-path.js'
 import type { LocaleKey, Multilanguage } from './types.js'
+import { lookupLqip, type LqipManifest } from './lqip.js'
+
+export interface ClientMediaBackgroundConfig extends MediaBackgroundConfig {
+  /** Build-time LQIP for the fallback background (e.g. 404 pages). */
+  lqip?: string
+}
 
 export interface ClientSynctrolThemeOptions {
   siteUrl: string
@@ -21,7 +27,7 @@ export interface ClientSynctrolThemeOptions {
   showLatestRelease: boolean
   palette: Palette4
   brand: BrandOptions
-  background: MediaBackgroundConfig
+  background: ClientMediaBackgroundConfig
   navigation: NavigationOptions
   socialLinks: SocialLinksOptions
   release: ReleaseOptions
@@ -112,9 +118,13 @@ function copyNews(news: NewsOptions): NewsOptions {
 function copyBackground(
   background: MediaBackgroundConfig,
   resolveGlobalAssetRef: ResolveGlobalAssetRef,
-): MediaBackgroundConfig {
+  lqipManifest?: LqipManifest,
+): ClientMediaBackgroundConfig {
+  const src = resolveGlobalAssetRef(background.src)
+  const lqip = lookupLqip(lqipManifest, src)
   return {
-    src: resolveGlobalAssetRef(background.src),
+    src,
+    ...(lqip === undefined ? {} : { lqip }),
     ...(background.credits === undefined
       ? {}
       : { credits: copyMultilanguage(background.credits) }),
@@ -181,6 +191,7 @@ export function toClientThemeOptions(
   resolved: ResolvedSynctrolThemeOptions,
   globalPublicPaths: Record<string, string> = {},
   base = '/',
+  lqipManifest?: LqipManifest,
 ): ClientSynctrolThemeOptions {
   const resolveGlobalAssetRef: ResolveGlobalAssetRef = (ref) => {
     const mapped = lookupAssetPublicPath(globalPublicPaths, ref)
@@ -213,7 +224,11 @@ export function toClientThemeOptions(
       mobileLogo: resolveGlobalAssetRef(resolved.brand.mobileLogo),
       textBrand: resolveGlobalAssetRef(resolved.brand.textBrand),
     },
-    background: copyBackground(resolved.background, resolveGlobalAssetRef),
+    background: copyBackground(
+      resolved.background,
+      resolveGlobalAssetRef,
+      lqipManifest,
+    ),
     navigation: copyNavigation(resolved.navigation),
     socialLinks: copySocialLinks(resolved.socialLinks, resolveGlobalAssetRef),
     release: copyRelease(resolved.release, resolveGlobalAssetRef),

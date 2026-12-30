@@ -728,8 +728,8 @@
   transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.syn-home-tile:hover .syn-cover img,
-.syn-grid-tile:hover .syn-cover img {
+.syn-home-tile:hover .syn-cover img.syn-img,
+.syn-grid-tile:hover .syn-cover img.syn-img {
   transform: scale(1.06);
 }
 
@@ -778,7 +778,7 @@
   letter-spacing: 0.07em;
 }
 
-.syn-home-tile.is-all .syn-cover img {
+.syn-home-tile.is-all .syn-cover img.syn-img {
   filter: saturate(0.75) brightness(0.62);
 }
 

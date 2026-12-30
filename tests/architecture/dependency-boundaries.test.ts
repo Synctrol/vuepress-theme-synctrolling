@@ -10,6 +10,7 @@ const FORBIDDEN_PACKAGES = new Set([
   'markdown-it-container',
   'yaml',
   'linkify-it',
+  'sharp',
 ])
 const NODE_BUILTINS = /^(?:node:)?(?:fs|path|os|url|crypto|http|https|stream|zlib|util|events|child_process|worker_threads)(?:\/|$)/
 

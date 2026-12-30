@@ -206,7 +206,7 @@ describe('resolveThemeOptions', () => {
       resolveRuntimeOptions({ ...base, background: './backgrounds/host' }),
     ).toThrow(/options\.background/)
 
-    for (const src of ['bg.mp4', 'bg.webm', 'bg.gif', 'bg.png', 'bg.jpg', 'bg.webp', 'bg.avif']) {
+    for (const src of ['bg.mp4', 'bg.webm', 'bg.gif', 'bg.apng', 'bg.png', 'bg.jpg', 'bg.webp', 'bg.avif']) {
       expect(
         resolveThemeOptions({ ...base, background: { src } }).background.src,
       ).toBe(src)

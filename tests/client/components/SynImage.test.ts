@@ -58,6 +58,33 @@ describe('SynImage', () => {
     expect(image.classes()).toContain('is-failed')
   })
 
+  it('renders an LQIP placeholder and fades the high-resolution image in', async () => {
+    const wrapper = mount(SynImage, {
+      props: {
+        src: '/cover.webp',
+        lqip: 'data:image/webp;base64,AAAA',
+        alt: 'Cover',
+      },
+    })
+    expect(wrapper.classes()).toContain('syn-image')
+    const images = wrapper.findAll('img')
+    expect(images).toHaveLength(2)
+    expect(images[0].classes()).toContain('syn-image__lqip')
+    expect(images[0].attributes('src')).toBe('data:image/webp;base64,AAAA')
+    expect(images[0].attributes('aria-hidden')).toBe('true')
+    expect(images[1].attributes('src')).toBe('/cover.webp')
+    expect(images[1].attributes('alt')).toBe('Cover')
+    expect(images[1].classes()).toContain('syn-img')
+
+    await images[1].trigger('load')
+    expect(wrapper.classes()).toContain('is-loaded')
+    expect(images[1].classes()).toContain('is-loaded')
+
+    await images[1].trigger('error')
+    expect(wrapper.classes()).toContain('is-failed')
+    expect(images[0].exists()).toBe(true)
+  })
+
   it('marks an already cached image as loaded on mount', async () => {
     Object.defineProperty(HTMLImageElement.prototype, 'complete', {
       configurable: true,

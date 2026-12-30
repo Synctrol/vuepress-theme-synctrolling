@@ -15,6 +15,8 @@ import { resolveThemeOptions } from '../shared/options.js'
 import type { CompiledPage } from '../shared/route-types.js'
 import type { RouteContentPackage } from '../shared/types.js'
 import { compileAssets } from './assets/compile-assets.js'
+import { generateLqipManifest } from './assets/lqip.js'
+import type { LqipManifest } from '../shared/lqip.js'
 import { createDevAssetPlugin } from './assets/dev-assets.js'
 import {
   inspectLegacyPublicMirror,
@@ -73,6 +75,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
   const clientOptions = toClientThemeOptions(resolved)
   let built: BuiltSite | undefined
   let assetManifest: AssetManifest | undefined
+  let lqipManifest: LqipManifest | undefined
   let legacyMirror: LegacyPublicMirrorInspection | undefined
   let seoAndFeeds: EmitSeoAndFeedsResult | undefined
 
@@ -126,12 +129,18 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         base: app.options.base,
         destDir: app.dir.dest(),
       })
+      lqipManifest = await generateLqipManifest({
+        assetManifest,
+        packages: built.packages,
+        options: resolved,
+      })
       Object.assign(
         clientOptions,
         toClientThemeOptions(
           resolved,
           assetManifest.globalPublicPaths,
           app.options.base,
+          lqipManifest,
         ),
       )
       legacyMirror = inspectLegacyPublicMirror(
@@ -191,6 +200,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           packages,
           compiledPackages,
           assetManifest,
+          lqipManifest,
           options: resolved,
           definitions: built.definitions,
           ...(built.footer === undefined ? {} : { footer: built.footer }),

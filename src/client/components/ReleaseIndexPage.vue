@@ -38,6 +38,7 @@ const view = computed(() => {
           <SynImage
             v-if="tile.artwork"
             :src="tile.artwork"
+            :lqip="tile.artworkLqip"
             :alt="tile.title"
             loading="lazy"
             fetchpriority="low"

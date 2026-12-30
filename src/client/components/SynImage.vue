@@ -4,6 +4,7 @@ import { nextTick, onMounted, ref, watch } from 'vue'
 const props = withDefaults(
   defineProps<{
     src: string
+    lqip?: string
     alt?: string
     loading?: 'eager' | 'lazy'
     fetchpriority?: 'high' | 'low' | 'auto'
@@ -65,7 +66,39 @@ watch(
 </script>
 
 <template>
+  <span
+    v-if="lqip"
+    class="syn-image"
+    :class="{ 'is-loaded': loaded, 'is-failed': failed }"
+  >
+    <img
+      class="syn-image__lqip"
+      :src="lqip"
+      alt=""
+      aria-hidden="true"
+      decoding="async"
+    />
+    <img
+      ref="image"
+      :src="src"
+      :alt="alt"
+      :loading="loading"
+      :decoding="decoding"
+      :fetchpriority="fetchpriority"
+      :width="width"
+      :height="height"
+      class="syn-img"
+      :class="{
+        'is-pending': hydrated && !loaded && !failed,
+        'is-loaded': loaded,
+        'is-failed': failed,
+      }"
+      @load="onLoad"
+      @error="onError"
+    />
+  </span>
   <img
+    v-else
     ref="image"
     :src="src"
     :alt="alt"

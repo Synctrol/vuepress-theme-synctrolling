@@ -113,7 +113,7 @@ ${palette}
   })
 
   it('accepts video, GIF and image backdrops', () => {
-    for (const backdrop of ['a.mp4', 'a.webm', 'a.gif', 'a.png', 'a.jpg', 'a.webp', 'a.avif']) {
+    for (const backdrop of ['a.mp4', 'a.webm', 'a.gif', 'a.apng', 'a.png', 'a.jpg', 'a.webp', 'a.avif']) {
       const fixture = writeManifest(`type: release\ndate: 2026-01-01\nbackdrop: ./assets/${backdrop}\n${palette}`)
       const parsed = parseContentManifest(fixture.path, fixture.dir)
       expect(parsed.type).toBe('release')

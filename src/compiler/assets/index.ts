@@ -26,3 +26,8 @@ export {
 export { AssetRegistry } from './registry.js'
 export { toAssetPackageSource } from './to-asset-package-source.js'
 export { compileAssets } from './compile-assets.js'
+export {
+  collectLqipTargets,
+  generateLqipManifest,
+  type GenerateLqipInput,
+} from './lqip.js'

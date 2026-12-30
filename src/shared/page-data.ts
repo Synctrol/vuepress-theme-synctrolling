@@ -33,6 +33,8 @@ export interface MediaRef {
 }
 
 export interface PageBackground extends MediaRef {
+  /** Inline low-quality placeholder generated at build time. */
+  lqip?: string
   credits?: Multilanguage
   /** Album backdrop focal point; present on album overlays. */
   backdropCenter?: BackdropCenter
@@ -49,6 +51,7 @@ export interface ReleaseTileView {
   title: string
   href: string
   artwork?: string
+  artworkLqip?: string
   isDraft: boolean
   showDraftBadge: boolean
   isAllReleasesEntry?: boolean
@@ -60,6 +63,7 @@ export interface LatestReleaseView {
   date: string
   hint?: string
   artwork?: string
+  artworkLqip?: string
 }
 
 export interface NewsTagView {
@@ -153,6 +157,7 @@ export interface ReleaseDetailView {
   logo?: string
   logoEffect?: LogoEffect
   artwork?: string
+  artworkLqip?: string
   cover?: string
   backdrop?: MediaRef
   book?: AlbumBookView | GiftBookView
@@ -231,6 +236,7 @@ export interface AlbumPageData {
   date: string
   palette: Palette4
   artwork?: string
+  artworkLqip?: string
   cover?: string
   backdrop?: MediaRef
   logo?: string

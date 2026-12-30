@@ -4,6 +4,7 @@ import { extname, join } from 'node:path'
 import type { AssetManifest } from '../../shared/asset-types.js'
 
 const MIME_TYPES: Record<string, string> = {
+  '.apng': 'image/apng',
   '.avif': 'image/avif',
   '.gif': 'image/gif',
   '.jpeg': 'image/jpeg',

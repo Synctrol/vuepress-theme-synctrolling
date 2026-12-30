@@ -242,7 +242,7 @@ function validateBackground(
   assertNonEmptyString(value.src, 'options.background.src')
   if (detectMediaKind(value.src) === null) {
     throw new Error(
-      'Invalid options.background.src: expected a video (.mp4/.webm), GIF, or image path',
+      'Invalid options.background.src: expected a video (.mp4/.webm), GIF/APNG, or image path',
     )
   }
   if (value.credits !== undefined) {

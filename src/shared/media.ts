@@ -1,7 +1,15 @@
 export type MediaKind = 'video' | 'gif' | 'image'
 
 const VIDEO_EXTENSIONS = new Set(['mp4', 'webm'])
-const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'avif', 'svg'])
+const IMAGE_EXTENSIONS = new Set([
+  'png',
+  'apng',
+  'jpg',
+  'jpeg',
+  'webp',
+  'avif',
+  'svg',
+])
 
 function extensionOf(src: string): string | null {
   const withoutQuery = src.split(/[?#]/, 1)[0] ?? ''

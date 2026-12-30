@@ -1,4 +1,5 @@
 import type { AssetManifest } from '../../shared/asset-types.js'
+import { lookupLqip, type LqipManifest } from '../../shared/lqip.js'
 import type { HeadTag } from '../../shared/seo/types.js'
 import { resolveCollectionCopyForLocale } from '../../shared/collection-copy.js'
 import { copyBackdropCenter, DEFAULT_BACKDROP_CENTER } from '../../shared/backdrop.js'
@@ -65,6 +66,7 @@ export interface BuildPageDataInput {
   packages: readonly RouteContentPackage[]
   compiledPackages: readonly CompiledContentPackage[]
   assetManifest: AssetManifest
+  lqipManifest?: LqipManifest
   options: ResolvedSynctrolThemeOptions
   definitions: ContentDefinitions
   footer?: FooterContent
@@ -76,6 +78,7 @@ interface ReleaseEntry {
   page: CompiledPage
   book?: Book
   artwork?: string
+  artworkLqip?: string
 }
 
 interface NewsEntry {
@@ -131,14 +134,17 @@ function resolveContentRef(
 
 interface ResolvedReleaseAssets {
   artwork?: string
+  artworkLqip?: string
   cover?: string
   logo?: string
   backdrop?: MediaRef
+  backdropLqip?: string
 }
 
 function resolveReleaseAssets(
   manifest: AssetManifest,
   pkg: RouteContentPackage,
+  lqipManifest?: LqipManifest,
 ): ResolvedReleaseAssets {
   const artwork = resolveContentRef(manifest, pkg.identity, pkg.artwork)
   const cover = resolveContentRef(manifest, pkg.identity, pkg.cover)
@@ -150,11 +156,15 @@ function resolveReleaseAssets(
     const kind = detectMediaKind(backdropRef) ?? detectMediaKind(backdropPublic)
     if (kind !== null) backdrop = { src: backdropPublic, kind }
   }
+  const artworkLqip = lookupLqip(lqipManifest, artwork)
+  const backdropLqip = lookupLqip(lqipManifest, backdrop?.src)
   return {
     ...(artwork === undefined ? {} : { artwork }),
+    ...(artworkLqip === undefined ? {} : { artworkLqip }),
     ...(cover === undefined ? {} : { cover }),
     ...(logo === undefined ? {} : { logo }),
     ...(backdrop === undefined ? {} : { backdrop }),
+    ...(backdropLqip === undefined ? {} : { backdropLqip }),
   }
 }
 
@@ -222,6 +232,7 @@ export function buildPageDataForPage(
     packages,
     compiledPackages,
     assetManifest,
+    lqipManifest,
     options,
     definitions,
     footer,
@@ -266,11 +277,13 @@ export function buildPageDataForPage(
         const artwork =
           resolveContentRef(assetManifest, candidate.identity, candidate.artwork) ??
           releaseArtworkPlaceholder
+        const artworkLqip = lookupLqip(lqipManifest, artwork)
         return {
           pkg: candidate,
           page: pageByIdentity.get(`release:${candidate.slug}`)!,
           ...(entryBook === undefined ? {} : { book: entryBook }),
           ...(artwork === undefined ? {} : { artwork }),
+          ...(artworkLqip === undefined ? {} : { artworkLqip }),
         }
       }),
   )
@@ -362,6 +375,9 @@ export function buildPageDataForPage(
       title: releaseTitle(entry, locale),
       href: entry.page.url.publicPath,
       ...(entry.artwork === undefined ? {} : { artwork: entry.artwork }),
+      ...(entry.artworkLqip === undefined
+        ? {}
+        : { artworkLqip: entry.artworkLqip }),
       isDraft: pageVariant.isDraft,
       showDraftBadge: Boolean(options.showDrafts && pageVariant.isDraft),
     }
@@ -426,9 +442,11 @@ export function buildPageDataForPage(
     options.background.src
   const globalBackgroundKind =
     detectMediaKind(options.background.src) ?? 'image'
+  const globalBackgroundLqip = lookupLqip(lqipManifest, globalBackgroundSrc)
   const globalBackground: SynctrolPageData['globalBackground'] = {
     src: globalBackgroundSrc,
     kind: globalBackgroundKind,
+    ...(globalBackgroundLqip === undefined ? {} : { lqip: globalBackgroundLqip }),
     ...(options.background.credits === undefined
       ? {}
       : { credits: options.background.credits }),
@@ -449,7 +467,7 @@ export function buildPageDataForPage(
   let albumData: AlbumPageData | undefined
   const releaseAssets =
     pkg !== undefined && compiled.contentType === 'release'
-      ? resolveReleaseAssets(assetManifest, pkg)
+      ? resolveReleaseAssets(assetManifest, pkg, lqipManifest)
       : undefined
 
   if (pkg !== undefined && releaseAssets !== undefined && compiled.contentType === 'release') {
@@ -459,6 +477,9 @@ export function buildPageDataForPage(
       effectiveBackground = {
         src: releaseAssets.backdrop.src,
         kind: releaseAssets.backdrop.kind,
+        ...(releaseAssets.backdropLqip === undefined
+          ? {}
+          : { lqip: releaseAssets.backdropLqip }),
         backdropCenter: copyBackdropCenter(
           pkg.backdropCenter ?? DEFAULT_BACKDROP_CENTER,
         ),
@@ -471,6 +492,9 @@ export function buildPageDataForPage(
       ...(releaseAssets.artwork === undefined
         ? {}
         : { artwork: releaseAssets.artwork }),
+      ...(releaseAssets.artworkLqip === undefined
+        ? {}
+        : { artworkLqip: releaseAssets.artworkLqip }),
       ...(releaseAssets.cover === undefined
         ? {}
         : { cover: releaseAssets.cover }),
@@ -508,6 +532,9 @@ export function buildPageDataForPage(
           ...(latestEntry.artwork === undefined
             ? {}
             : { artwork: latestEntry.artwork }),
+          ...(latestEntry.artworkLqip === undefined
+            ? {}
+            : { artworkLqip: latestEntry.artworkLqip }),
         }
       }
 
@@ -528,6 +555,9 @@ export function buildPageDataForPage(
           ...(source.artwork === undefined
             ? {}
             : { artwork: source.artwork }),
+          ...(source.artworkLqip === undefined
+            ? {}
+            : { artworkLqip: source.artworkLqip }),
           isDraft: false,
           showDraftBadge: false,
           isAllReleasesEntry: true,
@@ -676,6 +706,9 @@ export function buildPageDataForPage(
           ? {}
           : { logoEffect: pkgEntry.logoEffect }),
         ...(assets.artwork === undefined ? {} : { artwork: assets.artwork }),
+        ...(assets.artworkLqip === undefined
+          ? {}
+          : { artworkLqip: assets.artworkLqip }),
         ...(assets.cover === undefined ? {} : { cover: assets.cover }),
         ...(assets.backdrop === undefined
           ? {}

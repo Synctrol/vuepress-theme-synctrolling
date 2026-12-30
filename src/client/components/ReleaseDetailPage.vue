@@ -124,6 +124,7 @@ watch(
         <div v-if="view.artwork" class="syn-album-cover">
           <SynImage
             :src="view.artwork"
+            :lqip="view.artworkLqip"
             :alt="view.displayTitle"
             loading="eager"
             fetchpriority="high"

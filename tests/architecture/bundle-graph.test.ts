@@ -11,6 +11,7 @@ const FORBIDDEN_MODULE_PATTERNS = [
   /node_modules[\\/]yaml/,
   /node_modules[\\/]uc\.micro/,
   /node_modules[\\/]mdurl/,
+  /node_modules[\\/]sharp/,
   /src[\\/]compiler[\\/]/,
   /src[\\/]platforms[\\/]/,
   /^(?:node:)?(?:fs|path|os|url|crypto|http|https|stream|zlib|util|events|child_process)(?:\/|$)/,

@@ -16,7 +16,7 @@ export interface RenderLinkResolveContext {
 }
 
 const DOWNLOAD_EXTENSION_RE =
-  /\.(?:pdf|zip|rar|7z|tar|gz|png|jpe?g|webp|gif|svg|mp3|wav|ogg|mp4|webm|xml|json|csv|txt|epub)$/i
+  /\.(?:pdf|zip|rar|7z|tar|gz|png|apng|jpe?g|webp|gif|svg|mp3|wav|ogg|mp4|webm|xml|json|csv|txt|epub)$/i
 
 function isExternalLike(value: string): boolean {
   return /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value)

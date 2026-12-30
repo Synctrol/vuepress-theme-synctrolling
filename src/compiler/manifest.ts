@@ -225,7 +225,7 @@ function parseOptionalAsset(
   if (field === 'backdrop' && detectMediaKind(value) === null) {
     invalid(
       ASSET_ERROR_CODES[field],
-      'backdrop must point to a video (.mp4/.webm), GIF, or image file',
+      'backdrop must point to a video (.mp4/.webm), GIF/APNG, or image file',
       path,
     )
   }

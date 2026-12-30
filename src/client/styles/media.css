@@ -1,4 +1,49 @@
 /* Progressive media loading: fade-in images, skeleton placeholders. */
+.syn-image {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.syn-image .syn-img {
+  position: relative;
+  z-index: 1;
+}
+
+.syn-image img.syn-image__lqip {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(18px);
+  transform: scale(1.08);
+  opacity: 1;
+  transition: opacity 0.32s ease;
+  pointer-events: none;
+}
+
+.syn-image.is-loaded img.syn-image__lqip {
+  opacity: 0;
+}
+
+.syn-cover .syn-image,
+.syn-latest-box__cover .syn-image {
+  width: 100%;
+  height: 100%;
+}
+
+.syn-album-cover .syn-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
 .syn-img {
   transition: opacity 0.32s ease;
 }
@@ -55,7 +100,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .syn-img,
-  .syn-cover img.syn-img {
+  .syn-cover img.syn-img,
+  .syn-image img.syn-image__lqip {
     transition: none;
   }
   .syn-cover:has(.syn-img.is-pending),
