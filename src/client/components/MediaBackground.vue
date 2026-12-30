@@ -5,6 +5,7 @@ import {
   backdropObjectPosition,
   computeBackdropObjectPosition,
 } from '../media/backdrop.js'
+import { whenImageDecoded } from '../media/decode-image.js'
 import { computeVeilOpacity } from '../media/veil.js'
 
 interface OverlayLayer {
@@ -19,6 +20,7 @@ interface OverlayLayer {
   posterReady: boolean
   mediaShown: boolean
   mediaFadePending: boolean
+  decodePending: boolean
   /** Computed CSS object-position for the flush viewport box. */
   position?: string
 }
@@ -220,6 +222,7 @@ const overlayLayers = ref<OverlayLayer[]>(
           posterReady: false,
           mediaShown: false,
           mediaFadePending: false,
+          decodePending: false,
         },
       ]
     : [],
@@ -596,11 +599,39 @@ function onVisibilityChange(): void {
   reconcilePlayback()
 }
 
+let globalDecodeRequest = 0
+let globalDecodePending = false
+
 function onGlobalReady(): void {
   globalLoaded.value = true
   globalPending.value = false
   resetPassivePauseRetryBudgets()
   reconcilePlayback()
+}
+
+function requestGlobalImageDecode(element: HTMLImageElement): void {
+  if (globalDecodePending || globalLoaded.value) return
+  globalDecodePending = true
+  const request = ++globalDecodeRequest
+  whenImageDecoded(
+    element,
+    () => {
+      if (request !== globalDecodeRequest) return
+      globalDecodePending = false
+      onGlobalReady()
+    },
+    () => {
+      if (request !== globalDecodeRequest) return
+      globalDecodePending = false
+      onGlobalError()
+    },
+  )
+}
+
+function onGlobalImageLoad(event: Event): void {
+  const element = event.currentTarget
+  if (!(element instanceof HTMLImageElement)) return
+  requestGlobalImageDecode(element)
 }
 
 function syncHydratedGlobalMedia(): void {
@@ -610,7 +641,9 @@ function syncHydratedGlobalMedia(): void {
   if (media === null) return
   if (media.tagName === 'IMG') {
     const image = media as HTMLImageElement
-    if (image.complete && image.naturalWidth > 0) onGlobalReady()
+    if (image.complete && image.naturalWidth > 0) {
+      requestGlobalImageDecode(image)
+    }
   } else if (media.tagName === 'VIDEO') {
     const video = media as HTMLVideoElement
     if (video.readyState >= 2) onGlobalReady()
@@ -642,7 +675,7 @@ function syncHydratedOverlayMedia(): void {
       if (media.tagName === 'IMG') {
         const image = media as HTMLImageElement
         if (image.complete) {
-          if (image.naturalWidth > 0) onOverlayLoaded(layer)
+          if (image.naturalWidth > 0) requestOverlayImageDecode(layer, image)
           else onOverlayError(layer)
         }
       } else if (media.tagName === 'VIDEO') {
@@ -724,6 +757,8 @@ onBeforeUnmount(() => {
       releaseVideo(video)
     }
   }
+  globalDecodeRequest += 1
+  globalDecodePending = false
   if (
     layoutFrame !== undefined &&
     typeof window !== 'undefined' &&
@@ -853,6 +888,7 @@ watch(
       posterReady: false,
       mediaShown: false,
       mediaFadePending: false,
+      decodePending: false,
     }
     if (reducedMotion.value) {
       releaseOverlayLayerVideos(previous)
@@ -906,10 +942,42 @@ function onGlobalError(): void {
 function onOverlayLoaded(layer: OverlayLayer): void {
   layer.loaded = true
   layer.failed = false
+  layer.decodePending = false
   resetPassivePauseRetryBudgets()
   reconcilePlayback()
   scheduleAlbumBackdropLayout()
   checkOverlayMediaReady(layer)
+}
+
+function isOverlayTracked(layer: OverlayLayer): boolean {
+  return overlayLayers.value.some((candidate) => candidate.id === layer.id)
+}
+
+function requestOverlayImageDecode(
+  layer: OverlayLayer,
+  element: HTMLImageElement,
+): void {
+  if (layer.loaded || layer.failed || layer.decodePending) return
+  layer.decodePending = true
+  whenImageDecoded(
+    element,
+    () => {
+      layer.decodePending = false
+      if (!isOverlayTracked(layer)) return
+      onOverlayLoaded(layer)
+    },
+    () => {
+      layer.decodePending = false
+      if (!isOverlayTracked(layer)) return
+      onOverlayError(layer)
+    },
+  )
+}
+
+function onOverlayImageLoad(layer: OverlayLayer, event: Event): void {
+  const element = event.currentTarget
+  if (!(element instanceof HTMLImageElement)) return
+  requestOverlayImageDecode(layer, element)
 }
 
 function onOverlayPosterReady(layer: OverlayLayer): void {
@@ -972,6 +1040,7 @@ function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
 function onOverlayError(layer: OverlayLayer): void {
   layer.failed = true
   layer.loaded = false
+  layer.decodePending = false
   warnOnce(layer.background.src)
   const root = rootElement.value
   const failedVideo = root?.querySelector<HTMLVideoElement>(
@@ -1022,7 +1091,7 @@ const veilOpacity = computed(() =>
         alt=""
         decoding="async"
         :fetchpriority="hasOverlay ? 'low' : 'high'"
-        @load="onGlobalReady"
+        @load="onGlobalImageLoad"
         @error="onGlobalError"
       />
       <img
@@ -1071,7 +1140,7 @@ const veilOpacity = computed(() =>
         decoding="async"
         fetchpriority="high"
         @error="onOverlayError(layer)"
-        @load="onOverlayLoaded(layer)"
+        @load="onOverlayImageLoad(layer, $event)"
         @transitionend="onOverlayMediaTransitionEnd(layer, $event)"
       />
       <img

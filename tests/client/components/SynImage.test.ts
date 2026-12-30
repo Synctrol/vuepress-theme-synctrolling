@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import SynImage from '../../../src/client/components/SynImage.vue'
 
 const completeDescriptor = Object.getOwnPropertyDescriptor(
@@ -29,7 +31,7 @@ function restoreImageDescriptors(): void {
 }
 
 describe('SynImage', () => {
-  it('forwards loading hints and fades in once loaded', async () => {
+  it('forwards native loading hints and fades in once loaded', async () => {
     const wrapper = mount(SynImage, {
       props: {
         src: '/cover.webp',
@@ -51,6 +53,7 @@ describe('SynImage', () => {
     expect(image.classes()).toContain('syn-img')
 
     await image.trigger('load')
+    await flushPromises()
     expect(image.classes()).toContain('is-loaded')
     expect(image.classes()).not.toContain('is-pending')
 
@@ -77,6 +80,7 @@ describe('SynImage', () => {
     expect(images[1].classes()).toContain('syn-img')
 
     await images[1].trigger('load')
+    await flushPromises()
     expect(wrapper.classes()).toContain('is-loaded')
     expect(images[1].classes()).toContain('is-loaded')
 
@@ -99,6 +103,7 @@ describe('SynImage', () => {
         props: { src: '/cached.webp', alt: 'Cached' },
       })
       await wrapper.vm.$nextTick()
+      await flushPromises()
       const image = wrapper.find('img')
       expect(image.classes()).toContain('is-loaded')
       expect(image.classes()).not.toContain('is-pending')
@@ -106,5 +111,83 @@ describe('SynImage', () => {
     } finally {
       restoreImageDescriptors()
     }
+  })
+
+
+  it('waits for image decode before fading in cover thumbnails', async () => {
+    let resolveDecode!: () => void
+    const decode = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDecode = resolve
+        }),
+    )
+    const wrapper = mount(SynImage, {
+      props: {
+        src: '/assets/cover.thumb.webp',
+        alt: 'Cover thumbnail',
+        loading: 'lazy',
+      },
+    })
+    const image = wrapper.find('img')
+    Object.defineProperty(image.element, 'decode', {
+      configurable: true,
+      value: decode,
+    })
+    await wrapper.vm.$nextTick()
+    expect(image.classes()).toContain('is-pending')
+
+    await image.trigger('load')
+    expect(decode).toHaveBeenCalledTimes(1)
+    expect(image.classes()).toContain('is-pending')
+    expect(image.classes()).not.toContain('is-loaded')
+
+    resolveDecode()
+    await flushPromises()
+    expect(image.classes()).toContain('is-loaded')
+    expect(image.classes()).not.toContain('is-pending')
+    wrapper.unmount()
+  })
+
+  it('keeps the image hidden when decode fails', async () => {
+    const decode = vi.fn(() => Promise.reject(new Error('decode failed')))
+    const wrapper = mount(SynImage, {
+      props: {
+        src: '/cover.webp',
+        lqip: 'data:image/webp;base64,AAAA',
+        alt: 'Cover',
+      },
+    })
+    const images = wrapper.findAll('img')
+    const main = images[1]!
+    Object.defineProperty(main.element, 'decode', {
+      configurable: true,
+      value: decode,
+    })
+
+    await main.trigger('load')
+    await flushPromises()
+    expect(main.classes()).toContain('is-failed')
+    expect(main.classes()).not.toContain('is-loaded')
+    expect(wrapper.find('.syn-image__lqip').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('renders a real src and native lazy attributes during SSR', async () => {
+    const app = createSSRApp({
+      render: () =>
+        h(SynImage, {
+          src: '/lazy.webp',
+          lqip: 'data:image/webp;base64,AAAA',
+          alt: 'Lazy cover',
+          loading: 'lazy',
+          fetchpriority: 'low',
+        }),
+    })
+    const html = await renderToString(app)
+    expect(html).toContain('src="/lazy.webp"')
+    expect(html).toMatch(/<img[^>]*src="\/lazy\.webp"[^>]*loading="lazy"/)
+    expect(html).toMatch(/<img[^>]*fetchpriority="low"/)
+    expect(html).toMatch(/<img[^>]*decoding="async"/)
   })
 })

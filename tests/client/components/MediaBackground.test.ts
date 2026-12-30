@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import MediaBackground from '../../../src/client/components/MediaBackground.vue'
 
 function dispatchTransitionEnd(element: Element, propertyName: string): void {
@@ -924,8 +924,10 @@ describe('MediaBackground', () => {
       wrapper.find('.syn-bg-overlay .syn-bg-poster').attributes('src'),
     ).toBe(lqip)
     await wrapper.find('.syn-bg-global img.syn-bg-media').trigger('load')
+    await flushPromises()
     expect(wrapper.find('.syn-bg-global').classes()).toContain('is-media-ready')
     await wrapper.find('.syn-bg-overlay img.syn-bg-media').trigger('load')
+    await flushPromises()
     expect(wrapper.find('.syn-bg-overlay').classes()).toContain('is-media-ready')
     wrapper.unmount()
   })
@@ -942,10 +944,78 @@ describe('MediaBackground', () => {
     const layer = wrapper.find('.syn-bg-global')
     expect(layer.classes()).toContain('is-media-pending')
     await wrapper.find('.syn-bg-global img').trigger('load')
+    await flushPromises()
     await nextTick()
     expect(layer.classes()).not.toContain('is-media-pending')
     expect(layer.classes()).toContain('is-media-ready')
     wrapper.unmount()
+  })
+
+  it('waits for backdrop image decode before fading in', async () => {
+    const pending: Array<() => void> = []
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            pending.push(resolve)
+          }),
+      )
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/backdrop.webp', kind: 'image' },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          scrollVeil: false,
+        },
+      })
+      const overlay = wrapper.find('.syn-bg-overlay')
+      const overlayImage = wrapper.find('.syn-bg-overlay img.syn-bg-media')
+      await overlayImage.trigger('load')
+      expect(decode).toHaveBeenCalledTimes(1)
+      expect(overlay.classes()).not.toContain('is-media-ready')
+
+      pending.shift()?.()
+      await flushPromises()
+      expect(overlay.classes()).toContain('is-media-ready')
+      wrapper.unmount()
+    } finally {
+      decode.mockRestore()
+    }
+  })
+
+  it('waits for global background decode before fading in', async () => {
+    const pending: Array<() => void> = []
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            pending.push(resolve)
+          }),
+      )
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.webp', kind: 'image' },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          scrollVeil: false,
+        },
+      })
+      const globalLayer = wrapper.find('.syn-bg-global')
+      await wrapper.find('.syn-bg-global img.syn-bg-media').trigger('load')
+      expect(decode).toHaveBeenCalledTimes(1)
+      expect(globalLayer.classes()).toContain('is-media-pending')
+      expect(globalLayer.classes()).not.toContain('is-media-ready')
+
+      pending.shift()?.()
+      await flushPromises()
+      expect(globalLayer.classes()).not.toContain('is-media-pending')
+      expect(globalLayer.classes()).toContain('is-media-ready')
+      wrapper.unmount()
+    } finally {
+      decode.mockRestore()
+    }
   })
 
   it('does not override playback ownership on tab visibility changes', async () => {
@@ -1259,6 +1329,7 @@ describe('MediaBackground', () => {
           scrollVeil: false,
         },
       })
+      await flushPromises()
       await wrapper.setProps({
         background: { src: '/b.webp', kind: 'image' },
       } as never)
