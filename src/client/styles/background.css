@@ -117,13 +117,15 @@ a {
   opacity: 1;
 }
 
-/* Global background fades in once its first frame/image is decoded. */
+/* Global background stays hidden until its first frame/image is decoded,
+   including after a decode failure that clears the pending state. */
 .syn-bg-global .syn-bg-media {
+  opacity: 0;
   transition: opacity 0.6s ease;
 }
 
-.syn-bg-global.is-media-pending .syn-bg-media {
-  opacity: 0;
+.syn-bg-global.is-media-ready .syn-bg-media {
+  opacity: 1;
 }
 
 .syn-bg-poster {

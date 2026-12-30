@@ -51,6 +51,7 @@ import type {
   RouteContentPackage,
 } from '../../shared/types.js'
 import {
+  lookupAssetImageSize,
   lookupAssetThumbnail,
   lookupContentPublicPath,
   lookupGlobalPublicPath,
@@ -869,6 +870,7 @@ export function buildPageDataForPage(
           ? undefined
           : resolveContentRef(assetManifest, pkg.identity, pkg.sharingImage)
       const newsArtworkLqip = lookupLqip(lqipManifest, item.artwork)
+      const newsArtworkSize = lookupAssetImageSize(assetManifest, item.artwork)
       const view: NewsDetailView = {
         kind: 'news-detail',
         slug: item.slug,
@@ -877,6 +879,12 @@ export function buildPageDataForPage(
         ...(item.updated === undefined ? {} : { updated: item.updated }),
         ...(item.artwork === undefined ? {} : { artwork: item.artwork }),
         ...(newsArtworkLqip === undefined ? {} : { artworkLqip: newsArtworkLqip }),
+        ...(newsArtworkSize === undefined
+          ? {}
+          : {
+              artworkWidth: newsArtworkSize.width,
+              artworkHeight: newsArtworkSize.height,
+            }),
         ...(newsSharingImage === undefined
           ? {}
           : { sharingImage: newsSharingImage }),

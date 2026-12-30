@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it } from 'vitest'
 import { compileAssets } from '../../../src/compiler/assets/compile-assets'
@@ -60,6 +61,131 @@ function writeText(path: string, content: string): void {
   writeFileSync(path, content)
 }
 
+async function writeOrientedJpeg(path: string): Promise<void> {
+  mkdirSync(dirname(path), { recursive: true })
+  await sharp({
+    create: {
+      width: 2000,
+      height: 1000,
+      channels: 3,
+      background: { r: 200, g: 80, b: 40 },
+    },
+  })
+    .jpeg({ quality: 90 })
+    .withMetadata({ orientation: 6 })
+    .toFile(path)
+}
+
+async function writeAnimatedWebp(
+  path: string,
+  width: number,
+  height: number,
+): Promise<void> {
+  mkdirSync(dirname(path), { recursive: true })
+  const frames = 2
+  const raw = Buffer.alloc(width * height * frames * 4)
+  for (let y = 0; y < height * frames; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 4
+      const second = y >= height
+      raw[index] = second ? 20 : 220
+      raw[index + 1] = 90
+      raw[index + 2] = second ? 210 : 30
+      raw[index + 3] = 255
+    }
+  }
+  const webp = await sharp(raw, {
+    raw: {
+      width,
+      height: height * frames,
+      channels: 4,
+      pageHeight: height,
+    },
+    animated: true,
+  })
+    .webp({ loop: 0, delay: [100, 100] })
+    .toBuffer()
+  writeFileSync(path, webp)
+}
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let n = 0; n < 256; n += 1) {
+    let value = n
+    for (let k = 0; k < 8; k += 1) {
+      value = (value & 1) !== 0 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
+    }
+    table[n] = value >>> 0
+  }
+  return table
+})()
+
+function crc32(bytes: Buffer): number {
+  let crc = 0xffffffff
+  for (const byte of bytes) {
+    crc = CRC_TABLE[(crc ^ byte) & 0xff]! ^ (crc >>> 8)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  const typeBytes = Buffer.from(type, 'ascii')
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])))
+  return Buffer.concat([length, typeBytes, data, crc])
+}
+
+function writeAnimatedPng(path: string, width: number, height: number): void {
+  mkdirSync(dirname(path), { recursive: true })
+  const rowLength = 1 + width * 4
+  const frame = Buffer.alloc(rowLength * height)
+  for (let y = 0; y < height; y += 1) {
+    const row = y * rowLength
+    frame[row] = 0
+    for (let x = 0; x < width; x += 1) {
+      const index = row + 1 + x * 4
+      frame[index] = 30
+      frame[index + 1] = 120
+      frame[index + 2] = 220
+      frame[index + 3] = 255
+    }
+  }
+  const compressed = deflateSync(frame)
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  const frameControl = (sequence: number) => {
+    const control = Buffer.alloc(26)
+    control.writeUInt32BE(sequence, 0)
+    control.writeUInt32BE(width, 4)
+    control.writeUInt32BE(height, 8)
+    control.writeUInt16BE(1, 20)
+    control.writeUInt16BE(10, 22)
+    return control
+  }
+  const actl = Buffer.alloc(8)
+  actl.writeUInt32BE(2, 0)
+  actl.writeUInt32BE(0, 4)
+  const fdat = Buffer.alloc(4 + compressed.length)
+  fdat.writeUInt32BE(2, 0)
+  compressed.copy(fdat, 4)
+  const bytes = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('acTL', actl),
+    pngChunk('fcTL', frameControl(0)),
+    pngChunk('IDAT', compressed),
+    pngChunk('fcTL', frameControl(1)),
+    pngChunk('fdAT', fdat),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+  writeFileSync(path, bytes)
+}
+
 async function createFixture(imageSizes?: ImageSizesInput) {
   const root = mkdtempSync(join(tmpdir(), 'synctrol-image-sizing-'))
   roots.push(root)
@@ -96,6 +222,12 @@ async function createFixture(imageSizes?: ImageSizesInput) {
     writeImage(join(newsDir, 'assets/artwork.png'), 2000, 1200, 'png'),
     writeImage(join(newsDir, 'assets/share.png'), 1000, 1000, 'png'),
   ])
+  const orientedDir = join(root, 'content/releases/oriented')
+  await writeOrientedJpeg(join(orientedDir, 'assets/artwork.jpg'))
+  const animatedDir = join(root, 'content/releases/animated')
+  await writeAnimatedWebp(join(animatedDir, 'assets/artwork.webp'), 1000, 600)
+  const apngDir = join(root, 'content/releases/apng-artwork')
+  writeAnimatedPng(join(apngDir, 'assets/artwork.png'), 900, 900)
   const teamDir = join(root, 'content/pages/team')
   await Promise.all([
     writeImage(join(teamDir, 'assets/avatar.png'), 300, 300, 'png'),
@@ -191,6 +323,27 @@ async function createFixture(imageSizes?: ImageSizesInput) {
       localeMarkdown: [],
     },
     {
+      packageDir: orientedDir,
+      type: 'release',
+      slug: 'oriented',
+      declaredPaths: ['./assets/artwork.jpg'],
+      localeMarkdown: [],
+    },
+    {
+      packageDir: animatedDir,
+      type: 'release',
+      slug: 'animated',
+      declaredPaths: ['./assets/artwork.webp'],
+      localeMarkdown: [],
+    },
+    {
+      packageDir: apngDir,
+      type: 'release',
+      slug: 'apng-artwork',
+      declaredPaths: ['./assets/artwork.png'],
+      localeMarkdown: [],
+    },
+    {
       packageDir: footerDir,
       type: 'footer',
       slug: null,
@@ -263,6 +416,39 @@ async function createFixture(imageSizes?: ImageSizesInput) {
           body: teamBody,
         },
       },
+    },
+    {
+      dir: orientedDir,
+      identity: 'release:oriented',
+      type: 'release',
+      slug: 'oriented',
+      date: '2026-01-04',
+      draft: false,
+      tags: [],
+      artwork: './assets/artwork.jpg',
+      locales: {},
+    },
+    {
+      dir: animatedDir,
+      identity: 'release:animated',
+      type: 'release',
+      slug: 'animated',
+      date: '2026-01-05',
+      draft: false,
+      tags: [],
+      artwork: './assets/artwork.webp',
+      locales: {},
+    },
+    {
+      dir: apngDir,
+      identity: 'release:apng-artwork',
+      type: 'release',
+      slug: 'apng-artwork',
+      date: '2026-01-06',
+      draft: false,
+      tags: [],
+      artwork: './assets/artwork.png',
+      locales: {},
     },
   ]
   const compiledPackages: CompiledContentPackage[] = [
@@ -723,6 +909,77 @@ describe('processImageAssets', () => {
       classification,
     )
     expect(configDir).toContain('.vuepress')
+  })
+
+  it('auto-orients resized images and leaves animated sources untouched', async () => {
+    const { distDir, initialManifest, processed } = await createFixture()
+    const { assetManifest } = processed
+    const bySource = (suffix: string) =>
+      assetManifest.assets.find((asset) => asset.sourcePath.endsWith(suffix))!
+    const initialBySource = (suffix: string) =>
+      initialManifest.assets.find((asset) => asset.sourcePath.endsWith(suffix))!
+
+    const oriented = bySource('oriented/assets/artwork.jpg')
+    expect(oriented.image).toMatchObject({
+      role: 'releaseArtwork',
+      format: 'jpeg',
+      width: 400,
+      height: 800,
+      originalWidth: 1000,
+      originalHeight: 2000,
+      resized: true,
+    })
+    const orientedMeta = await metadata(
+      join(distDir, oriented.assetPath.replace(/^\//, '')),
+    )
+    expect(orientedMeta.width).toBe(400)
+    expect(orientedMeta.height).toBe(800)
+    expect(orientedMeta.orientation).toBeUndefined()
+    expect(oriented.thumbnail).toMatchObject({
+      format: 'jpeg',
+      width: 200,
+      height: 400,
+    })
+
+    const animated = bySource('animated/assets/artwork.webp')
+    expect(animated.image).toMatchObject({
+      role: 'releaseArtwork',
+      format: 'webp',
+      width: 1000,
+      height: 600,
+      originalWidth: 1000,
+      originalHeight: 600,
+      resized: false,
+    })
+    expect(animated.publicPath).toBe(
+      initialBySource('animated/assets/artwork.webp').publicPath,
+    )
+    expect(animated.thumbnail).toBeUndefined()
+    const animatedMeta = await metadata(
+      join(distDir, animated.assetPath.replace(/^\//, '')),
+    )
+    expect(animatedMeta.width).toBe(1000)
+    expect(animatedMeta.height).toBe(600)
+    expect(animatedMeta.pages).toBe(2)
+
+    const apng = bySource('apng-artwork/assets/artwork.png')
+    expect(apng.image).toMatchObject({
+      role: 'releaseArtwork',
+      format: 'png',
+      width: 900,
+      height: 900,
+      originalWidth: 900,
+      originalHeight: 900,
+      resized: false,
+    })
+    expect(apng.publicPath).toBe(
+      initialBySource('apng-artwork/assets/artwork.png').publicPath,
+    )
+    expect(apng.thumbnail).toBeUndefined()
+    const apngBytes = readFileSync(
+      join(distDir, apng.assetPath.replace(/^\//, '')),
+    )
+    expect(apngBytes.includes(Buffer.from('acTL', 'ascii'))).toBe(true)
   })
 
   it('uses configured image size overrides for main images and thumbnails', async () => {

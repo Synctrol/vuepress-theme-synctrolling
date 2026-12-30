@@ -201,6 +201,8 @@ export interface NewsDetailView {
   updated?: string
   artwork?: string
   artworkLqip?: string
+  artworkWidth?: number
+  artworkHeight?: number
   sharingImage?: string
   backdrop?: MediaRef
   tags: NewsTagView[]

@@ -1,6 +1,7 @@
 import {
   existsSync,
   mkdirSync,
+  readFileSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -128,13 +129,37 @@ function writeDestFile(destDir: string, assetPath: string, bytes: Buffer): void 
   writeFileSync(filePath, bytes)
 }
 
+function isAnimatedPngSource(sourcePath: string): boolean {
+  const bytes = readFileSync(sourcePath)
+  if (
+    bytes.length < 8 ||
+    bytes[0] !== 0x89 ||
+    bytes[1] !== 0x50 ||
+    bytes[2] !== 0x4e ||
+    bytes[3] !== 0x47
+  ) {
+    return false
+  }
+  let offset = 8
+  while (offset + 12 <= bytes.length) {
+    const length = bytes.readUInt32BE(offset)
+    const type = bytes.toString('ascii', offset + 4, offset + 8)
+    if (type === 'acTL') return true
+    if (type === 'IDAT' || type === 'IEND') return false
+    const next = offset + 12 + length
+    if (next <= offset || next > bytes.length) return false
+    offset = next
+  }
+  return false
+}
+
 async function encodeResizedImage(
   sourcePath: string,
   width: number,
   height: number,
   format: RasterFormat,
 ): Promise<{ data: Buffer; width: number; height: number }> {
-  let pipeline = sharp(sourcePath).resize({
+  let pipeline = sharp(sourcePath).autoOrient().resize({
     width,
     height,
     fit: 'inside',
@@ -348,19 +373,25 @@ export async function processImageAssets(
     let originalWidth: number | undefined
     let originalHeight: number | undefined
     let imageFormat: string | undefined
+    let animatedImage = false
 
     if (rasterFormat !== null) {
       try {
         const metadata = await sharp(asset.sourcePath).metadata()
         if (metadata.width !== undefined && metadata.height !== undefined) {
-          originalWidth = metadata.width
-          originalHeight = metadata.height
+          originalWidth = metadata.autoOrient.width
+          originalHeight = metadata.autoOrient.height
           imageFormat = metadata.format ?? rasterFormat
+          animatedImage =
+            (metadata.pages ?? 1) > 1 ||
+            (metadata.format === 'png' &&
+              isAnimatedPngSource(asset.sourcePath))
           let finalWidth = originalWidth
           let finalHeight = originalHeight
           let resized = false
           const rule = role === 'unmanaged' ? undefined : imageSizes[role]
           if (
+            !animatedImage &&
             rule !== undefined &&
             !fitsWithin(originalWidth, originalHeight, rule)
           ) {
@@ -446,7 +477,7 @@ export async function processImageAssets(
               height: updated.image.height,
             },
           }
-        } else {
+        } else if (!animatedImage) {
           const thumbnail = await encodeResizedImage(
             asset.sourcePath,
             thumbnailRule.width,

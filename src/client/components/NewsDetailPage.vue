@@ -12,6 +12,17 @@ const view = computed(() => {
   const current = context.variant.value?.view
   return current?.kind === 'news-detail' ? current : undefined
 })
+const artworkStyle = computed<Record<string, string> | undefined>(() => {
+  const width = view.value?.artworkWidth
+  const height = view.value?.artworkHeight
+  if (width === undefined || height === undefined || width <= 0 || height <= 0) {
+    return undefined
+  }
+  return {
+    '--syn-news-artwork-width': `min(700px, 100%, ${((700 * width) / height).toFixed(4)}px)`,
+    '--syn-news-artwork-aspect': `${width} / ${height}`,
+  }
+})
 </script>
 
 <template>
@@ -20,11 +31,17 @@ const view = computed(() => {
     class="syn-inner syn-article syn-news-detail"
     data-testid="news-detail"
   >
-    <div v-if="view.artwork" class="syn-news-artwork">
+    <div
+      v-if="view.artwork"
+      class="syn-news-artwork"
+      :style="artworkStyle"
+    >
       <SynImage
         class="syn-article__cover"
         :src="view.artwork"
         :lqip="view.artworkLqip"
+        :width="view.artworkWidth"
+        :height="view.artworkHeight"
         :alt="view.title"
         loading="eager"
         fetchpriority="high"

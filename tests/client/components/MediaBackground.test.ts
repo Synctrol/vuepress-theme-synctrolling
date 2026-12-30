@@ -2006,6 +2006,226 @@ describe('MediaBackground', () => {
     }
   })
 
+  it('keeps the outgoing album layout mode while fading out and after failure recovery', async () => {
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    const hero = document.createElement('section')
+    hero.className = 'syn-album-hero'
+    document.body.append(hero)
+    try {
+      Object.defineProperty(hero, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1200,
+          bottom: 900,
+          width: 1200,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/album.webp', kind: 'image' },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          albumBackdrop: true,
+          heroElement: hero,
+          scrollVeil: true,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const albumImage = wrapper.find('.syn-bg-overlay img.syn-bg-media')
+        .element as HTMLImageElement
+      Object.defineProperty(albumImage, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: -240,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1680,
+          height: 900,
+          x: -240,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(albumImage, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(albumImage, 'naturalHeight', { value: 1000 })
+      albumImage.dispatchEvent(new Event('load'))
+      await nextTick()
+      await nextTick()
+      let layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(1)
+      expect(layers[0]!.classes()).not.toContain('is-viewport-backdrop')
+      expect((layers[0]!.element as HTMLElement).dataset.layoutReady).toBe('true')
+
+      await wrapper.setProps({
+        background: { src: '/news.webp', kind: 'image' },
+        albumBackdrop: false,
+        heroElement: null,
+      } as never)
+      await nextTick()
+      layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(2)
+      expect(layers[0]!.classes()).toContain('is-leaving')
+      expect(layers[0]!.classes()).not.toContain('is-viewport-backdrop')
+      expect(layers[1]!.classes()).toContain('is-viewport-backdrop')
+      const newsImage = layers[1]!.find('img.syn-bg-media')
+        .element as HTMLImageElement
+      Object.defineProperty(newsImage, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(newsImage, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(newsImage, 'naturalHeight', { value: 1000 })
+      newsImage.dispatchEvent(new Event('load'))
+      await nextTick()
+      await nextTick()
+      expect(
+        ((wrapper.findAll('.syn-bg-overlay')[1]!.element as HTMLElement).dataset
+          .layoutReady),
+      ).toBe('true')
+
+      newsImage.dispatchEvent(new Event('error'))
+      await nextTick()
+      layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(1)
+      expect(layers[0]!.classes()).toContain('is-active')
+      expect(layers[0]!.classes()).not.toContain('is-viewport-backdrop')
+      expect((layers[0]!.element as HTMLElement).dataset.layoutReady).toBe(
+        'true',
+      )
+      wrapper.unmount()
+    } finally {
+      raf.mockRestore()
+      hero.remove()
+    }
+  })
+
+  it('keeps the outgoing viewport layout mode while fading into an album', async () => {
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    const hero = document.createElement('section')
+    hero.className = 'syn-album-hero'
+    document.body.append(hero)
+    try {
+      Object.defineProperty(hero, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1200,
+          bottom: 900,
+          width: 1200,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/news.webp', kind: 'image' },
+          globalBackground: { src: '/global.webp', kind: 'image' },
+          albumBackdrop: false,
+          heroElement: null,
+          scrollVeil: false,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      const layers = wrapper.findAll('.syn-bg-overlay')
+      expect(layers).toHaveLength(1)
+      expect(layers[0]!.classes()).toContain('is-viewport-backdrop')
+      const newsImage = layers[0]!.find('img.syn-bg-media')
+        .element as HTMLImageElement
+      Object.defineProperty(newsImage, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(newsImage, 'naturalWidth', { value: 1000 })
+      Object.defineProperty(newsImage, 'naturalHeight', { value: 1000 })
+      newsImage.dispatchEvent(new Event('load'))
+      await nextTick()
+      await nextTick()
+
+      await wrapper.setProps({
+        background: { src: '/album.webp', kind: 'image' },
+        albumBackdrop: true,
+        heroElement: hero,
+      } as never)
+      await nextTick()
+      const nextLayers = wrapper.findAll('.syn-bg-overlay')
+      expect(nextLayers).toHaveLength(2)
+      expect(nextLayers[0]!.classes()).toContain('is-leaving')
+      expect(nextLayers[0]!.classes()).toContain('is-viewport-backdrop')
+      expect(nextLayers[1]!.classes()).not.toContain('is-viewport-backdrop')
+      wrapper.unmount()
+    } finally {
+      raf.mockRestore()
+      hero.remove()
+    }
+  })
+
   it('keeps global video paused when recovering to a previously loaded overlay', async () => {
     const media = mockMediaPlayback()
     vi.useFakeTimers()

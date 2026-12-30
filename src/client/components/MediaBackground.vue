@@ -12,6 +12,8 @@ interface OverlayLayer {
   id: number
   generation: number
   background: PageBackground
+  /** Layout mode captured when this overlay entered (and updated for the current route only). */
+  albumBackdrop: boolean
   state: 'entering' | 'active' | 'leaving'
   /** True once the outer layer fade has finished (or transitions are off). */
   entered: boolean
@@ -121,14 +123,17 @@ function layoutAlbumBackdrops(): void {
   if (typeof window === 'undefined') return
   const root = rootElement.value
   if (root === null) return
-  const albumMode = props.albumBackdrop !== false
-  const hero = albumMode
+  const layers = overlayLayers.value
+  const needsAlbumHero = layers.some(
+    (layer) => layer.state !== 'leaving' && layer.albumBackdrop,
+  )
+  const hero = needsAlbumHero
     ? props.heroElement === undefined
       ? root.ownerDocument.querySelector<HTMLElement>('.syn-album-hero')
       : props.heroElement
     : null
   syncObservedHero(hero)
-  if (albumMode && hero === null) {
+  if (needsAlbumHero && hero === null) {
     // Keep the last valid placement for layers that are currently visible or
     // leaving; newly entering album layers stay without data-layout-ready
     // until the new page registers its hero element.
@@ -139,9 +144,9 @@ function layoutAlbumBackdrops(): void {
   const viewportWidth = rootRect.width || window.innerWidth
   const viewportHeight = rootRect.height || window.innerHeight
   if (viewportWidth <= 0 || viewportHeight <= 0) return
-  const heroRect = albumMode && hero !== null ? hero.getBoundingClientRect() : null
+  const heroRect = hero !== null ? hero.getBoundingClientRect() : null
   if (
-    albumMode &&
+    needsAlbumHero &&
     (heroRect === null || heroRect.width <= 0 || heroRect.height <= 0)
   ) {
     return
@@ -151,8 +156,9 @@ function layoutAlbumBackdrops(): void {
       ? 0
       : heroRect.top + (window.scrollY || 0) + heroRect.height / 2
 
-  for (const layer of overlayLayers.value) {
+  for (const layer of layers) {
     if (layer.state === 'leaving') continue
+    if (layer.albumBackdrop && (hero === null || heroRect === null)) continue
     const element = root.querySelector<HTMLElement>(
       `.syn-bg-overlay[data-layer-id="${layer.id}"]`,
     )
@@ -173,11 +179,11 @@ function layoutAlbumBackdrops(): void {
     const boxWidth = mediaRect.width || viewportWidth
     const boxHeight = mediaRect.height || viewportHeight
     const heroCenterX =
-      albumMode && heroRect !== null
+      layer.albumBackdrop && heroRect !== null
         ? heroRect.left + heroRect.width / 2 - mediaRect.left
         : boxWidth / 2
     const heroCenterY =
-      albumMode && heroRect !== null
+      layer.albumBackdrop && heroRect !== null
         ? heroDocumentCenterY - mediaRect.top
         : boxHeight / 2
     const position = computeBackdropObjectPosition({
@@ -230,6 +236,7 @@ const overlayLayers = ref<OverlayLayer[]>(
           id: nextOverlayId++,
           generation,
           background: copyBackground(props.background),
+          albumBackdrop: props.albumBackdrop !== false,
           state: 'active',
           entered: true,
           loaded: false,
@@ -817,7 +824,18 @@ watch(
 
 watch(
   () => props.albumBackdrop,
-  () => scheduleAlbumBackdropLayout(),
+  () => {
+    const top = overlayLayers.value[overlayLayers.value.length - 1]
+    if (
+      top !== undefined &&
+      top.state !== 'leaving' &&
+      top.background.src === props.background.src &&
+      top.background.kind === props.background.kind
+    ) {
+      top.albumBackdrop = props.albumBackdrop !== false
+    }
+    scheduleAlbumBackdropLayout()
+  },
 )
 
 watch(
@@ -880,6 +898,7 @@ watch(
         top.posterReady = false
       }
       top.background = nextBackground
+      top.albumBackdrop = props.albumBackdrop !== false
       reconcilePlayback()
       scheduleAlbumBackdropLayout()
       return
@@ -901,6 +920,7 @@ watch(
       id: nextOverlayId++,
       generation: requestGeneration,
       background: copyBackground(props.background),
+      albumBackdrop: props.albumBackdrop !== false,
       state: reducedMotion.value ? 'active' : 'entering',
       entered: reducedMotion.value,
       loaded: false,
@@ -1134,7 +1154,7 @@ const veilOpacity = computed(() =>
         `is-${layer.state}`,
         {
           'is-media-ready': layer.loaded && !layer.failed,
-          'is-viewport-backdrop': albumBackdrop === false,
+          'is-viewport-backdrop': !layer.albumBackdrop,
         },
       ]"
     >

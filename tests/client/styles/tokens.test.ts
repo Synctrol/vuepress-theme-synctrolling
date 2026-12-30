@@ -199,6 +199,8 @@ describe('design tokens and CSS contracts', () => {
     expect(background).toContain('.syn-bg-veil')
     expect(background).toContain('prefers-reduced-motion: reduce')
     expect(background).toMatch(/\.syn-bg-media\s*\{[^}]*z-index: 1;/)
+    expect(background).toMatch(/\.syn-bg-global \.syn-bg-media\s*\{[^}]*opacity: 0;/)
+    expect(background).toMatch(/\.syn-bg-global\.is-media-ready \.syn-bg-media\s*\{[^}]*opacity: 1;/)
     expect(background).toMatch(/\.syn-bg-poster\s*\{[^}]*z-index: 0;[^}]*transition: opacity 0s linear 0\.6s;/)
     expect(background).toMatch(/\.syn-bg-overlay \.syn-bg-poster\s*\{[^}]*transition: opacity 0s linear 0\.32s;/)
     expect(background).not.toMatch(/\.syn-bg-poster\s*\{[^}]*transition: opacity 0\.4s/)
@@ -228,6 +230,9 @@ describe('design tokens and CSS contracts', () => {
     expect(release).toMatch(/@media \(max-width: 1199px\)[\s\S]*\.syn-release-grid[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/)
     expect(readStyle('news.css')).toMatch(/\.syn-news-list\s*\{[^}]*max-width: var\(--syn-content-width\);/)
     expect(readStyle('article.css')).toMatch(/\.syn-content\s*\{[^}]*max-width: var\(--syn-content-width\);/)
+    expect(readStyle('article.css')).toMatch(
+      /\.syn-news-artwork \.syn-image\.syn-article__cover\s*\{[^}]*width: var\(--syn-news-artwork-width,[^}]*aspect-ratio: var\(--syn-news-artwork-aspect,/,
+    )
     expect(readStyle('article.css')).toContain('.syn-content a:not(.syn-button):not(.syn-social)')
     expect(readStyle('article.css')).toContain('.syn-content a:not(.syn-button):not(.syn-social):hover')
     expect(readStyle('article.css')).toMatch(/\.syn-article-body\s*\{[^}]*max-width: var\(--syn-content-width\);/)

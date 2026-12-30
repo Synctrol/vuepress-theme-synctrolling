@@ -263,6 +263,14 @@ assert.match(winterNews, /class="[^"]*\bsyn-article__cover\b[^"]*"/)
 assert.match(winterNews, /class="syn-image__lqip"/)
 assert.match(
   winterNews,
+  /class="syn-news-artwork" style="[^"]*--syn-news-artwork-width:min\(700px, 100%, [0-9.]+px\)[^"]*--syn-news-artwork-aspect:1400 \/ 788/,
+)
+assert.match(
+  winterNews,
+  /<img(?=[^>]*src="\/assets\/content\/news\/winter-gift-notes\/artwork\.[0-9a-f]{8}\.webp")(?=[^>]*width="1400")(?=[^>]*height="788")[^>]*class="[^"]*\bsyn-img\b/,
+)
+assert.match(
+  winterNews,
   /<meta property="og:image" content="https:\/\/showcase\.example\.com\/assets\/content\/news\/winter-gift-notes\/sharing-image\.[0-9a-f]{8}\.webp"/,
 )
 assert.match(
