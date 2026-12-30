@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MediaBackground from '../../../src/client/components/MediaBackground.vue'
 
+function dispatchTransitionEnd(element: Element, propertyName: string): void {
+  const event = new Event('transitionend', { bubbles: true })
+  Object.defineProperty(event, 'propertyName', { value: propertyName })
+  element.dispatchEvent(event)
+}
+
 function mockMediaPlayback() {
   const pausedStates = new WeakMap<HTMLMediaElement, boolean>()
   const play = vi
@@ -295,6 +301,203 @@ describe('MediaBackground', () => {
       media.restore()
       raf.mockRestore()
       hero.remove()
+    }
+  })
+
+  it('ignores transitionend until video first frame is loaded and only accepts opacity', async () => {
+    const hero = document.createElement('section')
+    hero.className = 'syn-album-hero'
+    Object.defineProperty(hero, 'getBoundingClientRect', {
+      value: () => ({
+        left: 0,
+        top: 0,
+        right: 1200,
+        bottom: 900,
+        width: 1200,
+        height: 900,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    })
+    document.body.appendChild(hero)
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0)
+        return 1
+      })
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        attachTo: document.body,
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      const root = wrapper.find('.syn-media-background')
+        .element as HTMLElement
+      Object.defineProperty(root, 'getBoundingClientRect', {
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1440,
+          height: 900,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      await wrapper.setProps({
+        background: { src: '/slow.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      const overlayVideo = wrapper.find('.syn-bg-overlay video')
+        .element as HTMLVideoElement
+      Object.defineProperty(overlayVideo, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+          left: -240,
+          top: 0,
+          right: 1440,
+          bottom: 900,
+          width: 1680,
+          height: 900,
+          x: -240,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      })
+      Object.defineProperty(overlayVideo, 'videoWidth', {
+        configurable: true,
+        value: 1920,
+      })
+      Object.defineProperty(overlayVideo, 'videoHeight', {
+        configurable: true,
+        value: 1080,
+      })
+      overlayVideo.dispatchEvent(new Event('loadedmetadata'))
+      await vi.advanceTimersByTimeAsync(20)
+      await nextTick()
+      const layer = wrapper.find('.syn-bg-overlay').element as HTMLElement
+      expect(layer.dataset.layoutReady).toBe('true')
+      // Metadata gives dimensions/layout but no playable frame yet.
+      dispatchTransitionEnd(overlayVideo, 'opacity')
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).not.toContain(globalVideo)
+
+      overlayVideo.dispatchEvent(new Event('loadeddata'))
+      await nextTick()
+      dispatchTransitionEnd(overlayVideo, 'transform')
+      await nextTick()
+      expect(globalVideo.paused).toBe(false)
+      dispatchTransitionEnd(overlayVideo, 'opacity')
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+      raf.mockRestore()
+      hero.remove()
+    }
+  })
+
+  it('resets poster readiness when the same backdrop source drops its LQIP', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      await wrapper.setProps({
+        background: {
+          src: '/album.mp4',
+          kind: 'video',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      await wrapper.setProps({
+        background: { src: '/album.mp4', kind: 'video' },
+      } as never)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(800)
+      await nextTick()
+      expect(wrapper.find('.syn-bg-overlay .syn-bg-poster').exists()).toBe(false)
+      expect(globalVideo.paused).toBe(false)
+      expect(media.pause.mock.instances).not.toContain(globalVideo)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
+    }
+  })
+
+  it('recovers a previous backdrop whose poster is ready before high-res media loads', async () => {
+    const media = mockMediaPlayback()
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const globalVideo = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      await wrapper.setProps({
+        background: {
+          src: '/a.webp',
+          kind: 'image',
+          lqip: 'data:image/webp;base64,AAAA',
+        },
+      } as never)
+      await nextTick()
+      await wrapper.find('.syn-bg-overlay .syn-bg-poster').trigger('load')
+      await vi.advanceTimersByTimeAsync(760)
+      await nextTick()
+      expect(globalVideo.paused).toBe(true)
+
+      await wrapper.setProps({
+        background: { src: '/b.webp', kind: 'image' },
+      } as never)
+      await nextTick()
+      const bImage = wrapper
+        .findAll('.syn-bg-overlay img.syn-bg-media')
+        .find((image) => image.attributes('src') === '/b.webp')!
+      bImage.element.dispatchEvent(new Event('error'))
+      await nextTick()
+      expect(wrapper.findAll('.syn-bg-overlay')).toHaveLength(1)
+      expect(
+        wrapper.find('.syn-bg-overlay img.syn-bg-media').attributes('src'),
+      ).toBe('/a.webp')
+      expect(globalVideo.paused).toBe(true)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      media.restore()
     }
   })
 

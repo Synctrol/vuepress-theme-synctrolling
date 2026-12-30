@@ -107,7 +107,7 @@ a {
   transition: opacity 0.32s ease;
 }
 
-.syn-bg-overlay[data-layout-ready='true'] .syn-bg-media {
+.syn-bg-overlay.is-media-ready[data-layout-ready='true'] .syn-bg-media {
   opacity: 1;
 }
 

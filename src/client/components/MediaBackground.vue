@@ -292,7 +292,14 @@ function tryTakeOverStage(layer: OverlayLayer): void {
 }
 
 function markOverlayMediaShown(layer: OverlayLayer): void {
-  if (layer.mediaShown) return
+  if (
+    layer.failed ||
+    layer.mediaShown ||
+    !layer.loaded ||
+    layer.position === undefined
+  ) {
+    return
+  }
   layer.mediaFadePending = false
   layer.mediaShown = true
   tryTakeOverStage(layer)
@@ -329,8 +336,7 @@ function checkOverlayMediaReady(layer: OverlayLayer): void {
 
 function onOverlayMediaTransitionEnd(layer: OverlayLayer, event: Event): void {
   if (event.target !== event.currentTarget) return
-  const propertyName = (event as TransitionEvent).propertyName
-  if (propertyName !== undefined && propertyName !== 'opacity') return
+  if ((event as TransitionEvent).propertyName !== 'opacity') return
   markOverlayMediaShown(layer)
 }
 
@@ -735,7 +741,11 @@ watch(
       top.background.kind === kind &&
       top.state !== 'leaving'
     ) {
-      top.background = copyBackground(props.background)
+      const nextBackground = copyBackground(props.background)
+      if (top.background.lqip !== nextBackground.lqip) {
+        top.posterReady = false
+      }
+      top.background = nextBackground
       reconcilePlayback()
       scheduleAlbumBackdropLayout()
       return
@@ -840,7 +850,7 @@ function recoverFromCurrentOverlayFailure(failed: OverlayLayer): void {
   )
   const previous = [...remaining]
     .reverse()
-    .find((layer) => layer.loaded && !layer.failed)
+    .find((layer) => !layer.failed && (layer.loaded || layer.posterReady))
   clearTimers()
   const dropped = overlayLayers.value.filter(
     (layer) => layer.id !== previous?.id,
