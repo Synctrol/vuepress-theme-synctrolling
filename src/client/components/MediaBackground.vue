@@ -31,6 +31,15 @@ interface VideoPlaybackState {
   retryTimer?: ReturnType<typeof setTimeout>
 }
 
+interface NetworkInformationLike {
+  saveData?: boolean
+  effectiveType?: string
+  downlink?: number
+  rtt?: number
+  addEventListener?: (type: 'change', listener: () => void) => void
+  removeEventListener?: (type: 'change', listener: () => void) => void
+}
+
 const props = defineProps<{
   background: PageBackground
   globalBackground: PageBackground
@@ -44,6 +53,10 @@ const scrollTop = ref(0)
 const viewportHeight = ref(0)
 const globalLoaded = ref(false)
 const globalPending = ref(false)
+const documentLoaded = ref(
+  typeof document !== 'undefined' && document.readyState === 'complete',
+)
+const constrainedConnection = ref(false)
 const timers: Array<ReturnType<typeof setTimeout>> = []
 const warnedSrc = new Set<string>()
 let mediaQuery: MediaQueryList | undefined
@@ -56,6 +69,7 @@ const OVERLAY_ENTER_SETTLE_MS = 760
 const OVERLAY_MEDIA_FADE_MS = 320
 const OVERLAY_MEDIA_FADE_FALLBACK_MS = OVERLAY_MEDIA_FADE_MS + 40
 const playbackStates = new WeakMap<HTMLVideoElement, VideoPlaybackState>()
+let networkInformation: NetworkInformationLike | undefined
 let layoutFrame: number | undefined
 let layoutScheduled = false
 let heroObserver: ResizeObserver | undefined
@@ -222,8 +236,9 @@ function clearTimers(): void {
 
 // ---------------------------------------------------------------------------
 // Playback policy: global video is paused only while an independent overlay
-// actually owns the visible background; reduced-motion, visibility changes,
-// user gestures and media ready events never override that ownership.
+// actually owns the visible background (and until document load / while the
+// connection is constrained); reduced-motion, visibility changes, user
+// gestures and media ready events never override that ownership.
 // ---------------------------------------------------------------------------
 
 function playbackStateFor(video: HTMLVideoElement): VideoPlaybackState {
@@ -257,6 +272,45 @@ function resetPassivePauseRetryBudgets(): void {
       state.lastPassiveRetryAt = Number.NEGATIVE_INFINITY
     }
   }
+}
+
+function getNetworkInformation(): NetworkInformationLike | undefined {
+  if (typeof navigator === 'undefined') return undefined
+  return (navigator as Navigator & { connection?: NetworkInformationLike })
+    .connection
+}
+
+function isConstrainedNetwork(
+  connection: NetworkInformationLike | undefined,
+): boolean {
+  if (connection === undefined) return false
+  if (connection.saveData === true) return true
+  if (
+    connection.effectiveType === 'slow-2g' ||
+    connection.effectiveType === '2g' ||
+    connection.effectiveType === '3g'
+  ) {
+    return true
+  }
+  if (
+    typeof connection.downlink === 'number' &&
+    Number.isFinite(connection.downlink) &&
+    connection.downlink < 2
+  ) {
+    return true
+  }
+  if (
+    typeof connection.rtt === 'number' &&
+    Number.isFinite(connection.rtt) &&
+    connection.rtt > 400
+  ) {
+    return true
+  }
+  return false
+}
+
+function canStartBackgroundMedia(): boolean {
+  return documentLoaded.value && !constrainedConnection.value
 }
 
 function wantsGlobalPlayback(): boolean {
@@ -342,6 +396,7 @@ function onOverlayMediaTransitionEnd(layer: OverlayLayer, event: Event): void {
 
 function allowedBackgroundVideos(root: HTMLElement): Set<HTMLVideoElement> {
   const allowed = new Set<HTMLVideoElement>()
+  if (!canStartBackgroundMedia()) return allowed
   if (wantsGlobalPlayback()) {
     const globalVideo = root.querySelector<HTMLVideoElement>(
       '.syn-bg-global video.syn-bg-media',
@@ -524,6 +579,18 @@ function onUserGesture(): void {
   reconcilePlayback()
 }
 
+function onDocumentLoaded(): void {
+  if (documentLoaded.value) return
+  documentLoaded.value = true
+  reconcilePlayback()
+}
+
+function onConnectionChange(): void {
+  constrainedConnection.value = isConstrainedNetwork(networkInformation)
+  resetPassivePauseRetryBudgets()
+  reconcilePlayback()
+}
+
 function onVisibilityChange(): void {
   resetPassivePauseRetryBudgets()
   reconcilePlayback()
@@ -622,6 +689,13 @@ onMounted(() => {
   reducedMotion.value = mediaQuery.matches
   mediaQuery.addEventListener('change', onMediaQueryChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
+  if (!documentLoaded.value) {
+    window.addEventListener('load', onDocumentLoaded, { once: true })
+    if (document.readyState === 'complete') onDocumentLoaded()
+  }
+  networkInformation = getNetworkInformation()
+  constrainedConnection.value = isConstrainedNetwork(networkInformation)
+  networkInformation?.addEventListener?.('change', onConnectionChange)
   for (const type of USER_GESTURE_EVENTS) {
     document.addEventListener(type, onUserGesture, {
       capture: true,
@@ -665,6 +739,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', scheduleAlbumBackdropLayout)
   mediaQuery?.removeEventListener('change', onMediaQueryChange)
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('load', onDocumentLoaded)
+  }
+  networkInformation?.removeEventListener?.('change', onConnectionChange)
+  networkInformation = undefined
   for (const type of USER_GESTURE_EVENTS) {
     document.removeEventListener(type, onUserGesture, true)
   }
@@ -930,7 +1009,7 @@ const veilOpacity = computed(() =>
         muted
         loop
         playsinline
-        preload="auto"
+        preload="none"
         @loadeddata="onGlobalReady"
         @canplay="onGlobalReady"
         @pause="onVideoPause"
@@ -972,11 +1051,10 @@ const veilOpacity = computed(() =>
         class="syn-bg-media"
         :src="layer.background.src"
         :style="overlayMediaStyle(layer.background, layer)"
-        autoplay
         muted
         loop
         playsinline
-        preload="metadata"
+        preload="none"
         @pause="onVideoPause"
         @error="onOverlayError(layer)"
         @loadedmetadata="scheduleAlbumBackdropLayout"

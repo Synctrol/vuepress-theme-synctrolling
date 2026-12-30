@@ -43,6 +43,14 @@ assert.match(home, /syn-hero__text-brand/)
 assert.doesNotMatch(home, /href="\/(zh|en)\//)
 assert.match(home, /data:image\/webp;base64,/)
 assert.match(home, /syn-image__lqip/)
+assert.doesNotMatch(home, /fonts\.googleapis\.com|fonts\.gstatic\.com/)
+assert.doesNotMatch(home, /<link[^>]+rel="prefetch"/)
+assert.doesNotMatch(home, /<video[^>]+autoplay/)
+assert.match(home, /<video[^>]+preload="none"/)
+assert.match(
+  home,
+  /<img(?=[^>]*\bsrc="\/assets\/content\/release\/)(?=[^>]*\bloading="lazy")(?=[^>]*\bfetchpriority="low")(?=[^>]*\bdecoding="async")[^>]*\bclass="[^"]*\bsyn-img\b/,
+)
 assert.match(home, /class="syn-nav-footer"/)
 assert.match(home, /class="syn-nav-footer__content"/)
 assert.match(home, /class="syn-nav-footer"[\s\S]*?class="syn-socials"/)

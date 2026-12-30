@@ -1,5 +1,5 @@
 import { nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MediaBackground from '../../../src/client/components/MediaBackground.vue'
 
@@ -42,6 +42,105 @@ function mockMediaPlayback() {
 }
 
 describe('MediaBackground', () => {
+  let readyStateSpy: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    readyStateSpy = vi
+      .spyOn(document, 'readyState', 'get')
+      .mockReturnValue('complete')
+  })
+
+  afterEach(() => {
+    readyStateSpy.mockRestore()
+    delete (navigator as Navigator & { connection?: unknown }).connection
+  })
+
+  it('waits for document load before starting background video playback', async () => {
+    readyStateSpy.mockReturnValue('interactive')
+    const media = mockMediaPlayback()
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: { src: '/global.mp4', kind: 'video' },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(video.getAttribute('preload')).toBe('none')
+      expect(video.hasAttribute('autoplay')).toBe(false)
+      expect(media.play).not.toHaveBeenCalled()
+      expect(video.paused).toBe(true)
+
+      window.dispatchEvent(new Event('load'))
+      await nextTick()
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+      wrapper.unmount()
+    } finally {
+      media.restore()
+    }
+  })
+
+  it('keeps background video on the LQIP poster while the connection is constrained', async () => {
+    const media = mockMediaPlayback()
+    const listeners = new Set<() => void>()
+    const connection = {
+      saveData: false,
+      effectiveType: '3g',
+      downlink: 0.5,
+      rtt: 350,
+      addEventListener: (_type: 'change', listener: () => void) => {
+        listeners.add(listener)
+      },
+      removeEventListener: (_type: 'change', listener: () => void) => {
+        listeners.delete(listener)
+      },
+    }
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: connection,
+    })
+    try {
+      const wrapper = mount(MediaBackground, {
+        props: {
+          background: { src: '/global.mp4', kind: 'video' },
+          globalBackground: {
+            src: '/global.mp4',
+            kind: 'video',
+            lqip: 'data:image/webp;base64,AAAA',
+          },
+          scrollVeil: false,
+        },
+      })
+      await nextTick()
+      const video = wrapper.find('.syn-bg-global video')
+        .element as HTMLVideoElement
+      expect(video.getAttribute('preload')).toBe('none')
+      expect(media.play).not.toHaveBeenCalled()
+      expect(wrapper.find('.syn-bg-poster').exists()).toBe(true)
+
+      connection.effectiveType = '4g'
+      connection.downlink = 10
+      connection.rtt = 50
+      for (const listener of listeners) listener()
+      await nextTick()
+      expect(media.play.mock.instances).toContain(video)
+      expect(video.paused).toBe(false)
+
+      connection.saveData = true
+      for (const listener of listeners) listener()
+      await nextTick()
+      expect(media.pause.mock.instances).toContain(video)
+      wrapper.unmount()
+      expect(listeners.size).toBe(0)
+    } finally {
+      media.restore()
+    }
+  })
+
   it('plays the album video on direct album entry without playing global in background', async () => {
     const media = mockMediaPlayback()
     try {
@@ -58,7 +157,9 @@ describe('MediaBackground', () => {
       const overlayVideo = wrapper.find('.syn-bg-overlay video')
         .element as HTMLVideoElement
       expect(globalVideo.hasAttribute('autoplay')).toBe(false)
-      expect(globalVideo.getAttribute('preload')).toBe('auto')
+      expect(globalVideo.getAttribute('preload')).toBe('none')
+      expect(overlayVideo.hasAttribute('autoplay')).toBe(false)
+      expect(overlayVideo.getAttribute('preload')).toBe('none')
       expect(globalVideo.paused).toBe(true)
       expect(media.play.mock.instances).not.toContain(globalVideo)
       expect(media.play.mock.instances).toContain(overlayVideo)

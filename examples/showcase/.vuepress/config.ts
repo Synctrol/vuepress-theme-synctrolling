@@ -14,22 +14,7 @@ export default defineUserConfig({
   base: '/',
   dest: resolve(configDir, 'dist'),
   bundler: viteBundler(),
-  head: [
-    [
-      'link',
-      {
-        rel: 'preconnect',
-        href: 'https://fonts.googleapis.com',
-      },
-    ],
-    [
-      'link',
-      {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;600&family=Plus+Jakarta+Sans:wght@200;300;400;600&display=swap',
-      },
-    ],
-  ],
+  shouldPrefetch: false,
   theme: synctrolTheme({
     siteUrl: 'https://showcase.example.com',
     mainLocale: 'zh',
