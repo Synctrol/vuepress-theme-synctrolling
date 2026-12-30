@@ -1,0 +1,14 @@
+type: release
+slug: synctrol-gift-archive
+date: 2026-12-30
+artwork: ./assets/artwork.webp
+sharingImage: ./assets/cover.webp
+backdrop: ./assets/backdrop.webp
+hint:
+  zh: '2026.12.30 · 礼品档案'
+  en: '2026.12.30 · Gift Archive'
+palette:
+  base: '#170F2B'
+  surface: '#3A214F'
+  accent: '#F2B56B'
+  highlight: '#F8E8D2'

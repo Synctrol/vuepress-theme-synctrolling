@@ -1,0 +1,34 @@
+type: gift
+title:
+  zh: 'Synctrol 礼品档案'
+  en: 'Synctrol Gift Archive'
+copyright: '© 2026 Synctrol · 展示用概念周边'
+credit:
+  illustrator: 'Synctrol Design Lab'
+  designer: 'Synctrol Design Lab'
+gift:
+  items:
+    - id: archive-box
+      title:
+        zh: 'Archive Box 典藏礼盒'
+        en: 'Archive Box Collector’s Set'
+      desc:
+        zh: '一套包含四款封面设计的典藏包装：主视觉、背面设定、歌词小册子与场景明信片。GiftItem 会把多张封面放进同一组网格展示。'
+        en: 'A collector box with four cover variants: key art, back cover, lyric booklet and scene postcard. GiftItem shows every cover together in one grid.'
+      giftDetails:
+        - ./assets/cover-front.webp
+        - ./assets/cover-back.webp
+        - ./assets/cover-booklet.webp
+        - ./assets/cover-postcard.webp
+      copyright: '© 2026 Synctrol · Concept merch preview'
+    - id: pin-sticker-set
+      title:
+        zh: 'Pin & Sticker Set 徽章贴纸组'
+        en: 'Pin & Sticker Set'
+      desc:
+        zh: '两枚珐琅徽章配一枚异形贴纸，沿用冬季波形主题；这里展示第二组多封面（两张不同画幅）。'
+        en: 'Two enamel pins and a die-cut sticker sharing the winter wave theme, shown as a second multi-cover group with mixed aspect ratios.'
+      giftDetails:
+        - ./assets/cover-pin.webp
+        - ./assets/cover-sticker.webp
+      copyright: '© 2026 Synctrol · Concept merch preview'

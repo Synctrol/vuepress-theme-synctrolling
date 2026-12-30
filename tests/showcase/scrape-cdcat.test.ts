@@ -139,7 +139,9 @@ describe('showcase content', () => {
   it('ships all eight available CDCat albums with cover/backdrop and required palettes', () => {
     const releaseRoot = resolve(contentRoot, 'releases')
     const slugs = readdirSync(releaseRoot).sort()
-    expect(slugs).toEqual([
+    expect(slugs).toContain('synctrol-gift-archive')
+    const albumSlugs = slugs.filter((slug) => slug !== 'synctrol-gift-archive')
+    expect(albumSlugs).toEqual([
       'alato-ef-ost',
       'candy-live',
       'clannad-ost',
@@ -150,7 +152,7 @@ describe('showcase content', () => {
       'summer-pockets-ost',
     ])
 
-    for (const slug of slugs) {
+    for (const slug of albumSlugs) {
       const dir = resolve(releaseRoot, slug)
       const manifest = parseContentManifest(
         resolve(dir, 'content.yml'),
@@ -181,6 +183,26 @@ describe('showcase content', () => {
       expect(readFileSync(resolve(dir, 'zh.md'), 'utf8')).toContain(
         '<AlbumTracklist />',
       )
+    }
+  })
+
+  it('ships a multi-cover gift release and a news item with artwork, sharing image and backdrop', () => {
+    const giftDir = resolve(contentRoot, 'releases/synctrol-gift-archive')
+    const giftBook = parseBook(resolve(giftDir, 'book.yml'), 'zh')
+    expect(giftBook.type).toBe('gift')
+    if (giftBook.type === 'gift') {
+      expect(giftBook.gift.items).toHaveLength(2)
+      expect(giftBook.gift.items[0]?.giftDetails).toHaveLength(4)
+      expect(giftBook.gift.items[1]?.giftDetails).toHaveLength(2)
+    }
+
+    const newsDir = resolve(contentRoot, 'news/winter-gift-notes')
+    const news = parseContentManifest(resolve(newsDir, 'content.yml'), newsDir, 'zh')
+    expect(news.type).toBe('news')
+    if (news.type === 'news') {
+      expect(news.artwork).toBe('./assets/artwork.webp')
+      expect(news.sharingImage).toBe('./assets/sharing-image.webp')
+      expect(news.backdrop).toBe('./assets/backdrop.webp')
     }
   })
 

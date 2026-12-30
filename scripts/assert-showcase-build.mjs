@@ -10,7 +10,9 @@ for (const path of [
   '404.html',
   'releases/index.html',
   'releases/masterpiece/index.html',
+  'releases/synctrol-gift-archive/index.html',
   'article/masterpiece-added/index.html',
+  'article/winter-gift-notes/index.html',
   'news/index.html',
   'news/tags/index.html',
   'news/tags/release/index.html',
@@ -133,6 +135,30 @@ assert.ok(
       entry.sourceRole === 'releaseArtwork',
   ),
 )
+const newsArtworkEntries = assetClassification.assets.filter(
+  (entry) => entry.role === 'newsArtwork',
+)
+assert.ok(newsArtworkEntries.length > 0)
+for (const entry of newsArtworkEntries) {
+  assert.ok(entry.width <= 1400 && entry.height <= 1400)
+  assert.equal(entry.thumbnail, undefined)
+}
+const sharingImageEntries = assetClassification.assets.filter(
+  (entry) => entry.role === 'sharingImage',
+)
+assert.ok(sharingImageEntries.length > 0)
+for (const entry of sharingImageEntries) {
+  assert.ok(entry.width <= 500 && entry.height <= 500)
+  assert.equal(entry.thumbnail, undefined)
+}
+const giftDetailEntries = assetClassification.assets.filter(
+  (entry) => entry.role === 'giftDetails',
+)
+assert.equal(giftDetailEntries.length, 6)
+for (const entry of giftDetailEntries) {
+  assert.ok(entry.width <= 800 && entry.height <= 800)
+  assert.equal(entry.thumbnail, undefined)
+}
 assert.match(home, /class="syn-nav-footer"/)
 assert.match(home, /class="syn-nav-footer__content"/)
 assert.match(home, /class="syn-nav-footer"[\s\S]*?class="syn-socials"/)
@@ -208,7 +234,7 @@ assert.match(about, /\/assets\/content\/page\/about\/avatar-alice\.[0-9a-f]{8}\.
 assert.match(about, /--syn-social-icon:url\(&quot;\/assets\/icons\/github\.svg&quot;\)/)
 
 const index = readFileSync(resolve(dist, 'releases/index.html'), 'utf8')
-assert.equal((index.match(/data-testid="release-index-tile"/g) ?? []).length, 8)
+assert.equal((index.match(/data-testid="release-index-tile"/g) ?? []).length, 9)
 
 const sitemapIndex = readFileSync(resolve(dist, 'sitemap.xml'), 'utf8')
 assert.match(sitemapIndex, /<sitemapindex/)
@@ -221,5 +247,27 @@ assert.doesNotMatch(zhSitemap, /\/(zh|en)\//)
 const csp = JSON.parse(readFileSync(resolve(dist, 'synctrol-csp.json'), 'utf8'))
 assert.ok(Array.isArray(csp['frame-src']))
 assert.ok(csp['frame-src'].includes('https://www.youtube.com'))
+
+const gift = readFileSync(
+  resolve(dist, 'releases/synctrol-gift-archive/index.html'),
+  'utf8',
+)
+assert.equal((gift.match(/data-testid="gift-item"/g) ?? []).length, 2)
+assert.equal((gift.match(/data-testid="gift-item-detail"/g) ?? []).length, 6)
+
+const winterNews = readFileSync(
+  resolve(dist, 'article/winter-gift-notes/index.html'),
+  'utf8',
+)
+assert.match(winterNews, /class="[^"]*\bsyn-article__cover\b[^"]*"/)
+assert.match(winterNews, /class="syn-image__lqip"/)
+assert.match(
+  winterNews,
+  /<meta property="og:image" content="https:\/\/showcase\.example\.com\/assets\/content\/news\/winter-gift-notes\/sharing-image\.[0-9a-f]{8}\.webp"/,
+)
+assert.match(
+  winterNews,
+  /\/assets\/content\/news\/winter-gift-notes\/backdrop\.[0-9a-f]{8}\.webp/,
+)
 
 console.log('assert-showcase-build: ok')
