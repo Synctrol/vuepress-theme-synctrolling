@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Added
 
 - 构建期 LQIP + blur-up：为 release artwork、release backdrop 与全局 background 自动生成 32px WebP data URI 占位图，写入 `artworkLqip` / `background.lqip` / `globalBackground.lqip` 等可选页面数据字段；`SynImage` 与 `MediaBackground` 支持模糊占位、高清媒体就绪后的淡入，并兼容无 LQIP 的旧数据。
@@ -25,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 内容字段：`cover` 改名为 `sharingImage`（仅用于 OG/社交分享）；release 保留 `artwork` 作为索引与详情主视觉；News 与 Page 新增 `artwork` 作为页面主图，与 `sharingImage` 分离；News 新增 `backdrop` 支持；Gift 的 `gift.items[].covers` 改名为 `gift.items[].giftDetails`。
 - LQIP poster 硬切：全局背景与 backdrop 的 LQIP poster 保持不透明并位于高清媒体下层，高清媒体淡入完成后以零时长延迟过渡直接隐藏 poster，避免两者交叉淡出时透出更底层 background；`prefers-reduced-motion` 下仍立即切换。
 - 图片尺寸配置与入口缩略图：新增 `options.imageSizes` 按可调整语义角色覆盖最大宽高（`releaseArtwork 800×800`、`newsArtwork 1400×1400`、`giftDetails 800×800`、`sharingImage 500×500`、`backdrop 2000×2000`、`albumLogo 840×220`、`textBrand 800×800`、`desktopLogo 256×256`、`mobileLogo 160×48`、`avatar 100×100`、`embedded 1400×1400`、`thumbnail 400×400`）；上游只等比缩小、不放大、保持原格式/扩展名/alpha，需要重编码时保持高保真设置；同一源图多角色按固定优先级选取；`gift.items[].giftDetails` 归入 `giftDetails` 且默认不生成 LQIP/缩略图；News `artwork` 归入 `newsArtwork` 并生成 LQIP（页面最大展示 700×700，不生成缩略图）；`sharingImage` 归入 `sharingImage`（≤500×500，不生成缩略图）；release `artwork` 归入 `releaseArtwork`；`Member.avatar` 归入 `avatar`；Markdown/页脚嵌入媒体归入 `embedded`；其余哈希资源明确标记 `unmanaged`（不缩放、不可配置）；主页与作品目录入口封面生成 400px 级 `.thumb.<hash>` 同格式缩略图并通过 `artworkThumbnail` 暴露（组件缺失时回退 `artwork`，专辑详情仍用完整 `artwork`）；构建输出 `synctrol-assets.json` 资产分类清单，列出角色、路径、格式、尺寸与缩略图关系，方便下游只做压缩与后处理。
+
+### Fixed
+
+- 图片处理在缩放前按 EXIF 方向旋转并使用方向纠正后的尺寸判断，竖拍 JPEG 不再被转成横向；动画 WebP 与扩展名为 `.png` 的 APNG 不再被静态缩放或生成静态缩略图压平动画。
+- 全局背景高清媒体默认隐藏，仅在解码/首帧就绪后显示，解码失败不会露出失败图片；Overlay 进入时记录专辑/视口布局模式，离场淡出和失败恢复期间保持原布局不跳变。
+- News artwork 使用编译后的宽高为 LQIP 容器预留明确宽度与宽高比，图片加载前不再塌缩，加载完成后不产生布局跳动。
 
 ## [0.4.6] - 2026-12-30
 
