@@ -325,22 +325,28 @@ interface SynctrolThemeOptions {
 }
 
 type ImageSourceRole =
-  | 'cover'
+  | 'releaseArtwork'
+  | 'newsArtwork'
+  | 'giftDetails'
   | 'backdrop'
   | 'albumLogo'
   | 'textBrand'
   | 'desktopLogo'
   | 'mobileLogo'
+  | 'sharingImage'
   | 'avatar'
   | 'embedded'
   | 'unmanaged'
 type ImageSizeRole =
-  | 'cover'
+  | 'releaseArtwork'
+  | 'newsArtwork'
+  | 'giftDetails'
   | 'backdrop'
   | 'albumLogo'
   | 'textBrand'
   | 'desktopLogo'
   | 'mobileLogo'
+  | 'sharingImage'
   | 'avatar'
   | 'embedded'
   | 'thumbnail'
@@ -480,7 +486,7 @@ interface SeoOptions {
   - key 为 `zh` / `en` 时可直接复用导出的 `zhMessages` / `enMessages`，也可只传部分字段覆盖；
   - 其他语言 key 必须提供完整 `LocaleMessages` 对象；
   - 允许的字段集合固定（未知字段会报错）：
-    `draft`、`translationUnavailable`、`menu`、`close`、`home`、`language`、`published`、`previousPage`、`nextPage`、`updated`、`album`、`disc`、`track`、`covers`、`gifts`、`giftItems`、`readMore`、`allReleases`、`allNews`、`latestRelease`、`listenAndGet`、`activateEmbed`、`embedFailed`、`openExternal`、`emptyReleases`、`emptyNews`、`notFoundTitle`、`notFoundDescription`、`notFoundBackHome`、`paginatedTitle`、`tagArchiveTitle`、`credits`、`creditCopyright`、`creditReleaseDate`、`creditCatalogNumber`、`creditIllustrator`、`creditDesigner`、`creditMastering`、`creditMix`、`creditWebDesign`、`creditProducer`、`creditSpecialThanks`、`navigationLoading`、`navigationFailed`
+    `draft`、`translationUnavailable`、`menu`、`close`、`home`、`language`、`published`、`previousPage`、`nextPage`、`updated`、`album`、`disc`、`track`、`giftDetails`、`gifts`、`giftItems`、`readMore`、`allReleases`、`allNews`、`latestRelease`、`listenAndGet`、`activateEmbed`、`embedFailed`、`openExternal`、`emptyReleases`、`emptyNews`、`notFoundTitle`、`notFoundDescription`、`notFoundBackHome`、`paginatedTitle`、`tagArchiveTitle`、`credits`、`creditCopyright`、`creditReleaseDate`、`creditCatalogNumber`、`creditIllustrator`、`creditDesigner`、`creditMastering`、`creditMix`、`creditWebDesign`、`creditProducer`、`creditSpecialThanks`、`navigationLoading`、`navigationFailed`
   - 文案模板占位符：`disc` / `track` 用 `{number}`；`activateEmbed` / `embedFailed` / `openExternal` 用 `{platform}`；`paginatedTitle` 用 `{title}` / `{page}`；`tagArchiveTitle` 用 `{tag}` / `{title}`。
 
 ### 3.4 调色板与固定视觉 token
@@ -524,7 +530,7 @@ interface SeoOptions {
 - `seo.organization.logo`：组织 Logo（JSON-LD 等 SEO 使用）。
 - `socialLinks.items[].icon`：侧幕/抽屉社交图标的 mask 图源。
 
-专辑 `backdrop` 与 `artwork` 属于内容包声明资产，语言为包内相对路径（见第 4 节），按内容哈希管线输出。
+专辑 `backdrop`、`artwork` 与 `sharingImage` 属于内容包声明资产，语言为包内相对路径（见第 4 节），按内容哈希管线输出。
 
 ### 3.6 `navigation`、`socialLinks` 与 `seo`
 
@@ -595,8 +601,11 @@ socialLinks: {
 
 | 角色 | 默认最大尺寸 | 作用对象 |
 | --- | --- | --- |
-| `cover` | `800×800` | release `artwork` / `cover`、news/page `cover`、`release.artworkPlaceholder`、`gift.items[].covers` |
-| `backdrop` | `2000×2000` | release `backdrop`、全局 `background.src`（仅栅格静态图；视频/SVG/GIF 原样保留） |
+| `releaseArtwork` | `800×800` | release `artwork`、`release.artworkPlaceholder`、page `artwork` |
+| `newsArtwork` | `1400×1400` | news `artwork`（生成 LQIP 占位；页面最大展示 700×700） |
+| `giftDetails` | `800×800` | `gift.items[].giftDetails`（Gift 商品多图；不生成 LQIP 与缩略图） |
+| `sharingImage` | `500×500` | release/news/page 的 `sharingImage`（仅 OG/分享，不用于页面展示） |
+| `backdrop` | `2000×2000` | release/news `backdrop`、全局 `background.src`（仅栅格静态图；视频/SVG/GIF 原样保留） |
 | `albumLogo` | `840×220` | release `logo` |
 | `textBrand` | `800×800` | `brand.textBrand` |
 | `desktopLogo` | `256×256` | `brand.logo` |
@@ -607,8 +616,8 @@ socialLinks: {
 | `unmanaged` | — | 其余进入哈希管线的文件，例如 PDF 等附件、仅用于 SEO 的 `seo.defaultImage` / 独立 `organization.logo`、未命中的配置资源；仅作分类，不缩放、不生成缩略图，也不可写入 `imageSizes` |
 
 - 缩放方式为 `fit: inside` + `withoutEnlargement`：宽高是最大边界盒，源图已小于边界盒时不重写文件；需要缩放时使用原格式输出，并在内容哈希路径中写入新哈希。
-- 同一源图被多个角色引用时，按 `cover → backdrop → albumLogo → textBrand → desktopLogo → mobileLogo → avatar → embedded → unmanaged` 的优先级选定一个角色。
-- 入口封面缩略图以 `<name>.thumb.<hash>.<ext>` 同目录输出（源图本身不超过 `thumbnail` 边界时直接复用主图 URL）；首页最新作品卡、首页作品网格与作品目录卡片的 `artworkThumbnail` 使用该缩略图，组件在缺失时回退到 `artwork`。专辑详情页仍使用完整 `artwork`。`gift.items[].covers` 归入 `cover` 但默认不生成缩略图；同一源图若同时是入口封面，仍会生成并关联缩略图。
+- 同一源图被多个角色引用时，按 `releaseArtwork → newsArtwork → giftDetails → backdrop → albumLogo → textBrand → desktopLogo → mobileLogo → sharingImage → avatar → embedded → unmanaged` 的优先级选定一个角色。
+- 入口封面缩略图以 `<name>.thumb.<hash>.<ext>` 同目录输出（源图本身不超过 `thumbnail` 边界时直接复用主图 URL）；首页最新作品卡、首页作品网格与作品目录卡片的 `artworkThumbnail` 使用该缩略图，组件在缺失时回退到 `artwork`。专辑详情页仍使用完整 `artwork`。`gift.items[].giftDetails` 归入 `giftDetails` 但默认不生成 LQIP 或缩略图；同一源图若同时是入口封面，仍会生成并关联缩略图；news `artwork` 生成 LQIP 且不生成缩略图，page `artwork` 与 `sharingImage` 不生成缩略图。
 - 内容包 Markdown 中实际渲染的图片与组件媒体（如 `Figure`、`Social` 图标、`Member.avatar`）、页脚 Markdown 媒体及全局 `socialLinks` 相对路径图标会被归入对应角色；Markdown 中仅作为链接出现的附件、仅用于 SEO 元数据的图片与未命中角色的哈希资源归入 `unmanaged`。`.vuepress/public` 下的固定路径资源不进入清单。
 - 构建会在输出根目录写出 `synctrol-assets.json`：包含 `version`、`base`、解析后的 `imageSizes` 以及 `assets` 清单；每项均带明确的 `role`（不会再出现 `null`），记录 `kind`、`role`、`path`、`publicPath`、`format`、缩放前后宽高与 `resized`，有缩略图的主资源带 `thumbnail`，独立缩略图条目角色为 `thumbnail` 并带 `source` / `sourceRole`。清单不包含本机绝对路径。
 
@@ -621,6 +630,8 @@ socialLinks: {
 - `locales.*.path` 或任何语言路由前缀；没有 `/{locale}/` 页面、根语言路由页或 `?lang=`
 - `definitions.yml` 中的 `platforms` 或标签之外字段
 - `book.yml` 的 `links`、`album.covers`、顶层 `desc` / `authors` 等字段
+- Gift `book.yml` 的旧字段 `gift.items[].covers`（已改名为 `gift.items[].giftDetails`）
+- `content.yml` 的旧字段 `cover`（已改名为 `sharingImage`；News/Page 另增 `artwork` 作为页面主图）
 - `home-logo` formatter
 - 旧组件：`AlbumArtwork`、`AlbumIdentity`、`AlbumCovers`、`AlbumPlatform`、`NewAlbumReleased`、`LinkCloud`、`ThemeMode`、旧 `Player` 等；请使用当前组件表
 
@@ -729,8 +740,8 @@ tags:
 | `slug` | string | 默认目录名 | 安全路由段 |
 | `date` | `YYYY-MM-DD` | 必填 | 真实公历日期 |
 | `draft` | boolean | 默认 `false` | |
-| `cover` | string | 可选 | 列表图/社交分享图（OG） |
-| `artwork` | string | 可选 | 作品索引与详情主图；缺省列表使用 `release.artworkPlaceholder` |
+| `artwork` | string | 可选 | 作品索引、首页作品卡片与详情页主视觉；缺省列表使用 `release.artworkPlaceholder`；作为 backdrop 缺省回退 |
+| `sharingImage` | string | 可选 | 仅用于社交分享/OG 图（旧字段 `cover` 已移除） |
 | `path` | string | 可选 | 单字符串共享路径覆盖 |
 | `hint` | Multilanguage | 可选 | 专辑页顶部辅助提示（不重复标题） |
 | `logo` | string | 可选 | 专辑 Logo 图片；缺省回退当前语言标题 |
@@ -746,7 +757,7 @@ type: release
 slug: my-release
 date: 2026-08-11
 artwork: ./assets/artwork.webp
-cover: ./assets/cover.webp
+sharingImage: ./assets/share.webp
 backdrop: ./assets/backdrop.mp4
 backdropCenter: [0.5, 0.5]
 logo: ./assets/album-logo.svg
@@ -763,11 +774,12 @@ palette:
 
 说明：
 
-- `cover` 用于列表缩略/OG 图；`artwork` 用于作品方图与详情主视觉，二者不要混用；主页与作品目录入口卡片会优先使用 `artworkThumbnail`（400px 缩略图）。
+- `artwork` 用于作品方图/详情主视觉与入口卡片（优先 `artworkThumbnail` 400px 缩略图）；`sharingImage` 只用于社交分享/OG 图，二者不要混用；`sharingImage` 不显示在详情页 Hero 或作品卡片上，也不生成缩略图。旧字段 `cover` 不再接受。
+- Gift 与 Album 都使用 release 的 `artwork` / `sharingImage`；`book.yml` 中 `gift.items[].giftDetails` 是商品自身的多张详情图，与 release 级字段独立。
 - `backdrop` 必须具有受支持的媒体扩展名（`.mp4/.webm/.gif/.apng/.png/.jpg/.jpeg/.webp/.avif/.svg`）。
 - `backdropCenter` 是归一化 `[x, y]` 数组，默认 `[0.5, 0.5]`；仅影响专辑详情页的 backdrop 叠层。桌面端计算重心时在左侧假设存在一个与右侧侧幕等宽的区域，backdrop 盒从该假设区域左缘延伸到实际视口右缘（中心对齐 `.syn-album-hero` 中心）；移动端导航位于顶部，直接使用视口。盒内通过 `object-fit: cover` 铺满并延伸到侧幕下方，不做额外缩放；`backdropCenter` 控制 `object-position` 在可用溢出内调整取景重心。其他页面的全局背景保持视口居中。
 - 桌面端专辑页悬停专辑 Logo 超过 480ms 会切换显示社团 Logo，移出恢复；该交互与 `logoEffect` 无关。手机端导航抽屉右上角始终显示社团 Logo。
-- 内容包内的 `cover` / `artwork` / `logo` / `backdrop` 请使用包内相对路径 `./assets/...`，会进入内容哈希管线。
+- 内容包内的 `artwork` / `sharingImage` / `logo` / `backdrop` 请使用包内相对路径 `./assets/...`，会进入内容哈希管线。
 
 #### News
 
@@ -781,7 +793,9 @@ palette:
 | `updated` | `YYYY-MM-DD` | 可选 | 不得早于 `date` |
 | `draft` | boolean | 默认 `false` | |
 | `tags` | string[] | 必填 | 每个元素为非空字符串，且必须在 `definitions.yml` 中声明 |
-| `cover` | string | 可选 | 列表图与 OG 图 |
+| `artwork` | string | 可选 | 新闻详情页顶部主图；生成 LQIP 占位，不生成缩略图；页面最大展示 700×700 |
+| `sharingImage` | string | 可选 | 仅用于社交分享/OG 图 |
+| `backdrop` | string | 可选 | 新闻详情页背景媒体（视频/GIF/图片，视口居中叠层） |
 | `path` | string | 可选 | 单字符串共享路径覆盖 |
 
 ```yaml
@@ -791,7 +805,9 @@ date: 2026-08-11
 updated: 2026-08-12
 tags:
   - release
-cover: ./assets/cover.webp
+artwork: ./assets/artwork.webp
+sharingImage: ./assets/share.webp
+backdrop: ./assets/backdrop.webp
 ```
 
 #### Page
@@ -803,7 +819,8 @@ cover: ./assets/cover.webp
 | `type` | `'page'` | 必填 | |
 | `slug` | string | 默认目录名 | 安全路由段 |
 | `draft` | boolean | 默认 `false` | |
-| `cover` | string | 可选 | 列表/页头/OG 图 |
+| `artwork` | string | 可选 | 页面详情页头主图 |
+| `sharingImage` | string | 可选 | 仅用于社交分享/OG 图 |
 | `path` | string | 可选 | 单字符串共享路径覆盖 |
 
 ```yaml
@@ -899,13 +916,13 @@ gift:
       desc:
         zh: 说明
         en: Description
-      covers:
+      giftDetails:
         - ./assets/poster-1.webp
         - ./assets/poster-2.webp
       copyright: © 2026 Example
 ```
 
-- 每项：`id`（必填非空且在 items 中唯一）、`title`（必填 Multilanguage）、`desc?`（Multilanguage）、`covers?`（非空字符串数组，指向包内资源）、`copyright?`（string）。
+- 每项：`id`（必填非空且在 items 中唯一）、`title`（必填 Multilanguage）、`desc?`（Multilanguage）、`giftDetails?`（非空字符串数组，指向包内资源）、`copyright?`（string）。
 - 未知字段报错。
 
 ### 4.8 导航栏页脚（`content/footer/<locale>.md`）
@@ -974,7 +991,7 @@ content/
 | `TabPanel` | block | `label` 必填非空 string | 只能直接放在 `TabView` 内；包含面板正文/组件 |
 | `AlbumTracklist` | block | `showArtist?` boolean（默认 `true`）、`showDesc?` boolean（默认 `false`） | 读取当前 release 的 `book.yml` album 分支 `album.discs`；无曲目时不渲染；每首曲目名称独占第一行，艺人/说明在第二行，曲目显示编号、标题、艺人、时长与可选描述 |
 | `AlbumCredit` | block | 无 | 读取当前 release 的 `book.yml` credit/copyright 与发行日期，按固定顺序渲染；没有 credit 且没有 copyright 时不渲染 |
-| `GiftItem` | block | `id` 必填非空 string | 读取当前 release 的 gift 分支 `gift.items` 中匹配项，渲染标题/说明/covers/版权；未知 id 仅 console 警告且不渲染 |
+| `GiftItem` | block | `id` 必填非空 string | 读取当前 release 的 gift 分支 `gift.items` 中匹配项，渲染标题/说明/giftDetails/版权；未知 id 仅 console 警告且不渲染 |
 | `OnlinePlayer` | block | `type` 必填 string、`link` 必填 link、`label?` string | 内置播放器；类型与链接格式在构建时校验；独立放置需点击激活；`TabView` 活动面板内自动加载；加载失败 console 警告一次并显示文字 + 外链回退 |
 
 ### 5.3 `OnlinePlayer` 链接与 CSP
@@ -1049,7 +1066,7 @@ content/
 - **壳层**：桌面端右侧固定 `240px` 半透明侧幕（含品牌、导航与可配置页脚），左侧全幅舞台；移动端顶栏 + 全屏抽屉（底部同样渲染页脚）。页脚默认包含社交图标、分割线与语言标签，来源为 `content/footer/<locale>.md`（见 4.8）。无旧顶栏/底栏/音效/音乐/主题切换按钮。
 - **定位**：专辑页进入时整站切换到该专辑 `palette` 与 `backdrop`，右上角显示专辑 `logo` 或当前语言标题；`logoEffect` 三态：`none`（默认，无阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影与移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光、提亮侧幕/移动端顶栏并使用浅色遮罩）；桌面端悬停专辑 Logo 超过 480ms 切换为社团 Logo，移出恢复；移动端抽屉右上角始终显示社团 Logo。
 - **首页四模块**：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格 + 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（首页 Markdown 正文）。`showLatestRelease: false` 时欢迎区隐藏最新作品卡；Text Brand 与最新作品卡在横向空间不足时立即换行并靠左堆叠，不压缩卡片宽度。
-- **媒体背景**：全局背景层常驻；专辑 `backdrop` 作为叠层淡入淡出；构建期会为 release artwork、release backdrop 与全局 background 生成 32px WebP LQIP data URI（视频/动图取首帧，视频首帧依赖 ffmpeg，可用 `SYNCTROL_FFMPEG_PATH` 指定；缺失或失败时警告并跳过，不阻断构建）；全局与 overlay 视频均无原生 `autoplay` 并使用 `preload="none"`，不提前发起媒体请求；仅当文档 `load` 完成且连接不受限时才由播放状态机按实际展示层开始加载与播放（`navigator.connection` 的 `saveData`、`effectiveType` 为 `slow-2g`/`2g`/`3g`、`downlink < 2` 或 `rtt > 400` 视为受限连接，保留 LQIP poster 并在连接变化时重试）：全局背景实际展示时播放，从普通页进入独立 backdrop 页面时新 overlay 视频立即开始播放、全局视频在进入过渡期间继续播放，待 overlay 实际可展示（LQIP poster 已加载，或高清媒体已加载并完成定位与淡入）且进入过渡完成并接管后再暂停并保留同一 DOM、`currentTime` 与缓冲；独立 backdrop 之间切换时全局保持暂停；返回全局背景时 overlay 开始离场即恢复全局播放，旧 overlay 视频在离场淡出期间播放、离场完成或失败后暂停并清理；只有实际展示层决定播放权限，失败回退时按恢复到的层决定，`prefers-reduced-motion`、页面隐藏/恢复和用户交互不改变背景归属，只会在允许播放时按视频单独重试浏览器被动暂停（浏览器自身省电/自动播放策略仍可能限制实际播放）；直达专辑页（有独立 backdrop）时全局视频从不播放也不加载；桌面端专辑页 backdrop 使用左侧补侧幕宽度的虚拟盒（-rail 到视口右缘）并以 `object-fit: cover` 铺满，移动端直接使用视口；不额外缩放，`backdropCenter` 计算 `object-position` 在溢出内对齐 hero 中心并调整取景重心（默认 `[0.5, 0.5]`）；其他页面只使用视口居中的全局背景；列表/成员/正文等非 eager 图片使用原生 `loading="lazy"`（由浏览器按视口接近程度延迟请求）、`fetchpriority="low"` 与 `decoding="async"`，首屏 eager 图使用 `loading="eager"` + `fetchpriority="high"`，SSR 直接输出真实 `src`（由浏览器原生懒加载策略接管），图片需在 `load` 后再等待 `HTMLImageElement.decode()` 成功才标记就绪并淡入（Cover、Backdrop 及对应缩略图一致；decode 失败按加载失败处理；视频仍按首帧/可播放就绪，不等待完整下载）；主页最新作品卡、首页作品网格与作品目录入口优先使用 `artworkThumbnail` 缩略图并在缺失时回退 `artwork`；站内链接在主鼠标/触控笔按下时立即开始路由导航（触摸与键盘激活在点击时触发），路由 chunk 由 Vue Router 的动态 `import()` 作为浏览器原生高优先级并行请求加载，不手工撤回、中止或重启图片/背景视频/背景图片请求；悬停与聚焦不做路由预取，也不触发请求操作；全局背景与 backdrop 在图片 `load` + `decode()` 完成后淡入（视频按首帧/可播放就绪）；`OnlinePlayer` 在 iframe/audio 加载完成前显示加载态，iframe 启用 `sandbox`（含脚本/同源/全屏/弹窗权限，不含 `allow-modals`）以阻止第三方试听页弹窗阻断整页点击；需要 `prefers-reduced-motion: reduce` 时仅关闭过渡动画，不改变背景播放权限；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
+- **媒体背景**：全局背景层常驻；release/news `backdrop` 作为叠层淡入淡出（release 使用专辑虚拟盒，news 使用视口居中）；构建期会为 release artwork、release backdrop、news artwork、news backdrop 与全局 background 生成 32px WebP LQIP data URI（视频/动图取首帧，视频首帧依赖 ffmpeg，可用 `SYNCTROL_FFMPEG_PATH` 指定；缺失或失败时警告并跳过，不阻断构建）；全局与 overlay 视频均无原生 `autoplay` 并使用 `preload="none"`，不提前发起媒体请求；仅当文档 `load` 完成且连接不受限时才由播放状态机按实际展示层开始加载与播放（`navigator.connection` 的 `saveData`、`effectiveType` 为 `slow-2g`/`2g`/`3g`、`downlink < 2` 或 `rtt > 400` 视为受限连接，保留 LQIP poster 并在连接变化时重试）：全局背景实际展示时播放，从普通页进入独立 backdrop 页面时新 overlay 视频立即开始播放、全局视频在进入过渡期间继续播放，待 overlay 实际可展示（LQIP poster 已加载，或高清媒体已加载并完成定位与淡入）且进入过渡完成并接管后再暂停并保留同一 DOM、`currentTime` 与缓冲；独立 backdrop 之间切换时全局保持暂停；返回全局背景时 overlay 开始离场即恢复全局播放，旧 overlay 视频在离场淡出期间播放、离场完成或失败后暂停并清理；只有实际展示层决定播放权限，失败回退时按恢复到的层决定，`prefers-reduced-motion`、页面隐藏/恢复和用户交互不改变背景归属，只会在允许播放时按视频单独重试浏览器被动暂停（浏览器自身省电/自动播放策略仍可能限制实际播放）；直达专辑页（有独立 backdrop）时全局视频从不播放也不加载；桌面端专辑页 backdrop 使用左侧补侧幕宽度的虚拟盒（-rail 到视口右缘）并以 `object-fit: cover` 铺满，移动端直接使用视口；不额外缩放，`backdropCenter` 计算 `object-position` 在溢出内对齐 hero 中心并调整取景重心（默认 `[0.5, 0.5]`）；其他页面只使用视口居中的全局背景；列表/成员/正文等非 eager 图片使用原生 `loading="lazy"`（由浏览器按视口接近程度延迟请求）、`fetchpriority="low"` 与 `decoding="async"`，首屏 eager 图使用 `loading="eager"` + `fetchpriority="high"`，SSR 直接输出真实 `src`（由浏览器原生懒加载策略接管），图片需在 `load` 后再等待 `HTMLImageElement.decode()` 成功才标记就绪并淡入（Cover、Backdrop 及对应缩略图一致；decode 失败按加载失败处理；视频仍按首帧/可播放就绪，不等待完整下载）；主页最新作品卡、首页作品网格与作品目录入口优先使用 `artworkThumbnail` 缩略图并在缺失时回退 `artwork`；站内链接在主鼠标/触控笔按下时立即开始路由导航（触摸与键盘激活在点击时触发），路由 chunk 由 Vue Router 的动态 `import()` 作为浏览器原生高优先级并行请求加载，不手工撤回、中止或重启图片/背景视频/背景图片请求；悬停与聚焦不做路由预取，也不触发请求操作；全局背景与 backdrop 在图片 `load` + `decode()` 完成后淡入（视频按首帧/可播放就绪）；`OnlinePlayer` 在 iframe/audio 加载完成前显示加载态，iframe 启用 `sandbox`（含脚本/同源/全屏/弹窗权限，不含 `allow-modals`）以阻止第三方试听页弹窗阻断整页点击；需要 `prefers-reduced-motion: reduce` 时仅关闭过渡动画，不改变背景播放权限；背景/媒体加载失败保持上一状态并只在 console 警告一次；首页与专辑详情页滚动遮罩只在首屏由浅到深（0.2 → 0.92），过首屏固定；其他页恒定深色。
 - **首屏直达专辑**：直接访问专辑详情页时，在第一次 SPA 导航之前关闭首屏自动过渡/动画（包括页面内容、封面骨架/淡入、专辑 Logo 进入动画、背景与 poster 淡入、底色与滚动遮罩过渡）；全局背景媒体若有独立 backdrop 覆盖则隐藏、不加载也不播放；后续 SPA 切换恢复正常过渡。
 - **SPA 页面过渡与定位**：路由切换先等待目标页面 chunk/数据加载完成，再执行 0.2s 淡出 + 0.2s 淡入（`out-in`，单一 `.syn-page` 容器）；缓存命中的页面同样执行过渡；跨页锚点与历史滚动恢复等待目标页面挂载后再滚动，同页 hash 立即滚动；专辑 hero 元素挂载时注册给背景层，尺寸或挂载变化时重新计算 backdrop 定位。建议在站点配置设置 `shouldPrefetch: false`，避免首次加载时预取全部路由 chunk 与点击后的目标 chunk 争抢慢网带宽；关闭后按下/点击时才加载目标路由 chunk，主题不做预取。
 - **SPA 导航加载提示**：30px 圆环加载提示出现在触发导航的点击点周围（按左上、左下、右上、右下的顺序临场选择首个能完整放入安全区的象限，圆环与点击点在横纵方向各保持 1.5rem 间距，避免被鼠标/手指/笔遮挡；整个圆环保持在 viewport 内且距四边至少 1rem，四个象限都放不下时才向内夹取；无点击坐标时回退到左上角 1rem 安全位置，层级高于全屏导航抽屉），环线宽 6px，底部完整轨道 + 圆角旋转弧段均从当前 `palette` 取色；新点击开始新导航时旧环约 0.22s 淡出后移除 DOM，同时新环在新点击位置对应象限淡入；弧段从 30% 开始随时间在 8s 内渐增至 95%，始终保留至少 5% 缺口并持续旋转（非真实字节进度，加载中不会假装满环），直到最新导航结束；只展示最新一次导航状态，旧导航即使稍后完成、失败、被取消或延迟重定向也不会覆盖/清除新导航提示；重定向继承原导航 token，已被取代的延迟重定向直接取消，同页 hash/query 与重复导航会结束被取代的旧导航提示但不显示失败；成功时弧段补满到 100% 后淡出，失败（含 guard 主动中止或 loader 错误）时立即补满 100%、整环（轨道与弧段）变红并左右抖动后淡出；`prefers-reduced-motion` 下停止旋转与抖动，仅保留颜色/淡出反馈；提示通过 `RouteLoader` 内持续挂载的视觉隐藏 live region 播报 `navigationLoading` / `navigationFailed`（成功/idle 清空），且不拦截点击；浏览器原生前进/后退与失败回滚保持页面、地址与加载状态一致，恢复失败回到已提交位置并保留 forward/state；显式静默 `history.go(delta, false)` 保持原生调用语义，按设计绕过导航监听，不要求页面随游标立即切换。标准 VuePress 生命周期下导航状态机在首次导航前安装，完整支持重定向、并发隔离与历史恢复；手动晚安装或 route meta 不可注入执行标记仅提供尽力而为的单次直接导航兼容，不保证进度守卫之前的直接失败/重定向，也不保证前置异步守卫存在时的并发历史隔离；Memory History 的完整既有历史边界与并发恢复需在首次导航前安装，晚安装不会探测或改写既有历史游标；Memory 历史恢复以原始历史导航的目标条目为准，期间外部静默移动不改变待恢复目标。
@@ -1102,6 +1119,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 | `UNKNOWN_TAG` | news 使用了 `definitions.yml` 未声明的 tag |
 | `INVALID_PALETTE` | release 缺少完整四色或 hex 不合法 |
 | `INVALID_DATE` / `INVALID_DATE_ORDER` | 日期必须是真实 `YYYY-MM-DD`，`updated` 不能早于 `date` |
+| `INVALID_ARTWORK` / `INVALID_SHARING_IMAGE` | `artwork` / `sharingImage` 不是非空字符串路径 |
 | `INVALID_BACKDROP` | `backdrop` 不是支持扩展名的媒体路径 |
 | `INVALID_BACKDROP_CENTER` | `backdropCenter` 不是 `[x, y]` 两个 0–1 之间的数字 |
 | `INVALID_LOGO_EFFECT` | `logoEffect` 只允许 `none` / `dark` / `light` |
