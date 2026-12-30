@@ -12,6 +12,18 @@
   min-height: 100vh;
 }
 
+/* SPA page transition: route data is resolved before VuePress commits the
+   route, then the old page fades out and the new page fades in over 0.2s. */
+.syn-page-enter-active,
+.syn-page-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.syn-page-enter-from,
+.syn-page-leave-to {
+  opacity: 0;
+}
+
 /* ── rail ─────────────────────────────────────────────── */
 .syn-rail {
   position: fixed;
@@ -1107,7 +1119,9 @@
     transition: none;
   }
   .syn-drawer-fade-enter-active,
-  .syn-drawer-fade-leave-active {
+  .syn-drawer-fade-leave-active,
+  .syn-page-enter-active,
+  .syn-page-leave-active {
     transition: none;
   }
 }

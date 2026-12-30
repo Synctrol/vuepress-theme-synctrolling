@@ -9,6 +9,7 @@ import { escapeSsrHead, type HeadEntryLike } from '../shared/html-head.js'
 import { installSynctrolHeadResolvers } from './i18n/head-resolvers.js'
 import Layout from './layouts/Layout.vue'
 import { installInternalLinkInterception } from './navigation/intercept-internal-links.js'
+import { installPageScrollBehavior } from './navigation/page-transition.js'
 import './styles/index.js'
 
 installSynctrolHeadResolvers()
@@ -30,6 +31,7 @@ export default defineClientConfig({
       const router = useRouter()
       const routes = useRoutes()
       const siteData = useSiteData()
+      installPageScrollBehavior(router)
       const uninstall = installInternalLinkInterception(
         router,
         siteData.value.base,

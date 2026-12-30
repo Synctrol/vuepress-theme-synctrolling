@@ -35,11 +35,15 @@ import {
   readSavedLocale,
 } from '../i18n/locale-state.js'
 import { applyPaletteVars } from '../media/palette.js'
+import {
+  notifyPageEntered,
+  resolveTransitionPath,
+} from '../navigation/page-transition.js'
 
 const theme = useThemeOptions()
 provide(SYNCTROL_THEME_OPTIONS_KEY, theme)
 
-const { page, siteData } = useData()
+const { page, siteData, routePath: vuepressRoutePath } = useData()
 
 const data = computed(
   () => page.value.frontmatter.synctrol as SynctrolPageData | undefined,
@@ -51,9 +55,16 @@ const isNotFound = computed(
 )
 const base = computed(() => siteData.value.base ?? '/')
 const routePath = computed(() => page.value.path ?? '/')
+const transitionPath = computed(() =>
+  resolveTransitionPath(vuepressRoutePath.value, page.value.path),
+)
 const localeKeys = Object.keys(theme.locales)
 const locale = ref<LocaleKey>(theme.mainLocale)
 const drawerOpen = ref(false)
+
+function onPageEntered(): void {
+  notifyPageEntered(transitionPath.value)
+}
 
 const messages = computed<LocaleMessages>(
   () =>
@@ -214,19 +225,30 @@ onBeforeUnmount(() => {
     <MobileHeader />
     <NavDrawer />
     <main id="syn-main" class="syn-stage">
-      <HomePage v-if="variant?.view.kind === 'home'" />
-      <ReleaseIndexPage v-else-if="variant?.view.kind === 'release-index'" />
-      <ReleaseDetailPage v-else-if="variant?.view.kind === 'release-detail'" />
-      <NewsCollectionPage
-        v-else-if="
-          variant?.view.kind === 'news-index' ||
-          variant?.view.kind === 'news-tag' ||
-          variant?.view.kind === 'news-tags-index'
-        "
-      />
-      <NewsDetailPage v-else-if="variant?.view.kind === 'news-detail'" />
-      <PageDetailPage v-else-if="variant?.view.kind === 'page-detail'" />
-      <NotFoundView v-else />
+      <Transition
+        name="syn-page"
+        mode="out-in"
+        @enter="onPageEntered"
+        @after-enter="onPageEntered"
+      >
+        <div :key="transitionPath" class="syn-page">
+          <HomePage v-if="variant?.view.kind === 'home'" />
+          <ReleaseIndexPage v-else-if="variant?.view.kind === 'release-index'" />
+          <ReleaseDetailPage
+            v-else-if="variant?.view.kind === 'release-detail'"
+          />
+          <NewsCollectionPage
+            v-else-if="
+              variant?.view.kind === 'news-index' ||
+              variant?.view.kind === 'news-tag' ||
+              variant?.view.kind === 'news-tags-index'
+            "
+          />
+          <NewsDetailPage v-else-if="variant?.view.kind === 'news-detail'" />
+          <PageDetailPage v-else-if="variant?.view.kind === 'page-detail'" />
+          <NotFoundView v-else />
+        </div>
+      </Transition>
     </main>
   </div>
 </template>

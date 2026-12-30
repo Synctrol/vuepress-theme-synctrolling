@@ -12,6 +12,12 @@ const appName = readdirSync(resolve(dist, 'assets')).find((name) =>
 assert.ok(appName, 'missing built showcase app JS')
 
 const startPath = '/article/masterpiece-added/'
+const warnings = []
+const originalWarn = console.warn
+console.warn = (...args) => {
+  warnings.push(args.map((value) => String(value)).join(' '))
+  originalWarn(...args)
+}
 const window = new Window({ url: `http://localhost${startPath}` })
 window.localStorage.setItem('synctrol:locale', 'en')
 window.document.write(
@@ -183,6 +189,11 @@ await waitFor(
   () => window.document.querySelector('h1')?.textContent === '“Masterpiece” added',
   'initial English news detail',
 )
+assert.equal(
+  window.document.querySelectorAll('.syn-page').length,
+  1,
+  'SPA page content should render inside a single transition root',
+)
 assertHead('news detail', {
   title: '“Masterpiece” added',
   description: 'La prière’s Masterpiece is now part of the releases index.',
@@ -279,5 +290,12 @@ assertHead('404', {
 })
 assert.equal(parseJsonLd().length, 0)
 assert.equal(window.document.querySelectorAll('meta[property="og:title"]').length, 0)
+assert.equal(
+  warnings.some((message) =>
+    /non-element root node|Component inside <Transition>/.test(message),
+  ),
+  false,
+  `unexpected Vue transition warning: ${warnings.join('\n')}`,
+)
 
 console.log('test-showcase-client: ok')
