@@ -221,6 +221,7 @@ html:has(.syn-app.is-initial-album) body {
   bottom: 0;
   width: var(--syn-rail-width);
   z-index: 20;
+  border-radius: 0;
   background: rgba(var(--base-rgb), 0.42);
   -webkit-backdrop-filter: blur(14px) saturate(1.08);
   backdrop-filter: blur(14px) saturate(1.08);
@@ -279,6 +280,7 @@ html:has(.syn-app.is-initial-album) body {
 .syn-nav--rail a {
   display: block;
   padding: 18px 40px 18px 34px;
+  border-radius: 0;
   text-align: right;
   font-size: var(--syn-font-size-nav);
   font-weight: var(--fw-nav);
@@ -573,12 +575,14 @@ html:has(.syn-app.is-initial-album) body {
 /* ── mobile header / drawer ───────────────────────────── */
 .syn-mobile-header {
   display: none;
+  border-radius: 0;
 }
 
 .syn-drawer {
   position: fixed;
   inset: 0;
   z-index: 60;
+  border-radius: 0;
   background: rgba(var(--base-rgb), 0.5);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
@@ -601,6 +605,7 @@ html:has(.syn-app.is-initial-album) body {
   width: 100%;
   height: 100%;
   padding: 0 18px 32px;
+  border-radius: 0;
   background: rgba(var(--base-rgb), 0.66);
   overflow-y: auto;
 }
@@ -641,6 +646,7 @@ html:has(.syn-app.is-initial-album) body {
   display: block;
   padding: 18px 0;
   border-bottom: 1px solid var(--line);
+  border-radius: 0;
   text-align: right;
   font-size: 1.125rem;
   font-weight: var(--fw-nav);

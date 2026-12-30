@@ -142,6 +142,9 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toMatch(
       /filter:\s*drop-shadow\(0 1px 2px rgba\(var\(--base-rgb\), 0\.9\)\)\s*drop-shadow\(0 3px 8px rgba\(var\(--base-rgb\), 0\.7\)\);/,
     )
+    expect(shell).toMatch(/\.syn-drawer\s*\{[^}]*border-radius: 0;/)
+    expect(shell).toMatch(/\.syn-drawer__panel\s*\{[^}]*border-radius: 0;/)
+    expect(shell).toMatch(/\.syn-drawer\s*\{[^}]*z-index: 60;/)
     expect(shell).not.toMatch(/\.syn-route-loader\s*\{[^}]*top:/)
     expect(shell).not.toMatch(/\.syn-route-loader\s*\{[^}]*left:/)
     expect(shell).toMatch(/\.syn-route-loader\.is-loading\s*\{[^}]*syn-route-loader-enter/)
