@@ -27,6 +27,8 @@
   --muted: rgba(var(--highlight-rgb), 0.64);
   --faint: rgba(var(--highlight-rgb), 0.42);
   --panel: rgba(var(--base-rgb), 0.54);
+  /* Fixed semantic error signal for SPA navigation failures. */
+  --syn-route-loader-error: #ff5c5c;
 
   /* Geometry (not configurable) */
   --syn-radius: 0;

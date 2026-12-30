@@ -208,10 +208,23 @@ assert.equal(initialJsonLd[0].headline, '“Masterpiece” added')
 assert.equal(initialJsonLd[0].description, 'La prière’s Masterpiece is now part of the releases index.')
 
 // 2. News index.
+assert.equal(
+  window.document.querySelector('.syn-route-loader'),
+  null,
+  'route loader should be idle on first paint',
+)
 navigateByClick('/news/')
+await waitFor(
+  () => window.document.querySelector('.syn-route-loader'),
+  'route loader shown during navigation',
+)
 await waitFor(
   () => window.document.querySelector('h1')?.textContent === 'News',
   'news index',
+)
+await waitFor(
+  () => window.document.querySelector('.syn-route-loader') === null,
+  'route loader fade out after navigation',
 )
 assertHead('news index', {
   title: 'News',

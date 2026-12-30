@@ -8,7 +8,7 @@ describe('default locale messages', () => {
   it('exports complete chinese and english catalogs with the same keys', () => {
     expect(Object.keys(zhMessages).sort()).toEqual(keys.sort())
     expect(keys).toHaveLength(Object.keys(zhMessages).length)
-    expect(keys).toHaveLength(42)
+    expect(keys).toHaveLength(44)
   })
 
   it('uses the approved english translation-unavailable copy', () => {
@@ -48,6 +48,10 @@ describe('default locale messages', () => {
     expect(zhMessages.creditWebDesign).toBe('网页设计')
     expect(zhMessages.creditProducer).toBe('制作人')
     expect(zhMessages.creditSpecialThanks).toBe('特别鸣谢')
+    expect(zhMessages.navigationLoading).toBe('正在切换页面')
+    expect(enMessages.navigationLoading).toBe('Loading page')
+    expect(zhMessages.navigationFailed).toBe('页面加载失败')
+    expect(enMessages.navigationFailed).toBe('Page failed to load')
   })
 
   it('drops retired audio, theme, platform and legacy messages', () => {

@@ -20,6 +20,7 @@ import NotFoundView from '../components/NotFoundView.vue'
 import PageDetailPage from '../components/PageDetailPage.vue'
 import ReleaseDetailPage from '../components/ReleaseDetailPage.vue'
 import ReleaseIndexPage from '../components/ReleaseIndexPage.vue'
+import RouteLoader from '../components/RouteLoader.vue'
 import SideRail from '../components/SideRail.vue'
 import {
   SYNCTROL_CONTEXT_KEY,
@@ -241,6 +242,7 @@ onBeforeUnmount(() => {
     <AlbumBrandSlot v-if="isAlbum" />
     <MobileHeader />
     <NavDrawer />
+    <RouteLoader />
     <main id="syn-main" class="syn-stage">
       <Transition
         name="syn-page"

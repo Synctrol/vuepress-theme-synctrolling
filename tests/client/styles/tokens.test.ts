@@ -136,6 +136,27 @@ describe('design tokens and CSS contracts', () => {
     expect(shell).toMatch(/\.syn-page-enter-active,\s*\n\.syn-page-leave-active\s*\{[^}]*transition: opacity 0\.2s ease;/)
     expect(shell).toMatch(/\.syn-page-enter-from,\s*\n\.syn-page-leave-to\s*\{[^}]*opacity: 0;/)
     expect(shell).toMatch(/\.syn-home-tile\.is-all \.syn-cover img\.syn-img\s*\{[^}]*filter:/)
+    expect(tokens).toContain('--syn-route-loader-error:')
+    expect(shell).toMatch(/\.syn-route-loader\s*\{[^}]*z-index: 70;[^}]*width: 30px;[^}]*height: 30px;/)
+    expect(shell).toMatch(/\.syn-route-loader\s*\{[^}]*var\(--palette-highlight\) 40%/)
+    expect(shell).toMatch(
+      /filter:\s*drop-shadow\(0 1px 2px rgba\(var\(--base-rgb\), 0\.9\)\)\s*drop-shadow\(0 3px 8px rgba\(var\(--base-rgb\), 0\.7\)\);/,
+    )
+    expect(shell).not.toMatch(/\.syn-route-loader\s*\{[^}]*top:/)
+    expect(shell).not.toMatch(/\.syn-route-loader\s*\{[^}]*left:/)
+    expect(shell).toMatch(/\.syn-route-loader\.is-loading\s*\{[^}]*syn-route-loader-enter/)
+    expect(shell).toMatch(/@keyframes syn-route-loader-enter/)
+    expect(shell).toMatch(/\.syn-route-loader\.is-leaving\s*\{[^}]*animation: syn-route-loader-leave 0\.22s ease-out forwards;/)
+    expect(shell).toMatch(/@keyframes syn-route-loader-leave/)
+    expect(shell).toMatch(/\.syn-route-loader__track,\s*\n\.syn-route-loader__arc\s*\{[^}]*stroke-width: 6;/)
+    expect(shell).toMatch(/\.syn-route-loader__arc\s*\{[^}]*stroke-linecap: round;[^}]*stroke-dasharray: 22 100;[^}]*syn-route-loader-fill/)
+    expect(shell).toMatch(/\.syn-route-loader\.is-error \.syn-route-loader__arc\s*\{[^}]*stroke-dasharray: 100 100;[^}]*animation: none;/)
+    expect(shell).toMatch(
+      /@keyframes syn-route-loader-fill\s*\{[\s\S]*stroke-dasharray: 22 100;[\s\S]*stroke-dasharray: 87 100;/,
+    )
+    expect(shell).toMatch(/\.syn-route-loader\.is-error\s*\{[^}]*var\(--syn-route-loader-error\)[^}]*syn-route-loader-shake/)
+    expect(shell).toMatch(/@keyframes syn-route-loader-shake/)
+    expect(shell).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.syn-route-loader__arc\s*\{[^}]*animation: none;/)
     const components = readStyle('components.css')
     expect(components).toContain('.syn-button__arrow')
     expect(components).toContain('.syn-button-group')
@@ -208,5 +229,6 @@ describe('design tokens and CSS contracts', () => {
       'utf8',
     )
     expect(layout).toContain(':scroll-veil="isHome || isAlbum"')
+    expect(layout).toContain('<RouteLoader />')
   })
 })

@@ -68,6 +68,8 @@ export interface LocaleMessages {
   creditWebDesign: string
   creditProducer: string
   creditSpecialThanks: string
+  navigationLoading: string
+  navigationFailed: string
 }
 
 export interface LocaleOptions {

@@ -43,6 +43,8 @@ export const zhMessages: LocaleMessages = {
   creditWebDesign: '网页设计',
   creditProducer: '制作人',
   creditSpecialThanks: '特别鸣谢',
+  navigationLoading: '正在切换页面',
+  navigationFailed: '页面加载失败',
 }
 
 export const enMessages: LocaleMessages = {
@@ -90,4 +92,6 @@ export const enMessages: LocaleMessages = {
   creditWebDesign: 'Web Design',
   creditProducer: 'Producer',
   creditSpecialThanks: 'Special Thanks',
+  navigationLoading: 'Loading page',
+  navigationFailed: 'Page failed to load',
 }
