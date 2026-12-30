@@ -42,13 +42,20 @@ interface NetworkInformationLike {
   removeEventListener?: (type: 'change', listener: () => void) => void
 }
 
-const props = defineProps<{
+const props = withDefaults(
+  defineProps<{
   background: PageBackground
   globalBackground: PageBackground
   scrollVeil: boolean
   /** Explicitly registered album hero element; undefined falls back to DOM lookup. */
   heroElement?: HTMLElement | null
-}>()
+  /** Whether the active overlay uses the album hero virtual box instead of the viewport. */
+  albumBackdrop?: boolean
+  }>(),
+  {
+    albumBackdrop: true,
+  },
+)
 
 const reducedMotion = ref(false)
 const scrollTop = ref(0)
@@ -114,32 +121,35 @@ function layoutAlbumBackdrops(): void {
   if (typeof window === 'undefined') return
   const root = rootElement.value
   if (root === null) return
-  const hero =
-    props.heroElement === undefined
+  const albumMode = props.albumBackdrop !== false
+  const hero = albumMode
+    ? props.heroElement === undefined
       ? root.ownerDocument.querySelector<HTMLElement>('.syn-album-hero')
       : props.heroElement
+    : null
   syncObservedHero(hero)
-  if (hero === null) {
+  if (albumMode && hero === null) {
     // Keep the last valid placement for layers that are currently visible or
-    // leaving; newly entering layers stay without data-layout-ready until the
-    // new page registers its hero element.
+    // leaving; newly entering album layers stay without data-layout-ready
+    // until the new page registers its hero element.
     return
   }
 
   const rootRect = root.getBoundingClientRect()
   const viewportWidth = rootRect.width || window.innerWidth
   const viewportHeight = rootRect.height || window.innerHeight
-  const heroRect = hero.getBoundingClientRect()
+  if (viewportWidth <= 0 || viewportHeight <= 0) return
+  const heroRect = albumMode && hero !== null ? hero.getBoundingClientRect() : null
   if (
-    viewportWidth <= 0 ||
-    viewportHeight <= 0 ||
-    heroRect.width <= 0 ||
-    heroRect.height <= 0
+    albumMode &&
+    (heroRect === null || heroRect.width <= 0 || heroRect.height <= 0)
   ) {
     return
   }
   const heroDocumentCenterY =
-    heroRect.top + (window.scrollY || 0) + heroRect.height / 2
+    heroRect === null
+      ? 0
+      : heroRect.top + (window.scrollY || 0) + heroRect.height / 2
 
   for (const layer of overlayLayers.value) {
     if (layer.state === 'leaving') continue
@@ -163,8 +173,13 @@ function layoutAlbumBackdrops(): void {
     const boxWidth = mediaRect.width || viewportWidth
     const boxHeight = mediaRect.height || viewportHeight
     const heroCenterX =
-      heroRect.left + heroRect.width / 2 - mediaRect.left
-    const heroCenterY = heroDocumentCenterY - mediaRect.top
+      albumMode && heroRect !== null
+        ? heroRect.left + heroRect.width / 2 - mediaRect.left
+        : boxWidth / 2
+    const heroCenterY =
+      albumMode && heroRect !== null
+        ? heroDocumentCenterY - mediaRect.top
+        : boxHeight / 2
     const position = computeBackdropObjectPosition({
       viewportWidth: boxWidth,
       viewportHeight: boxHeight,
@@ -801,6 +816,11 @@ watch(
 )
 
 watch(
+  () => props.albumBackdrop,
+  () => scheduleAlbumBackdropLayout(),
+)
+
+watch(
   () => {
     const center = props.background.backdropCenter
     return [
@@ -1112,7 +1132,10 @@ const veilOpacity = computed(() =>
       class="syn-bg-layer syn-bg-overlay"
       :class="[
         `is-${layer.state}`,
-        { 'is-media-ready': layer.loaded && !layer.failed },
+        {
+          'is-media-ready': layer.loaded && !layer.failed,
+          'is-viewport-backdrop': albumBackdrop === false,
+        },
       ]"
     >
       <video

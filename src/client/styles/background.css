@@ -107,6 +107,11 @@ a {
   transition: opacity 0.32s ease;
 }
 
+.syn-bg-overlay.is-viewport-backdrop .syn-bg-media {
+  left: 0;
+  width: 100%;
+}
+
 .syn-bg-overlay.is-media-ready[data-layout-ready='true'] .syn-bg-media {
   opacity: 1;
 }
@@ -143,6 +148,11 @@ a {
   max-height: none;
   transform: scale(1.08);
   transition: opacity 0.32s ease;
+}
+
+.syn-bg-overlay.is-viewport-backdrop .syn-bg-poster {
+  left: 0;
+  width: 100%;
 }
 
 .syn-bg-global.is-media-ready .syn-bg-poster {

@@ -236,6 +236,7 @@ onBeforeUnmount(() => {
       :background="activeBackground"
       :global-background="globalBackground"
       :hero-element="albumHero"
+      :album-backdrop="isAlbum"
       :scroll-veil="isHome || isAlbum"
     />
     <SideRail />
