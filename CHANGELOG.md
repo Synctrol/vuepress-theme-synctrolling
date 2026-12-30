@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- 构建期 LQIP + blur-up：为 release artwork、release backdrop 与全局 background 自动生成 32px WebP data URI 占位图，写入 `artworkLqip` / `background.lqip` / `globalBackground.lqip` 等可选页面数据字段；`SynImage` 与 `MediaBackground` 支持模糊占位、高清媒体就绪后的淡入，并兼容无 LQIP 的旧数据。
+- 视频与动图 LQIP：对视频（mp4/webm）提取第一帧作为 LQIP，对 GIF/动态图片读取首帧；视频首帧依赖构建环境中的 `ffmpeg`（可用 `SYNCTROL_FFMPEG_PATH` 指定），缺失或提取失败时仅跳过对应 LQIP 并警告，不阻断构建。
+- `sharp` 加入主题运行时依赖，仅在编译器端按需加载生成缩略图，不进入客户端 bundle。
+- SPA 页面切换加入 0.2s 淡出 / 0.2s 淡入过渡；切换在当前页面数据加载完成后才开始，缓存命中的路由同样执行过渡。
+- 背景视频播放状态机：全局视频改为无原生 `autoplay`（`preload="auto"` 可预加载），按实际展示层播放：从普通页进入独立 backdrop 时新 overlay 视频立即播放、全局视频在进入过渡期间继续播放，待 overlay 实际可展示（LQIP poster 或已定位的高清媒体）且进入淡入完成并接管后再暂停并保留同一 DOM/播放进度；独立 backdrop 之间切换全局保持暂停；返回全局背景时 overlay 开始离场即恢复；overlay 视频离场完成后暂停清理；失败回退按恢复层决定；`prefers-reduced-motion`、页面隐藏/恢复与用户交互不改变播放归属；直达独立背景专辑页时全局视频只预加载、不播放。
+- 修复 SPA 页面过渡与背景定位：页面过渡统一使用真实单根容器；专辑 hero 挂载后重新计算 backdrop 定位；跨页锚点与历史滚动恢复等待目标页面挂载；缓存背景与锚点导航的定位/滚动时序恢复正常。
+- 媒体类型补充 `.apng` 支持；LQIP 媒体类型优先基于 URL 编码后的公开路径判断，修复含 `#`/`?` 的视频文件误判；对默认图像独立于动画帧的 APNG 提取第一动画帧并保留 `PLTE`/`tRNS` 等必要元数据；FFmpeg 首帧先缩小到 64px 再输出 PNG，并加强子进程结束处理。
+- 自动播放被拒绝或浏览器被动暂停时，仅对当前允许播放的视频在用户交互、媒体就绪、可见性变化或背景切换时重试，并按视频使用冷却窗口避免重试循环；overlay 离场时保留其最后一次有效定位，避免高清背景回退到 poster。
+- 直达专辑详情页首屏在首次 SPA 导航前关闭全部自动过渡/动画（页面、封面、Logo、背景/poster、底色与滚动遮罩），全局背景被独立 backdrop 覆盖时隐藏并禁止播放。
+- 404 未匹配路由的 SPA 过渡 key 与 enter 通知使用实际路由路径，与滚动协调路径保持一致。
+- 修复 reduced-motion 下 overlay poster 过渡优先级，以及首页「全部作品」卡片的滤镜/缩放覆盖 LQIP 占位层的问题。
+
 ## [0.4.6] - 2026-12-30
 
 ### Fixed

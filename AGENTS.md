@@ -85,7 +85,7 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 固定深色主题，不提供真实亮暗切换；保留 `color-scheme: dark`、`data-theme="dark"` 与兼容性媒体查询。
 - 排版角色固定在 `typography.css`/`tokens.css`：Display `3rem`/200、Heading `1.5rem`/300、Body `1rem`/400、Nav `1rem`/400、Meta `0.75rem`/600；字体 `Plus Jakarta Sans` + `Noto Sans SC`。不要用 `var(--fs-*)` 旧变量或新增字体配置。
 - 断点与壳层几何沿用现有规范：移动壳层 ≤ `900px`、桌面侧幕 `min-width: 901px`、较窄桌面/平板调整 ≤ `1199px`；侧幕宽度 `240px` 固定。
-- 背景与品牌过渡要支持 `prefers-reduced-motion: reduce`；媒体加载失败保持上一状态并只在 console 警告一次。
+- 背景与品牌过渡要支持 `prefers-reduced-motion: reduce`；从普通页进入独立 backdrop 时新 overlay 立即播放、全局保持播放直到 overlay 具备可见内容（poster 或定位完成的高清媒体）且淡入完成并接管后再暂停并保留进度，独立 backdrop 之间切换全局保持暂停，返回全局背景时 overlay 开始离场即恢复，overlay 离场完成后暂停清理；reduced-motion、页面隐藏与用户交互不改变播放归属；媒体加载失败保持上一状态并只在 console 警告一次。
 - CSS 选择器使用 `syn-` 前缀；组件样式集中在 `components.css`，壳层在 `shell.css`，内容排版在 `article.css`。
 
 ### 编译器与 Schema
@@ -133,7 +133,8 @@ node scripts/scrape-cdcat.mjs    # 重新抓取 CDCat 专辑内容到 examples/s
 - 首页四模块固定顺序：欢迎区（背景媒体、credits、Text Brand、最新作品卡）、最近作品（方图网格，启用索引时 7 专辑 + 1 全部作品入口）、最近新闻（最多 4 条 + 全部新闻入口）、关于我们（Home Markdown 正文）。
 - 专辑详情页：模板组装封面、本地化标题、`hint`、右上角专辑 Logo/标题回退；进入专辑切换整站 `palette` 与 `backdrop`，离开恢复。`logoEffect` 三态：`none`（默认，无 Logo 阴影、无移动端顶部遮罩、不改变 navbar 明暗）、`dark`（深色 Logo 阴影 + 移动端深色遮罩，不改变 navbar 明暗）、`light`（浅色辉光 + 提亮侧幕/移动端顶栏与浅色遮罩）。
 - 专辑桌面端悬停专辑 Logo 480ms 后切换显示社团 Logo，移出恢复（`AlbumBrandSlot.vue` 中 `SITE_PREVIEW_DELAY_MS`），仅桌面宽度生效；手机端不受影响。
-- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 桌面端使用左侧补侧幕宽度的虚拟盒（从 -rail 到视口右缘，中心对齐 hero），移动端直接使用视口，`object-fit: cover` 铺满不额外缩放，`backdropCenter` 控制 `object-position`（默认 `[0.5, 0.5]`），其他页面保持视口居中；完全遮住时暂停全局视频；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、`loading`/`fetchpriority`/`decoding=async`），`OnlinePlayer` 显示加载态；页面隐藏时暂停背景视频；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下即时切换且视频不自动播放。
+- 媒体背景：全局背景层常驻；`backdrop` 叠层淡入淡出；专辑页 backdrop 桌面端使用左侧补侧幕宽度的虚拟盒（从 -rail 到视口右缘，中心对齐 hero），移动端直接使用视口，`object-fit: cover` 铺满不额外缩放，`backdropCenter` 控制 `object-position`（默认 `[0.5, 0.5]`），其他页面保持视口居中；全局视频无原生 `autoplay`，由状态机按实际展示层控制：全局背景可见时播放；从普通页进入独立 backdrop 时新 overlay 立即播放、全局持续到 overlay 实际可见并完成淡入接管后再暂停并保留同一 DOM/currentTime；独立 backdrop 间切换全局保持暂停；返回全局背景时 overlay 开始离场即恢复，overlay 离场完成后暂停清理；自动播放被拒绝或浏览器被动暂停时仅对允许播放的视频按冷却重试；直达专辑页首屏不播放全局视频（可预加载）且直到首次 SPA 导航前关闭所有首屏自动过渡/动画；背景媒体/图片按 `SynImage` 渐进淡入（骨架占位、`loading`/`fetchpriority`/`decoding=async`），`OnlinePlayer` 显示加载态；首页/专辑首屏滚动遮罩 0.2 → 0.92，过首屏固定；其他页恒定深色；`prefers-reduced-motion` 下仅关闭过渡，不改变背景播放归属。
+- LQIP / 页面过渡：release artwork、backdrop、全局 background 在构建期生成 32px WebP LQIP（视频/动图首帧；视频依赖 ffmpeg，可用 `SYNCTROL_FFMPEG_PATH`，失败只警告跳过）；SPA 页面在目标数据加载完成后做 0.2s 淡出/淡入，跨页滚动等待目标页面挂载，背景定位通过注册的实际 hero 元素计算。
 - 语言切换不刷新、不改 URL，初始优先级「`synctrol:locale` → 浏览器语言 → `mainLocale`」，同步 `<html lang>`、title/description、OG 与 JSON-LD。
 
 ### Markdown 组件白名单
