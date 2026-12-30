@@ -10,7 +10,7 @@ const palette = {
 }
 
 describe('collectPackageDeclaredPaths', () => {
-  it('collects artwork, cover, logo, backdrop and gift covers without duplicates', () => {
+  it('collects artwork, sharing image, logo, backdrop and gift details without duplicates', () => {
     const pkg: CompiledContentPackage = {
       dir: '/content/releases/demo',
       identity: 'release:demo',
@@ -19,8 +19,8 @@ describe('collectPackageDeclaredPaths', () => {
         slug: 'demo',
         date: '2026-01-01',
         draft: false,
-        cover: './assets/cover.webp',
         artwork: './assets/artwork.webp',
+        sharingImage: './assets/cover.webp',
         logo: './assets/cover.webp',
         backdrop: './assets/backdrop.mp4',
         palette,
@@ -33,7 +33,7 @@ describe('collectPackageDeclaredPaths', () => {
             {
               id: 'poster',
               title: 'Poster',
-              covers: ['./assets/poster.webp', './assets/cover.webp'],
+              giftDetails: ['./assets/poster.webp', './assets/cover.webp'],
             },
           ],
         },
@@ -41,14 +41,14 @@ describe('collectPackageDeclaredPaths', () => {
     }
 
     expect(collectPackageDeclaredPaths(pkg)).toEqual([
-      './assets/cover.webp',
       './assets/artwork.webp',
+      './assets/cover.webp',
       './assets/backdrop.mp4',
       './assets/poster.webp',
     ])
   })
 
-  it('skips remote URLs and collects gift covers for gift books', () => {
+  it('skips remote URLs and collects gift details for gift books', () => {
     const pkg: CompiledContentPackage = {
       dir: '/content/releases/demo',
       identity: 'release:demo',
@@ -57,7 +57,7 @@ describe('collectPackageDeclaredPaths', () => {
         slug: 'demo',
         date: '2026-01-01',
         draft: false,
-        cover: 'https://example.com/cover.webp',
+        sharingImage: 'https://example.com/cover.webp',
         palette,
       },
       book: {
@@ -65,7 +65,7 @@ describe('collectPackageDeclaredPaths', () => {
         title: 'Merch',
         gift: {
           items: [
-            { id: 'sticker', title: 'Sticker', covers: ['./assets/sticker.webp'] },
+            { id: 'sticker', title: 'Sticker', giftDetails: ['./assets/sticker.webp'] },
           ],
         },
       },

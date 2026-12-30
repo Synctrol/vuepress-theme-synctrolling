@@ -20,9 +20,9 @@ const view = computed(() => {
     data-testid="page-detail"
   >
     <SynImage
-      v-if="view.cover"
+      v-if="view.artwork"
       class="syn-article__cover"
-      :src="view.cover"
+      :src="view.artwork"
       :alt="view.title"
       loading="eager"
       fetchpriority="high"

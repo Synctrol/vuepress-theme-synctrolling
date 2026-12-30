@@ -2,4 +2,5 @@ type: news
 slug: formats
 date: 2026-08-10
 tags: [release]
-cover: ./assets/cover.svg
+artwork: ./assets/artwork.svg
+sharingImage: ./assets/cover.svg

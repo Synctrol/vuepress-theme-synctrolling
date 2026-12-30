@@ -84,7 +84,7 @@ export interface NewsItemView {
   date: string
   updated?: string
   description?: string
-  cover?: string
+  artwork?: string
   tags: NewsTagView[]
   isDraft: boolean
   isFallback: boolean
@@ -141,7 +141,7 @@ export interface GiftItemView {
   id: string
   title: string
   desc?: string
-  covers: string[]
+  giftDetails: string[]
   copyright?: string
 }
 
@@ -162,7 +162,7 @@ export interface ReleaseDetailView {
   logoEffect?: LogoEffect
   artwork?: string
   artworkLqip?: string
-  cover?: string
+  sharingImage?: string
   backdrop?: MediaRef
   book?: AlbumBookView | GiftBookView
   showDraftBadge: boolean
@@ -199,7 +199,10 @@ export interface NewsDetailView {
   title: string
   date: string
   updated?: string
-  cover?: string
+  artwork?: string
+  artworkLqip?: string
+  sharingImage?: string
+  backdrop?: MediaRef
   tags: NewsTagView[]
   isFallback: boolean
   isDraft: boolean
@@ -210,7 +213,8 @@ export interface PageDetailView {
   kind: 'page-detail'
   slug: string
   title: string
-  cover?: string
+  artwork?: string
+  sharingImage?: string
   isFallback: boolean
   isDraft: boolean
   translationUnavailableMessage?: string
@@ -241,7 +245,7 @@ export interface AlbumPageData {
   palette: Palette4
   artwork?: string
   artworkLqip?: string
-  cover?: string
+  sharingImage?: string
   backdrop?: MediaRef
   logo?: string
   logoEffect?: LogoEffect

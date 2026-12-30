@@ -54,7 +54,7 @@ function expectDiagnostic(
 }
 
 describe('parseBook gift YAML', () => {
-  it('parses gift items with covers and rejects retired links', () => {
+  it('parses gift items with giftDetails and rejects retired links', () => {
     const path = writeBook(`
 type: gift
 title:
@@ -69,7 +69,7 @@ gift:
       desc:
         zh: 描述
         en: Description
-      covers:
+      giftDetails:
         - ./assets/poster.webp
       copyright: © Synctrol
 `)
@@ -83,7 +83,7 @@ gift:
             id: 'poster',
             title: { zh: '海报', en: 'Poster' },
             desc: { zh: '描述', en: 'Description' },
-            covers: ['./assets/poster.webp'],
+            giftDetails: ['./assets/poster.webp'],
             copyright: '© Synctrol',
           },
         ],

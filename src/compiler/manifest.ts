@@ -29,8 +29,8 @@ const ALLOWED_FIELDS: Record<ContentType, readonly string[]> = {
     'slug',
     'date',
     'draft',
-    'cover',
     'artwork',
+    'sharingImage',
     'path',
     'hint',
     'logo',
@@ -46,10 +46,12 @@ const ALLOWED_FIELDS: Record<ContentType, readonly string[]> = {
     'updated',
     'draft',
     'tags',
-    'cover',
+    'artwork',
+    'sharingImage',
+    'backdrop',
     'path',
   ],
-  page: ['type', 'slug', 'draft', 'cover', 'path'],
+  page: ['type', 'slug', 'draft', 'artwork', 'sharingImage', 'path'],
 }
 
 function invalid(code: string, message: string, path: string): never {
@@ -207,8 +209,8 @@ function parseDate(value: unknown, field: string, path: string): string {
 }
 
 const ASSET_ERROR_CODES = {
-  cover: 'INVALID_COVER',
   artwork: 'INVALID_ARTWORK',
+  sharingImage: 'INVALID_SHARING_IMAGE',
   logo: 'INVALID_LOGO',
   backdrop: 'INVALID_BACKDROP',
 } as const
@@ -402,8 +404,12 @@ export function parseContentManifest(
         ...(raw.palette as Record<'base' | 'surface' | 'accent' | 'highlight', string>),
       } as ReleaseManifest['palette'],
     }
-    const cover = parseOptionalAsset(raw.cover, 'cover', contentYmlPath)
     const artwork = parseOptionalAsset(raw.artwork, 'artwork', contentYmlPath)
+    const sharingImage = parseOptionalAsset(
+      raw.sharingImage,
+      'sharingImage',
+      contentYmlPath,
+    )
     const logo = parseOptionalAsset(raw.logo, 'logo', contentYmlPath)
     const logoEffect = parseOptionalLogoEffect(
       raw.logoEffect,
@@ -415,8 +421,8 @@ export function parseContentManifest(
       contentYmlPath,
     )
     const hint = parseOptionalHint(raw.hint, mainLocale, contentYmlPath)
-    if (cover !== undefined) manifest.cover = cover
     if (artwork !== undefined) manifest.artwork = artwork
+    if (sharingImage !== undefined) manifest.sharingImage = sharingImage
     if (logo !== undefined) manifest.logo = logo
     if (logoEffect !== undefined) manifest.logoEffect = logoEffect
     if (backdrop !== undefined) manifest.backdrop = backdrop
@@ -447,16 +453,30 @@ export function parseContentManifest(
       draft,
       tags: parseTags(raw.tags, contentYmlPath),
     }
-    const cover = parseOptionalAsset(raw.cover, 'cover', contentYmlPath)
+    const artwork = parseOptionalAsset(raw.artwork, 'artwork', contentYmlPath)
+    const sharingImage = parseOptionalAsset(
+      raw.sharingImage,
+      'sharingImage',
+      contentYmlPath,
+    )
+    const backdrop = parseOptionalAsset(raw.backdrop, 'backdrop', contentYmlPath)
     if (updated !== undefined) manifest.updated = updated
-    if (cover !== undefined) manifest.cover = cover
+    if (artwork !== undefined) manifest.artwork = artwork
+    if (sharingImage !== undefined) manifest.sharingImage = sharingImage
+    if (backdrop !== undefined) manifest.backdrop = backdrop
     if (path !== undefined) manifest.path = path
     return manifest
   }
 
   const manifest: PageManifest = { type, slug, draft }
-  const cover = parseOptionalAsset(raw.cover, 'cover', contentYmlPath)
-  if (cover !== undefined) manifest.cover = cover
+  const artwork = parseOptionalAsset(raw.artwork, 'artwork', contentYmlPath)
+  const sharingImage = parseOptionalAsset(
+    raw.sharingImage,
+    'sharingImage',
+    contentYmlPath,
+  )
+  if (artwork !== undefined) manifest.artwork = artwork
+  if (sharingImage !== undefined) manifest.sharingImage = sharingImage
   if (path !== undefined) manifest.path = path
   return manifest
 }

@@ -20,14 +20,16 @@ const view = computed(() => {
     class="syn-inner syn-article syn-news-detail"
     data-testid="news-detail"
   >
-    <SynImage
-      v-if="view.cover"
-      class="syn-article__cover"
-      :src="view.cover"
-      :alt="view.title"
-      loading="eager"
-      fetchpriority="high"
-    />
+    <div v-if="view.artwork" class="syn-news-artwork">
+      <SynImage
+        class="syn-article__cover"
+        :src="view.artwork"
+        :lqip="view.artworkLqip"
+        :alt="view.title"
+        loading="eager"
+        fetchpriority="high"
+      />
+    </div>
     <div class="syn-article__badges">
       <DraftBadge
         v-if="view.isDraft"

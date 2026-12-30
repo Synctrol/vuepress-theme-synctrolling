@@ -133,12 +133,15 @@ describe('resolveThemeOptions', () => {
     expect(options.brand).toEqual(base.brand)
     expect(options.background).toEqual(base.background)
     expect(options.imageSizes).toEqual({
-      cover: { width: 800, height: 800 },
+      releaseArtwork: { width: 800, height: 800 },
+      newsArtwork: { width: 1400, height: 1400 },
+      giftDetails: { width: 800, height: 800 },
       backdrop: { width: 2000, height: 2000 },
       albumLogo: { width: 840, height: 220 },
       textBrand: { width: 800, height: 800 },
       desktopLogo: { width: 256, height: 256 },
       mobileLogo: { width: 160, height: 48 },
+      sharingImage: { width: 500, height: 500 },
       avatar: { width: 100, height: 100 },
       embedded: { width: 1400, height: 1400 },
       thumbnail: { width: 400, height: 400 },
@@ -568,14 +571,20 @@ describe('resolveThemeOptions', () => {
     const options = resolveThemeOptions({
       ...base,
       imageSizes: {
-        cover: { width: 640 },
+        releaseArtwork: { width: 640 },
+        newsArtwork: { width: 1200, height: 1200 },
+        giftDetails: { height: 600 },
+        sharingImage: { width: 400, height: 400 },
         textBrand: { width: 720, height: 360 },
         avatar: { width: 80 },
         embedded: { height: 1200 },
         thumbnail: { height: 320 },
       },
     })
-    expect(options.imageSizes.cover).toEqual({ width: 640, height: 800 })
+    expect(options.imageSizes.releaseArtwork).toEqual({ width: 640, height: 800 })
+    expect(options.imageSizes.newsArtwork).toEqual({ width: 1200, height: 1200 })
+    expect(options.imageSizes.giftDetails).toEqual({ width: 800, height: 600 })
+    expect(options.imageSizes.sharingImage).toEqual({ width: 400, height: 400 })
     expect(options.imageSizes.textBrand).toEqual({ width: 720, height: 360 })
     expect(options.imageSizes.avatar).toEqual({ width: 80, height: 100 })
     expect(options.imageSizes.embedded).toEqual({ width: 1400, height: 1200 })
@@ -588,9 +597,11 @@ describe('resolveThemeOptions', () => {
       ['options.imageSizes', { ...base, imageSizes: [] }],
       ['options.imageSizes.unknown', { ...base, imageSizes: { unknown: { width: 1, height: 1 } } }],
       ['options.imageSizes.unmanaged', { ...base, imageSizes: { unmanaged: { width: 1, height: 1 } } }],
-      ['options.imageSizes.cover.extra', { ...base, imageSizes: { cover: { width: 1, height: 1, extra: true } } }],
-      ['options.imageSizes.cover.width', { ...base, imageSizes: { cover: { width: 0, height: 1 } } }],
-      ['options.imageSizes.cover.height', { ...base, imageSizes: { cover: { width: 1, height: -2 } } }],
+      ['options.imageSizes.giftDetails.extra', { ...base, imageSizes: { giftDetails: { width: 1, height: 1, extra: true } } }],
+      ['options.imageSizes.releaseArtwork.width', { ...base, imageSizes: { releaseArtwork: { width: 0, height: 1 } } }],
+      ['options.imageSizes.newsArtwork.height', { ...base, imageSizes: { newsArtwork: { width: 1, height: -2 } } }],
+      ['options.imageSizes.sharingImage.width', { ...base, imageSizes: { sharingImage: { width: 0, height: 1 } } }],
+      ['options.imageSizes.cover', { ...base, imageSizes: { cover: { width: 1, height: 1 } } }],
       ['options.imageSizes.thumbnail.width', { ...base, imageSizes: { thumbnail: { width: 1.5, height: 1 } } }],
       ['options.imageSizes.backdrop', { ...base, imageSizes: { backdrop: null } }],
     ] as const

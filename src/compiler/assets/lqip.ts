@@ -352,12 +352,20 @@ export function collectLqipTargets(input: GenerateLqipInput): LqipSource[] {
   }
 
   for (const pkg of packages) {
-    if (pkg.type !== 'release') continue
-    if (pkg.artwork !== undefined) {
-      add(lookupContentPublicPath(assetManifest, pkg.identity, pkg.artwork))
-    }
-    if (pkg.backdrop !== undefined) {
-      add(lookupContentPublicPath(assetManifest, pkg.identity, pkg.backdrop))
+    if (pkg.type === 'release') {
+      if (pkg.artwork !== undefined) {
+        add(lookupContentPublicPath(assetManifest, pkg.identity, pkg.artwork))
+      }
+      if (pkg.backdrop !== undefined) {
+        add(lookupContentPublicPath(assetManifest, pkg.identity, pkg.backdrop))
+      }
+    } else if (pkg.type === 'news') {
+      if (pkg.artwork !== undefined) {
+        add(lookupContentPublicPath(assetManifest, pkg.identity, pkg.artwork))
+      }
+      if (pkg.backdrop !== undefined) {
+        add(lookupContentPublicPath(assetManifest, pkg.identity, pkg.backdrop))
+      }
     }
   }
   add(lookupGlobalPublicPath(assetManifest, options.background.src))

@@ -14,6 +14,40 @@
   border: 1px solid var(--line);
 }
 
+/* News artwork is capped at a 700x700 display box while preserving aspect ratio. */
+.syn-news-artwork {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 32px;
+}
+
+.syn-news-artwork .syn-article__cover {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(700px, 100%);
+  max-height: 700px;
+  margin: 0;
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+
+.syn-news-artwork .syn-image.syn-article__cover {
+  width: fit-content;
+  max-width: min(700px, 100%);
+  max-height: 700px;
+  overflow: hidden;
+}
+
+.syn-news-artwork .syn-article__cover .syn-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 700px;
+  object-fit: contain;
+}
+
 .syn-article__badges {
   display: flex;
   flex-wrap: wrap;

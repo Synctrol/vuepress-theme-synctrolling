@@ -2,7 +2,7 @@ type: release
 slug: candy-live
 date: 2021-03-31
 artwork: ./assets/cover.webp
-cover: ./assets/cover.webp
+sharingImage: ./assets/cover.webp
 backdrop: ./assets/cover.webp
 logo: ./assets/logo.png
 hint:

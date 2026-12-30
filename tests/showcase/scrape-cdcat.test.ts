@@ -163,8 +163,8 @@ describe('showcase content', () => {
       expect(isValidHexColor(manifest.palette.surface)).toBe(true)
       expect(isValidHexColor(manifest.palette.accent)).toBe(true)
       expect(isValidHexColor(manifest.palette.highlight)).toBe(true)
-      expect(manifest.backdrop).toBe(manifest.cover)
-      expect(manifest.artwork).toBe(manifest.cover)
+      expect(manifest.backdrop).toBe(manifest.sharingImage)
+      expect(manifest.artwork).toBe(manifest.sharingImage)
       if (manifest.logo !== undefined) {
         expect(existsSync(resolve(dir, manifest.logo))).toBe(true)
       } else {

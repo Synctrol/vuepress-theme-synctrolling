@@ -48,7 +48,7 @@ const ROLE_PRIORITY = new Map(
 export interface ProcessImageAssetsInput {
   assetManifest: AssetManifest
   packages: readonly RouteContentPackage[]
-  /** Compiled content packages providing gift-item covers when available. */
+  /** Compiled content packages providing gift-item details when available. */
   compiledPackages?: readonly CompiledContentPackage[]
   /** Footer markdown providing embedded media roles when available. */
   footer?: FooterContent
@@ -84,12 +84,15 @@ function extensionFormat(path: string): string {
 
 function copyImageSizes(config: ImageSizesConfig): ImageSizesConfig {
   return {
-    cover: { ...config.cover },
+    releaseArtwork: { ...config.releaseArtwork },
+    newsArtwork: { ...config.newsArtwork },
+    giftDetails: { ...config.giftDetails },
     backdrop: { ...config.backdrop },
     albumLogo: { ...config.albumLogo },
     textBrand: { ...config.textBrand },
     desktopLogo: { ...config.desktopLogo },
     mobileLogo: { ...config.mobileLogo },
+    sharingImage: { ...config.sharingImage },
     avatar: { ...config.avatar },
     embedded: { ...config.embedded },
     thumbnail: { ...config.thumbnail },
@@ -235,46 +238,59 @@ export async function processImageAssets(
       assetManifest,
       options.release.artworkPlaceholder,
     )
-    assignRole(placeholder, 'cover')
+    assignRole(placeholder, 'releaseArtwork')
     markThumbnailTarget(placeholder)
   }
 
   for (const pkg of packages) {
-    if (pkg.type !== 'home' && pkg.cover !== undefined) {
+    if (pkg.type !== 'home' && pkg.sharingImage !== undefined) {
       assignRole(
-        lookupContentPublicPath(assetManifest, pkg.identity, pkg.cover),
-        'cover',
+        lookupContentPublicPath(assetManifest, pkg.identity, pkg.sharingImage),
+        'sharingImage',
+      )
+    }
+    if (
+      (pkg.type === 'release' || pkg.type === 'news') &&
+      pkg.backdrop !== undefined
+    ) {
+      assignRole(
+        lookupContentPublicPath(assetManifest, pkg.identity, pkg.backdrop),
+        'backdrop',
+      )
+    }
+    if (pkg.type === 'release' && pkg.artwork !== undefined) {
+      const artwork = lookupContentPublicPath(
+        assetManifest,
+        pkg.identity,
+        pkg.artwork,
+      )
+      assignRole(artwork, 'releaseArtwork')
+      markThumbnailTarget(artwork)
+    } else if (pkg.type === 'news' && pkg.artwork !== undefined) {
+      assignRole(
+        lookupContentPublicPath(assetManifest, pkg.identity, pkg.artwork),
+        'newsArtwork',
+      )
+    } else if (pkg.type !== 'home' && pkg.artwork !== undefined) {
+      assignRole(
+        lookupContentPublicPath(assetManifest, pkg.identity, pkg.artwork),
+        'releaseArtwork',
       )
     }
     if (pkg.type === 'release') {
-      if (pkg.artwork !== undefined) {
-        const artwork = lookupContentPublicPath(
-          assetManifest,
-          pkg.identity,
-          pkg.artwork,
-        )
-        assignRole(artwork, 'cover')
-        markThumbnailTarget(artwork)
-      }
       if (pkg.logo !== undefined) {
         assignRole(
           lookupContentPublicPath(assetManifest, pkg.identity, pkg.logo),
           'albumLogo',
         )
       }
-      if (pkg.backdrop !== undefined) {
-        assignRole(
-          lookupContentPublicPath(assetManifest, pkg.identity, pkg.backdrop),
-          'backdrop',
-        )
-      }
       const book = booksByDir.get(pkg.dir)
       if (book?.type === 'gift') {
         for (const item of book.gift.items) {
-          for (const cover of item.covers ?? []) {
+          for (const detail of item.giftDetails ?? []) {
             assignRole(
-              lookupContentPublicPath(assetManifest, pkg.identity, cover),
-              'cover',
+              lookupContentPublicPath(assetManifest, pkg.identity, detail),
+              'giftDetails',
             )
           }
         }
@@ -549,7 +565,7 @@ export async function processImageAssets(
         originalHeight: asset.image?.originalHeight ?? asset.thumbnail.height,
         resized: true,
         source: asset.publicPath,
-        sourceRole: asset.image?.role ?? 'cover',
+        sourceRole: asset.image?.role ?? 'releaseArtwork',
       })
     }
   }

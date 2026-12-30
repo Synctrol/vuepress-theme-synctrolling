@@ -545,7 +545,7 @@ function releaseContentYaml(album, slug) {
     `slug: ${slug}`,
     `date: ${album.releaseDate}`,
     'artwork: ./assets/cover.webp',
-    'cover: ./assets/cover.webp',
+    'sharingImage: ./assets/cover.webp',
     'backdrop: ./assets/cover.webp',
   ]
     .join('\n')

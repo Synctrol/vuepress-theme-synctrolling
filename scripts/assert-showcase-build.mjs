@@ -68,6 +68,22 @@ assert.deepEqual(assetClassification.imageSizes.thumbnail, {
   width: 400,
   height: 400,
 })
+assert.deepEqual(assetClassification.imageSizes.releaseArtwork, {
+  width: 800,
+  height: 800,
+})
+assert.deepEqual(assetClassification.imageSizes.newsArtwork, {
+  width: 1400,
+  height: 1400,
+})
+assert.deepEqual(assetClassification.imageSizes.giftDetails, {
+  width: 800,
+  height: 800,
+})
+assert.deepEqual(assetClassification.imageSizes.sharingImage, {
+  width: 500,
+  height: 500,
+})
 assert.deepEqual(assetClassification.imageSizes.avatar, {
   width: 100,
   height: 100,
@@ -104,16 +120,17 @@ for (const entry of thumbnailEntries) {
   assert.ok(entry.source)
   assert.ok(existsSync(resolve(dist, entry.path)))
 }
-const coverEntry = assetClassification.assets.find(
-  (entry) => entry.role === 'cover' && entry.thumbnail,
+const artworkEntry = assetClassification.assets.find(
+  (entry) => entry.role === 'releaseArtwork' && entry.thumbnail,
 )
-assert.ok(coverEntry)
-assert.ok(coverEntry.width <= 800 && coverEntry.height <= 800)
+assert.ok(artworkEntry)
+assert.ok(artworkEntry.width <= 800 && artworkEntry.height <= 800)
 assert.ok(
   thumbnailEntries.some(
     (entry) =>
-      entry.source === coverEntry.publicPath &&
-      entry.publicPath === coverEntry.thumbnail,
+      entry.source === artworkEntry.publicPath &&
+      entry.publicPath === artworkEntry.thumbnail &&
+      entry.sourceRole === 'releaseArtwork',
   ),
 )
 assert.match(home, /class="syn-nav-footer"/)

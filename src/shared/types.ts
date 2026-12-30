@@ -39,7 +39,7 @@ export interface LocaleMessages {
   album: string
   disc: string
   track: string
-  covers: string
+  giftDetails: string
   gifts: string
   giftItems: string
   readMore: string
@@ -120,8 +120,8 @@ export interface ReleaseManifest extends ContentManifestBase {
   type: 'release'
   slug: string
   date: string
-  cover?: string
   artwork?: string
+  sharingImage?: string
   /** Optional release-page hint (does not repeat the title). */
   hint?: Multilanguage
   /** Optional album logo image; falls back to the localized title. */
@@ -142,13 +142,17 @@ export interface NewsManifest extends ContentManifestBase {
   date: string
   updated?: string
   tags: string[]
-  cover?: string
+  artwork?: string
+  sharingImage?: string
+  /** Optional news detail backdrop media. */
+  backdrop?: string
 }
 
 export interface PageManifest extends ContentManifestBase {
   type: 'page'
   slug: string
-  cover?: string
+  artwork?: string
+  sharingImage?: string
 }
 
 export type ContentManifest =
@@ -203,7 +207,7 @@ export interface GiftItem {
   id: string
   title: Multilanguage
   desc?: Multilanguage
-  covers?: AssetPath[]
+  giftDetails?: AssetPath[]
   copyright?: string
 }
 
@@ -260,8 +264,8 @@ export interface RouteContentPackage {
   path?: string
   /** Empty for every type except News. */
   tags: string[]
-  cover?: string
   artwork?: string
+  sharingImage?: string
   hint?: Multilanguage
   logo?: string
   logoEffect?: LogoEffect

@@ -77,8 +77,8 @@ describe('parseContentManifest', () => {
 type: release
 date: 2026-08-11
 draft: true
-cover: ./assets/article-cover.webp
 artwork: ./assets/album-entry.webp
+sharingImage: ./assets/article-cover.webp
 logo: ./assets/logo.svg
 logoEffect: light
 backdrop: ./assets/backdrop.mp4
@@ -96,8 +96,8 @@ ${palette}
       slug: 'first-release',
       date: '2026-08-11',
       draft: true,
-      cover: './assets/article-cover.webp',
       artwork: './assets/album-entry.webp',
+      sharingImage: './assets/article-cover.webp',
       logo: './assets/logo.svg',
       logoEffect: 'light',
       backdrop: './assets/backdrop.mp4',
@@ -225,11 +225,16 @@ ${palette}
       `type: release\ndate: 2026-01-01\ncoverArt: ./x.webp\n${palette}`,
     )
     expectDiagnostic(unknown, 'UNKNOWN_FIELD', /coverArt/)
+
+    const legacyCover = writeManifest(
+      'type: page\nslug: about\ncover: ./cover.webp',
+    )
+    expectDiagnostic(legacyCover, 'UNKNOWN_FIELD', /cover/)
   })
 
   it('parses news and page manifests', () => {
     const news = writeManifest(
-      `type: news\nslug: launch\ndate: 2026-08-11\nupdated: 2026-08-12\ntags: [release]\ncover: ./c.webp\npath: /updates/launch/`,
+      `type: news\nslug: launch\ndate: 2026-08-11\nupdated: 2026-08-12\ntags: [release]\nartwork: ./a.webp\nsharingImage: ./c.webp\nbackdrop: ./backdrop.webp\npath: /updates/launch/`,
     )
     expect(parseContentManifest(news.path, news.dir)).toEqual({
       type: 'news',
@@ -238,16 +243,21 @@ ${palette}
       updated: '2026-08-12',
       draft: false,
       tags: ['release'],
-      cover: './c.webp',
+      artwork: './a.webp',
+      sharingImage: './c.webp',
+      backdrop: './backdrop.webp',
       path: '/updates/launch/',
     })
 
-    const page = writeManifest('type: page\nslug: about\ncover: ./cover.webp')
+    const page = writeManifest(
+      'type: page\nslug: about\nartwork: ./art.webp\nsharingImage: ./cover.webp',
+    )
     expect(parseContentManifest(page.path, page.dir)).toEqual({
       type: 'page',
       slug: 'about',
       draft: false,
-      cover: './cover.webp',
+      artwork: './art.webp',
+      sharingImage: './cover.webp',
     })
 
     const home = writeManifest('type: home\ndraft: false')

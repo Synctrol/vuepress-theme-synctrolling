@@ -134,10 +134,34 @@ function resolveContentRef(
   )
 }
 
+interface ResolvedBackdropAsset {
+  backdrop?: MediaRef
+  backdropLqip?: string
+}
+
+function resolveBackdropAsset(
+  manifest: AssetManifest,
+  identity: string,
+  ref: string | undefined,
+  lqipManifest?: LqipManifest,
+): ResolvedBackdropAsset {
+  const publicPath = resolveContentRef(manifest, identity, ref)
+  let backdrop: MediaRef | undefined
+  if (ref !== undefined && publicPath !== undefined) {
+    const kind = detectMediaKind(ref) ?? detectMediaKind(publicPath)
+    if (kind !== null) backdrop = { src: publicPath, kind }
+  }
+  const backdropLqip = lookupLqip(lqipManifest, backdrop?.src)
+  return {
+    ...(backdrop === undefined ? {} : { backdrop }),
+    ...(backdropLqip === undefined ? {} : { backdropLqip }),
+  }
+}
+
 interface ResolvedReleaseAssets {
   artwork?: string
   artworkLqip?: string
-  cover?: string
+  sharingImage?: string
   logo?: string
   backdrop?: MediaRef
   backdropLqip?: string
@@ -149,21 +173,23 @@ function resolveReleaseAssets(
   lqipManifest?: LqipManifest,
 ): ResolvedReleaseAssets {
   const artwork = resolveContentRef(manifest, pkg.identity, pkg.artwork)
-  const cover = resolveContentRef(manifest, pkg.identity, pkg.cover)
+  const sharingImage = resolveContentRef(
+    manifest,
+    pkg.identity,
+    pkg.sharingImage,
+  )
   const logo = resolveContentRef(manifest, pkg.identity, pkg.logo)
-  const backdropRef = pkg.backdrop ?? pkg.artwork
-  const backdropPublic = resolveContentRef(manifest, pkg.identity, backdropRef)
-  let backdrop: MediaRef | undefined
-  if (backdropRef !== undefined && backdropPublic !== undefined) {
-    const kind = detectMediaKind(backdropRef) ?? detectMediaKind(backdropPublic)
-    if (kind !== null) backdrop = { src: backdropPublic, kind }
-  }
+  const { backdrop, backdropLqip } = resolveBackdropAsset(
+    manifest,
+    pkg.identity,
+    pkg.backdrop ?? pkg.artwork,
+    lqipManifest,
+  )
   const artworkLqip = lookupLqip(lqipManifest, artwork)
-  const backdropLqip = lookupLqip(lqipManifest, backdrop?.src)
   return {
     ...(artwork === undefined ? {} : { artwork }),
     ...(artworkLqip === undefined ? {} : { artworkLqip }),
-    ...(cover === undefined ? {} : { cover }),
+    ...(sharingImage === undefined ? {} : { sharingImage }),
     ...(logo === undefined ? {} : { logo }),
     ...(backdrop === undefined ? {} : { backdrop }),
     ...(backdropLqip === undefined ? {} : { backdropLqip }),
@@ -349,10 +375,10 @@ export function buildPageDataForPage(
       pageVariant.description === undefined
         ? undefined
         : truncate(pageVariant.description, lang)
-    const cover = resolveContentRef(
+    const artwork = resolveContentRef(
       assetManifest,
       entry.pkg.identity,
-      entry.pkg.cover,
+      entry.pkg.artwork,
     )
     return {
       identity: entry.page.identity,
@@ -362,7 +388,7 @@ export function buildPageDataForPage(
       date: entry.pkg.date ?? '',
       ...(entry.pkg.updated === undefined ? {} : { updated: entry.pkg.updated }),
       ...(description === undefined ? {} : { description }),
-      ...(cover === undefined ? {} : { cover }),
+      ...(artwork === undefined ? {} : { artwork }),
       tags: tagViews(entry.pkg, locale),
       isDraft: pageVariant.isDraft,
       isFallback: pageVariant.isFallback,
@@ -476,6 +502,19 @@ export function buildPageDataForPage(
     pkg !== undefined && compiled.contentType === 'release'
       ? resolveReleaseAssets(assetManifest, pkg, lqipManifest)
       : undefined
+  const newsBackdropAssets =
+    pkg !== undefined && compiled.contentType === 'news' && pkg.backdrop !== undefined
+      ? resolveBackdropAsset(assetManifest, pkg.identity, pkg.backdrop, lqipManifest)
+      : undefined
+  if (newsBackdropAssets?.backdrop !== undefined) {
+    effectiveBackground = {
+      src: newsBackdropAssets.backdrop.src,
+      kind: newsBackdropAssets.backdrop.kind,
+      ...(newsBackdropAssets.backdropLqip === undefined
+        ? {}
+        : { lqip: newsBackdropAssets.backdropLqip }),
+    }
+  }
 
   if (pkg !== undefined && releaseAssets !== undefined && compiled.contentType === 'release') {
     const palette = pkg.palette ?? options.palette
@@ -502,9 +541,9 @@ export function buildPageDataForPage(
       ...(releaseAssets.artworkLqip === undefined
         ? {}
         : { artworkLqip: releaseAssets.artworkLqip }),
-      ...(releaseAssets.cover === undefined
+      ...(releaseAssets.sharingImage === undefined
         ? {}
-        : { cover: releaseAssets.cover }),
+        : { sharingImage: releaseAssets.sharingImage }),
       ...(releaseAssets.backdrop === undefined
         ? {}
         : { backdrop: releaseAssets.backdrop }),
@@ -685,7 +724,7 @@ export function buildPageDataForPage(
               ...(item.desc === undefined
                 ? {}
                 : { desc: localeText(item.desc, locale, mainLocale) }),
-              covers: (item.covers ?? []).flatMap((ref) => {
+              giftDetails: (item.giftDetails ?? []).flatMap((ref) => {
                 const resolved = resolveContentRef(
                   assetManifest,
                   pkgEntry.identity,
@@ -722,7 +761,9 @@ export function buildPageDataForPage(
         ...(assets.artworkLqip === undefined
           ? {}
           : { artworkLqip: assets.artworkLqip }),
-        ...(assets.cover === undefined ? {} : { cover: assets.cover }),
+        ...(assets.sharingImage === undefined
+          ? {}
+          : { sharingImage: assets.sharingImage }),
         ...(assets.backdrop === undefined
           ? {}
           : { backdrop: assets.backdrop }),
@@ -823,13 +864,25 @@ export function buildPageDataForPage(
         throw new Error(`Missing news package for ${String(compiled.identity)}`)
       }
       const item = newsItemFor(entry, locale)
+      const newsSharingImage =
+        pkg === undefined
+          ? undefined
+          : resolveContentRef(assetManifest, pkg.identity, pkg.sharingImage)
+      const newsArtworkLqip = lookupLqip(lqipManifest, item.artwork)
       const view: NewsDetailView = {
         kind: 'news-detail',
         slug: item.slug,
         title: item.title,
         date: item.date,
         ...(item.updated === undefined ? {} : { updated: item.updated }),
-        ...(item.cover === undefined ? {} : { cover: item.cover }),
+        ...(item.artwork === undefined ? {} : { artwork: item.artwork }),
+        ...(newsArtworkLqip === undefined ? {} : { artworkLqip: newsArtworkLqip }),
+        ...(newsSharingImage === undefined
+          ? {}
+          : { sharingImage: newsSharingImage }),
+        ...(newsBackdropAssets?.backdrop === undefined
+          ? {}
+          : { backdrop: newsBackdropAssets.backdrop }),
         tags: item.tags,
         isFallback: item.isFallback,
         isDraft: item.isDraft,
@@ -841,15 +894,20 @@ export function buildPageDataForPage(
     }
 
     // page detail
-    const cover =
+    const artwork =
       pkg === undefined
         ? undefined
-        : resolveContentRef(assetManifest, pkg.identity, pkg.cover)
+        : resolveContentRef(assetManifest, pkg.identity, pkg.artwork)
+    const sharingImage =
+      pkg === undefined
+        ? undefined
+        : resolveContentRef(assetManifest, pkg.identity, pkg.sharingImage)
     const view: PageDetailView = {
       kind: 'page-detail',
       slug: String(pkg?.slug ?? compiled.slug ?? ''),
       title: pageVariant.title,
-      ...(cover === undefined ? {} : { cover }),
+      ...(artwork === undefined ? {} : { artwork }),
+      ...(sharingImage === undefined ? {} : { sharingImage }),
       isFallback: pageVariant.isFallback,
       isDraft: pageVariant.isDraft,
       ...(pageVariant.isFallback
@@ -859,11 +917,16 @@ export function buildPageDataForPage(
     return view
   }
 
-  const coverAbsoluteUrlByPackagePath = new Map<string, string>()
-  if (pkg !== undefined && pkg.cover !== undefined) {
-    coverAbsoluteUrlByPackagePath.set(
+  const sharingImageAbsoluteUrlByPackagePath = new Map<string, string>()
+  if (pkg !== undefined && pkg.sharingImage !== undefined) {
+    sharingImageAbsoluteUrlByPackagePath.set(
       pkg.dir,
-      absoluteContentAssetUrl(assetManifest, options, pkg.identity, pkg.cover),
+      absoluteContentAssetUrl(
+        assetManifest,
+        options,
+        pkg.identity,
+        pkg.sharingImage,
+      ),
     )
   }
   const pageSeoContent = {
@@ -880,7 +943,7 @@ export function buildPageDataForPage(
         options.seo.organization.logo,
         base,
       ),
-      coverAbsoluteUrlByPackagePath,
+      sharingImageAbsoluteUrlByPackagePath,
     },
     definitions,
     bookByPackagePath:
@@ -927,9 +990,17 @@ export function buildPageDataForPage(
   }
 
   let ogImage: string | undefined
-  if (pkg !== undefined && pkg.type !== 'home' && pkg.cover !== undefined) {
-    const cover = resolveContentRef(assetManifest, pkg.identity, pkg.cover)
-    ogImage = coverAbsoluteUrl(options, cover)
+  if (
+    pkg !== undefined &&
+    pkg.type !== 'home' &&
+    pkg.sharingImage !== undefined
+  ) {
+    const sharingImage = resolveContentRef(
+      assetManifest,
+      pkg.identity,
+      pkg.sharingImage,
+    )
+    ogImage = coverAbsoluteUrl(options, sharingImage)
   }
 
   const metaLocales: SynctrolPageData['meta']['locales'] = {}

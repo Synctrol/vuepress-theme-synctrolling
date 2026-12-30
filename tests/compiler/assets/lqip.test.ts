@@ -164,14 +164,16 @@ describe('LQIP generation', () => {
     expect(decoded.height).toBe(24)
   })
 
-  it('includes artworkPlaceholder but excludes logos and news covers', async () => {
+  it('includes artworkPlaceholder and news artwork but excludes logos and sharing images', async () => {
     const root = makeRoot()
     const placeholderPath = join(root, 'placeholder.png')
     const logoPath = join(root, 'logo.png')
+    const newsArtworkPath = join(root, 'news-artwork.png')
     const newsCoverPath = join(root, 'news-cover.png')
     await Promise.all([
       writePng(placeholderPath, 64, 64),
       writePng(logoPath, 64, 64),
+      writePng(newsArtworkPath, 64, 64),
       writePng(newsCoverPath, 64, 64),
     ])
     const placeholder = asset(
@@ -184,17 +186,25 @@ describe('LQIP generation', () => {
       logoPath,
       '/assets/content/release/demo/logo.12345678.png',
     )
+    const newsArtwork = asset(
+      'content',
+      newsArtworkPath,
+      '/assets/content/news/story/artwork.12345678.png',
+    )
     const newsCover = asset(
       'content',
       newsCoverPath,
       '/assets/content/news/story/cover.12345678.png',
     )
     const manifest: AssetManifest = {
-      assets: [placeholder, logo, newsCover],
+      assets: [placeholder, logo, newsArtwork, newsCover],
       bySourcePath: {},
       contentPublicPaths: {
         'release:demo': { './assets/logo.png': logo.publicPath },
-        'news:story': { './assets/cover.png': newsCover.publicPath },
+        'news:story': {
+          './assets/artwork.png': newsArtwork.publicPath,
+          './assets/cover.png': newsCover.publicPath,
+        },
       },
       globalPublicPaths: { './assets/placeholder.png': placeholder.publicPath },
     }
@@ -215,7 +225,8 @@ describe('LQIP generation', () => {
       slug: 'story',
       draft: false,
       tags: [],
-      cover: './assets/cover.png',
+      artwork: './assets/artwork.png',
+      sharingImage: './assets/cover.png',
       locales: {},
     } as RouteContentPackage
     const input = {
@@ -231,10 +242,14 @@ describe('LQIP generation', () => {
       }),
     }
     expect(collectLqipTargets(input).map((target) => target.publicPath)).toEqual([
+      newsArtwork.publicPath,
       placeholder.publicPath,
     ])
     const lqips = await generateLqipManifest(input)
-    expect(Object.keys(lqips)).toEqual([placeholder.publicPath])
+    expect(Object.keys(lqips)).toEqual([
+      newsArtwork.publicPath,
+      placeholder.publicPath,
+    ])
   })
 
   it('detects encoded special-character media paths by public URL', () => {

@@ -39,7 +39,7 @@ describe('shared types', () => {
           {
             id: 'poster-1',
             title: { zh: '海报', en: 'Poster' },
-            covers: ['./assets/poster.webp'],
+            giftDetails: ['./assets/poster.webp'],
           },
         ],
       },
@@ -48,7 +48,8 @@ describe('shared types', () => {
     expect(album.album.discs?.[0]?.tracks[0]?.duration).toBe(180)
     expect(album.album).not.toHaveProperty('links')
     expect(album.album).not.toHaveProperty('covers')
-    expect(gift.gift.items[0]?.covers).toEqual(['./assets/poster.webp'])
+    expect(gift.gift.items[0]?.giftDetails).toEqual(['./assets/poster.webp'])
+    expect(gift.gift.items[0]).not.toHaveProperty('covers')
     expect(gift.gift.items[0]).not.toHaveProperty('links')
   })
 })

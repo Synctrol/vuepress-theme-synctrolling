@@ -91,6 +91,11 @@ async function createFixture(imageSizes?: ImageSizesInput) {
     writeImage(join(webpDir, 'assets/artwork.webp'), 900, 900, 'webp'),
     writeImage(join(webpDir, 'assets/gift.webp'), 1000, 1000, 'webp'),
   ])
+  const newsDir = join(root, 'content/news/story')
+  await Promise.all([
+    writeImage(join(newsDir, 'assets/artwork.png'), 2000, 1200, 'png'),
+    writeImage(join(newsDir, 'assets/share.png'), 1000, 1000, 'png'),
+  ])
   const teamDir = join(root, 'content/pages/team')
   await Promise.all([
     writeImage(join(teamDir, 'assets/avatar.png'), 300, 300, 'png'),
@@ -179,6 +184,13 @@ async function createFixture(imageSizes?: ImageSizesInput) {
       ],
     },
     {
+      packageDir: newsDir,
+      type: 'news',
+      slug: 'story',
+      declaredPaths: ['./assets/artwork.png', './assets/share.png'],
+      localeMarkdown: [],
+    },
+    {
       packageDir: footerDir,
       type: 'footer',
       slug: null,
@@ -201,7 +213,7 @@ async function createFixture(imageSizes?: ImageSizesInput) {
       draft: false,
       tags: [],
       artwork: './assets/artwork.png',
-      cover: './assets/cover.png',
+      sharingImage: './assets/cover.png',
       logo: './assets/logo.png',
       backdrop: './assets/backdrop.png',
       locales: {
@@ -222,6 +234,18 @@ async function createFixture(imageSizes?: ImageSizesInput) {
       draft: false,
       tags: [],
       artwork: './assets/artwork.webp',
+      locales: {},
+    },
+    {
+      dir: newsDir,
+      identity: 'news:story',
+      type: 'news',
+      slug: 'story',
+      date: '2026-01-03',
+      draft: false,
+      tags: [],
+      artwork: './assets/artwork.png',
+      sharingImage: './assets/share.png',
       locales: {},
     },
     {
@@ -271,7 +295,7 @@ async function createFixture(imageSizes?: ImageSizesInput) {
             {
               id: 'set',
               title: 'Gift set',
-              covers: ['./assets/artwork.webp', './assets/gift.webp'],
+              giftDetails: ['./assets/artwork.webp', './assets/gift.webp'],
             },
           ],
         },
@@ -330,7 +354,7 @@ describe('processImageAssets', () => {
     )
     expect(artwork.publicPath).not.toBe(initialArtwork.publicPath)
     expect(artwork.image).toMatchObject({
-      role: 'cover',
+      role: 'releaseArtwork',
       format: 'png',
       width: 800,
       height: 800,
@@ -376,7 +400,7 @@ describe('processImageAssets', () => {
       /^\/docs\/assets\/content\/release\/webp-album\/artwork\.[0-9a-f]{8}\.webp$/,
     )
     expect(webpArtwork.image).toMatchObject({
-      role: 'cover',
+      role: 'releaseArtwork',
       format: 'webp',
       width: 800,
       height: 800,
@@ -398,7 +422,7 @@ describe('processImageAssets', () => {
 
     const giftWebp = bySource('webp-album/assets/gift.webp')
     expect(giftWebp.image).toMatchObject({
-      role: 'cover',
+      role: 'giftDetails',
       format: 'webp',
       width: 800,
       height: 800,
@@ -406,14 +430,36 @@ describe('processImageAssets', () => {
     })
     expect(giftWebp.thumbnail).toBeUndefined()
 
-    const cover = bySource('demo/assets/cover.png')
-    expect(cover.image).toMatchObject({
-      role: 'cover',
-      width: 800,
-      height: 800,
+    const sharingImage = bySource('demo/assets/cover.png')
+    expect(sharingImage.image).toMatchObject({
+      role: 'sharingImage',
+      width: 500,
+      height: 500,
       resized: true,
     })
-    expect(cover.thumbnail).toBeUndefined()
+    expect(sharingImage.thumbnail).toBeUndefined()
+
+    const newsArtwork = bySource('news/story/assets/artwork.png')
+    expect(newsArtwork.image).toMatchObject({
+      role: 'newsArtwork',
+      format: 'png',
+      width: 1400,
+      height: 840,
+      originalWidth: 2000,
+      originalHeight: 1200,
+      resized: true,
+    })
+    expect(newsArtwork.thumbnail).toBeUndefined()
+    const newsSharingImage = bySource('news/story/assets/share.png')
+    expect(newsSharingImage.image).toMatchObject({
+      role: 'sharingImage',
+      format: 'png',
+      width: 500,
+      height: 500,
+      resized: true,
+    })
+    expect(newsSharingImage.thumbnail).toBeUndefined()
+
     const backdrop = bySource('demo/assets/backdrop.png')
     expect(backdrop.image).toMatchObject({
       role: 'backdrop',
@@ -461,7 +507,7 @@ describe('processImageAssets', () => {
 
     const placeholder = bySource('.vuepress/assets/placeholder.png')
     expect(placeholder.image).toMatchObject({
-      role: 'cover',
+      role: 'releaseArtwork',
       width: 300,
       height: 300,
       originalWidth: 300,
@@ -559,6 +605,22 @@ describe('processImageAssets', () => {
       width: 1400,
       height: 1400,
     })
+    expect(classification.imageSizes.releaseArtwork).toEqual({
+      width: 800,
+      height: 800,
+    })
+    expect(classification.imageSizes.newsArtwork).toEqual({
+      width: 1400,
+      height: 1400,
+    })
+    expect(classification.imageSizes.giftDetails).toEqual({
+      width: 800,
+      height: 800,
+    })
+    expect(classification.imageSizes.sharingImage).toEqual({
+      width: 500,
+      height: 500,
+    })
     expect(classification.assets.every((entry) => entry.role !== null)).toBe(true)
     expect(classification.assets).toEqual(
       expect.arrayContaining([
@@ -579,7 +641,17 @@ describe('processImageAssets', () => {
         }),
         expect.objectContaining({
           publicPath: giftWebp.publicPath,
-          role: 'cover',
+          role: 'giftDetails',
+          resized: true,
+        }),
+        expect.objectContaining({
+          publicPath: newsArtwork.publicPath,
+          role: 'newsArtwork',
+          resized: true,
+        }),
+        expect.objectContaining({
+          publicPath: newsSharingImage.publicPath,
+          role: 'sharingImage',
           resized: true,
         }),
         expect.objectContaining({
@@ -597,7 +669,7 @@ describe('processImageAssets', () => {
     const giftEntry = classification.assets.find(
       (entry) => entry.publicPath === giftWebp.publicPath,
     )
-    expect(giftEntry).toMatchObject({ role: 'cover' })
+    expect(giftEntry).toMatchObject({ role: 'giftDetails' })
     expect(giftEntry?.thumbnail).toBeUndefined()
     const attachmentEntry = classification.assets.find(
       (entry) => entry.publicPath === attachment.publicPath,
@@ -609,7 +681,7 @@ describe('processImageAssets', () => {
       (entry) => entry.publicPath === artwork.publicPath,
     )
     expect(artworkEntry).toMatchObject({
-      role: 'cover',
+      role: 'releaseArtwork',
       format: 'png',
       width: 800,
       height: 800,
@@ -628,13 +700,13 @@ describe('processImageAssets', () => {
       height: 400,
       resized: true,
       source: artwork.publicPath,
-      sourceRole: 'cover',
+      sourceRole: 'releaseArtwork',
     })
     expect(
       classification.assets.find(
         (entry) => entry.publicPath === placeholder.publicPath,
       ),
-    ).toMatchObject({ role: 'cover', resized: false, thumbnail: placeholder.publicPath })
+    ).toMatchObject({ role: 'releaseArtwork', resized: false, thumbnail: placeholder.publicPath })
     expect(
       classification.assets.some(
         (entry) =>
@@ -655,7 +727,9 @@ describe('processImageAssets', () => {
 
   it('uses configured image size overrides for main images and thumbnails', async () => {
     const { processed } = await createFixture({
-      cover: { width: 600, height: 600 },
+      releaseArtwork: { width: 600, height: 600 },
+      newsArtwork: { width: 700, height: 700 },
+      sharingImage: { width: 250, height: 250 },
       textBrand: { width: 500 },
       avatar: { width: 60 },
       embedded: { width: 1000, height: 1000 },
@@ -696,6 +770,22 @@ describe('processImageAssets', () => {
     expect(embedded.image).toMatchObject({
       width: 1000,
       height: 500,
+      resized: true,
+    })
+    const newsArtwork = assetManifest.assets.find((asset) =>
+      asset.sourcePath.endsWith('news/story/assets/artwork.png'),
+    )!
+    expect(newsArtwork.image).toMatchObject({
+      width: 700,
+      height: 420,
+      resized: true,
+    })
+    const newsSharingImage = assetManifest.assets.find((asset) =>
+      asset.sourcePath.endsWith('news/story/assets/share.png'),
+    )!
+    expect(newsSharingImage.image).toMatchObject({
+      width: 250,
+      height: 250,
       resized: true,
     })
   })

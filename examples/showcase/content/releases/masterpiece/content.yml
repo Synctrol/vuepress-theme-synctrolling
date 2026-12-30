@@ -2,7 +2,7 @@ type: release
 slug: masterpiece
 date: 2026-12-26
 artwork: ./assets/cover.webp
-cover: ./assets/cover.webp
+sharingImage: ./assets/cover.webp
 backdrop: ./assets/cover.webp
 logo: ./assets/logo.png
 logoEffect: dark

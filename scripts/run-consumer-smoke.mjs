@@ -140,13 +140,27 @@ try {
   assert.equal(assetClassification.imageSizes.thumbnail.width, 400)
   assert.equal(assetClassification.imageSizes.avatar.width, 100)
   assert.equal(assetClassification.imageSizes.embedded.width, 1400)
+  assert.equal(assetClassification.imageSizes.releaseArtwork.width, 800)
+  assert.equal(assetClassification.imageSizes.newsArtwork.width, 1400)
+  assert.equal(assetClassification.imageSizes.giftDetails.width, 800)
+  assert.equal(assetClassification.imageSizes.sharingImage.width, 500)
   assert.ok(Array.isArray(assetClassification.assets))
   assert.ok(
     assetClassification.assets.every((entry) => typeof entry.role === 'string'),
   )
   assert.ok(
     assetClassification.assets.some(
-      (entry) => entry.role === 'cover' && entry.format === 'svg',
+      (entry) => entry.role === 'releaseArtwork' && entry.format === 'svg',
+    ),
+  )
+  assert.ok(
+    assetClassification.assets.some(
+      (entry) => entry.role === 'newsArtwork' && entry.format === 'svg',
+    ),
+  )
+  assert.ok(
+    assetClassification.assets.some(
+      (entry) => entry.role === 'sharingImage' && entry.format === 'svg',
     ),
   )
   assert.ok(

@@ -11,8 +11,8 @@ function pushUnique(target: string[], value: string): void {
 function collectFromBook(book: Book, target: string[]): void {
   if (book.type !== 'gift') return
   for (const item of book.gift.items) {
-    for (const cover of item.covers ?? []) {
-      if (isRelativeAssetRef(cover)) pushUnique(target, cover)
+    for (const detail of item.giftDetails ?? []) {
+      if (isRelativeAssetRef(detail)) pushUnique(target, detail)
     }
   }
 }
@@ -22,19 +22,24 @@ export function collectPackageDeclaredPaths(
 ): string[] {
   const paths: string[] = []
   const { manifest } = pkg
-  if ('cover' in manifest && isRelativeAssetRef(manifest.cover)) {
-    pushUnique(paths, manifest.cover)
-  }
-  if (manifest.type === 'release') {
+  if (manifest.type !== 'home') {
     if (isRelativeAssetRef(manifest.artwork)) {
       pushUnique(paths, manifest.artwork)
     }
+    if (isRelativeAssetRef(manifest.sharingImage)) {
+      pushUnique(paths, manifest.sharingImage)
+    }
+  }
+  if (manifest.type === 'release') {
     if (isRelativeAssetRef(manifest.logo)) {
       pushUnique(paths, manifest.logo)
     }
     if (isRelativeAssetRef(manifest.backdrop)) {
       pushUnique(paths, manifest.backdrop)
     }
+  }
+  if (manifest.type === 'news' && isRelativeAssetRef(manifest.backdrop)) {
+    pushUnique(paths, manifest.backdrop)
   }
   if (pkg.book) collectFromBook(pkg.book, paths)
   return paths

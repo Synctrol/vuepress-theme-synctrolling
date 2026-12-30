@@ -3,7 +3,7 @@ import type { Book, ContentDefinitions } from '../types.js'
 export interface SeoAssetContext {
   defaultImageAbsoluteUrl: string
   organizationLogoAbsoluteUrl: string
-  coverAbsoluteUrlByPackagePath: ReadonlyMap<string, string>
+  sharingImageAbsoluteUrlByPackagePath: ReadonlyMap<string, string>
 }
 
 export interface SeoContentContext {

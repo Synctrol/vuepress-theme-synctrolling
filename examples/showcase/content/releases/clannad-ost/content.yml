@@ -2,7 +2,7 @@ type: release
 slug: clannad-ost
 date: 2004-08-13
 artwork: ./assets/cover.webp
-cover: ./assets/cover.webp
+sharingImage: ./assets/cover.webp
 backdrop: ./assets/cover.webp
 logo: ./assets/logo.png
 logoEffect: light

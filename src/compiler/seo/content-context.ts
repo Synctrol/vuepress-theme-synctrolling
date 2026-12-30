@@ -44,7 +44,7 @@ export function buildSeoContentContext(input: {
   options: ResolvedSynctrolThemeOptions
   base?: string
 }): SeoContentContext {
-  const coverAbsoluteUrlByPackagePath = new Map<string, string>()
+  const sharingImageAbsoluteUrlByPackagePath = new Map<string, string>()
   const dateByPackagePath = new Map<string, string>()
   const updatedByPackagePath = new Map<string, string>()
   const bookByPackagePath = new Map(input.compiledPackages.flatMap((pkg) => (pkg.book ? [[pkg.dir, pkg.book] as const] : [])))
@@ -52,10 +52,10 @@ export function buildSeoContentContext(input: {
   for (const pkg of input.packages) {
     if (pkg.date) dateByPackagePath.set(pkg.dir, pkg.date)
     if (pkg.updated) updatedByPackagePath.set(pkg.dir, pkg.updated)
-    if (pkg.cover) {
-      coverAbsoluteUrlByPackagePath.set(
+    if (pkg.sharingImage) {
+      sharingImageAbsoluteUrlByPackagePath.set(
         pkg.dir,
-        absoluteUrlForRef(pkg.cover, input.options, input.assetManifest, false, pkg.identity, input.base ?? '/'),
+        absoluteUrlForRef(pkg.sharingImage, input.options, input.assetManifest, false, pkg.identity, input.base ?? '/'),
       )
     }
   }
@@ -64,7 +64,7 @@ export function buildSeoContentContext(input: {
     assets: {
       defaultImageAbsoluteUrl: absoluteUrlForRef(input.options.seo.defaultImage, input.options, input.assetManifest, true, undefined, input.base ?? '/'),
       organizationLogoAbsoluteUrl: absoluteUrlForRef(input.options.seo.organization.logo, input.options, input.assetManifest, true, undefined, input.base ?? '/'),
-      coverAbsoluteUrlByPackagePath,
+      sharingImageAbsoluteUrlByPackagePath,
     },
     definitions: input.definitions,
     bookByPackagePath,

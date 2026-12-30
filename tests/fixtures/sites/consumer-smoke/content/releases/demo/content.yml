@@ -2,7 +2,7 @@ type: release
 slug: demo
 date: 2026-08-11
 artwork: ./assets/artwork.svg
-cover: ./assets/cover.svg
+sharingImage: ./assets/share.svg
 backdrop: ./assets/cover.svg
 hint:
   zh: 2026.08.11 · 专辑

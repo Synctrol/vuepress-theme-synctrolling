@@ -2,7 +2,7 @@ type: release
 slug: gemini-fables
 date: 2026-06-19
 artwork: ./assets/cover.webp
-cover: ./assets/cover.webp
+sharingImage: ./assets/cover.webp
 backdrop: ./assets/cover.webp
 logo: ./assets/logo.png
 hint:
