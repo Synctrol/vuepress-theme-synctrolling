@@ -45,6 +45,19 @@ export function buildDevAssetMap(
     const stat = statSync(filePath)
     if (!stat.isFile()) continue
     map.set(asset.publicPath, { filePath, size: stat.size })
+    if (asset.thumbnail !== undefined) {
+      const thumbPath = join(
+        destDir,
+        asset.thumbnail.assetPath.replace(/^\//, ''),
+      )
+      if (!existsSync(thumbPath)) continue
+      const thumbStat = statSync(thumbPath)
+      if (!thumbStat.isFile()) continue
+      map.set(asset.thumbnail.publicPath, {
+        filePath: thumbPath,
+        size: thumbStat.size,
+      })
+    }
   }
   return map
 }

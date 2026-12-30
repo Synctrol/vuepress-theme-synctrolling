@@ -18,3 +18,17 @@ export function lookupGlobalPublicPath(
 ): string | undefined {
   return lookupAssetPublicPath(manifest.globalPublicPaths, rawRef)
 }
+
+export function lookupAssetThumbnail(
+  manifest: AssetManifest,
+  publicPath: string | undefined,
+): string | undefined {
+  if (publicPath === undefined || manifest.thumbnailPublicPaths === undefined) {
+    return undefined
+  }
+  const suffixIndex = publicPath.search(/[?#]/)
+  const base = suffixIndex === -1 ? publicPath : publicPath.slice(0, suffixIndex)
+  const suffix = suffixIndex === -1 ? '' : publicPath.slice(suffixIndex)
+  const thumbnail = manifest.thumbnailPublicPaths[base]
+  return thumbnail === undefined ? undefined : `${thumbnail}${suffix}`
+}

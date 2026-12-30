@@ -1,7 +1,32 @@
 import type { LocaleMarkdown, ContentType } from './types.js'
 import type { ResolvedSynctrolThemeOptions } from './options.js'
+import type {
+  ImageRole,
+  ImageSizesConfig,
+  ImageSourceRole,
+} from './image-sizing.js'
 
 export type AssetKind = 'content' | 'global' | 'theme'
+
+export interface AssetImageInfo {
+  role: ImageSourceRole
+  format: string
+  width: number
+  height: number
+  originalWidth: number
+  originalHeight: number
+  resized: boolean
+}
+
+export interface AssetThumbnailInfo {
+  assetPath: string
+  publicPath: string
+  absoluteUrl: string
+  contentHash: string
+  format: string
+  width: number
+  height: number
+}
 
 export interface ResolvedAsset {
   kind: AssetKind
@@ -15,6 +40,10 @@ export interface ResolvedAsset {
   absoluteUrl: string
   /** SHA-256 truncated content hash used in the filename */
   contentHash: string
+  /** Image classification and dimensions after optional build-time resizing. */
+  image?: AssetImageInfo
+  /** 400px-class entry thumbnail when this asset is an entry cover. */
+  thumbnail?: AssetThumbnailInfo
 }
 
 export interface AssetManifest {
@@ -28,6 +57,35 @@ export interface AssetManifest {
   contentPublicPaths: Record<string, Record<string, string>>
   /** Config-relative original ref → publicPath for hashed global option assets */
   globalPublicPaths: Record<string, string>
+  /** Final entry-cover publicPath → thumbnail publicPath. */
+  thumbnailPublicPaths?: Record<string, string>
+}
+
+export interface AssetClassificationEntry {
+  kind: AssetKind
+  role: ImageRole
+  /** Path relative to the build output directory. */
+  path: string
+  publicPath: string
+  format: string
+  width?: number
+  height?: number
+  originalWidth?: number
+  originalHeight?: number
+  resized?: boolean
+  /** Parent thumbnail publicPath when a thumbnail variant exists. */
+  thumbnail?: string
+  /** Parent publicPath for a derived thumbnail entry. */
+  source?: string
+  /** Parent semantic role for a derived thumbnail entry. */
+  sourceRole?: ImageSourceRole
+}
+
+export interface AssetClassificationManifest {
+  version: 1
+  base: string
+  imageSizes: ImageSizesConfig
+  assets: AssetClassificationEntry[]
 }
 
 /** Subset of Plan 03 LocaleMarkdown used for Markdown asset scanning. */

@@ -15,6 +15,10 @@ import { resolveThemeOptions } from '../shared/options.js'
 import type { CompiledPage } from '../shared/route-types.js'
 import type { RouteContentPackage } from '../shared/types.js'
 import { compileAssets } from './assets/compile-assets.js'
+import {
+  processImageAssets,
+  writeSynctrolAssetsJson,
+} from './assets/image-processing.js'
 import { generateLqipManifest } from './assets/lqip.js'
 import type { LqipManifest } from '../shared/lqip.js'
 import { createDevAssetPlugin } from './assets/dev-assets.js'
@@ -23,7 +27,10 @@ import {
   pruneLegacyMirrorOutput,
   type LegacyPublicMirrorInspection,
 } from './assets/legacy-public-mirror.js'
-import type { AssetManifest } from '../shared/asset-types.js'
+import type {
+  AssetClassificationManifest,
+  AssetManifest,
+} from '../shared/asset-types.js'
 import { selectAssetPackageSources } from './assets/select-asset-package-sources.js'
 import { buildSite, SYNCTROL_CONTENT_DIR, type BuiltSite } from './build-site.js'
 import { writeSynctrolCspJson } from './platforms/write-csp-artifact.js'
@@ -75,6 +82,7 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
   const clientOptions = toClientThemeOptions(resolved)
   let built: BuiltSite | undefined
   let assetManifest: AssetManifest | undefined
+  let assetClassification: AssetClassificationManifest | undefined
   let lqipManifest: LqipManifest | undefined
   let legacyMirror: LegacyPublicMirrorInspection | undefined
   let seoAndFeeds: EmitSeoAndFeedsResult | undefined
@@ -129,6 +137,17 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
         base: app.options.base,
         destDir: app.dir.dest(),
       })
+      const processedAssets = await processImageAssets({
+        assetManifest,
+        packages: built.packages,
+        compiledPackages: built.compiledPackages,
+        ...(built.footer === undefined ? {} : { footer: built.footer }),
+        options: resolved,
+        base: app.options.base,
+        destDir: app.dir.dest(),
+      })
+      assetManifest = processedAssets.assetManifest
+      assetClassification = processedAssets.classification
       lqipManifest = await generateLqipManifest({
         assetManifest,
         packages: built.packages,
@@ -249,6 +268,9 @@ export function synctrolTheme(options: SynctrolThemeOptions) {
           .onlinePlayers ?? []
       const csp = collectCspFromOnlinePlayers(usages)
       writeSynctrolCspJson(app.dir.dest(), csp)
+      if (assetClassification !== undefined) {
+        writeSynctrolAssetsJson(app.dir.dest(), assetClassification)
+      }
       console.log(
         `[vuepress-theme-synctrolling] synctrol-csp.json: ${csp['frame-src'].length} frame-src, ${csp['media-src'].length} media-src, ${csp['connect-src'].length} connect-src`,
       )

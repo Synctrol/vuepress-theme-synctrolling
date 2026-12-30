@@ -132,6 +132,17 @@ describe('resolveThemeOptions', () => {
     expect(options.palette).toEqual(base.palette)
     expect(options.brand).toEqual(base.brand)
     expect(options.background).toEqual(base.background)
+    expect(options.imageSizes).toEqual({
+      cover: { width: 800, height: 800 },
+      backdrop: { width: 2000, height: 2000 },
+      albumLogo: { width: 840, height: 220 },
+      textBrand: { width: 800, height: 800 },
+      desktopLogo: { width: 256, height: 256 },
+      mobileLogo: { width: 160, height: 48 },
+      avatar: { width: 100, height: 100 },
+      embedded: { width: 1400, height: 1400 },
+      thumbnail: { width: 400, height: 400 },
+    })
     expect(options).not.toHaveProperty('defaultColorMode')
     expect(options).not.toHaveProperty('platforms')
     expect(options).not.toHaveProperty('sounds')
@@ -551,6 +562,43 @@ describe('resolveThemeOptions', () => {
         },
       }),
     ).toThrow(/messages.*draft/)
+  })
+
+  it('merges partial image size overrides with the defaults', () => {
+    const options = resolveThemeOptions({
+      ...base,
+      imageSizes: {
+        cover: { width: 640 },
+        textBrand: { width: 720, height: 360 },
+        avatar: { width: 80 },
+        embedded: { height: 1200 },
+        thumbnail: { height: 320 },
+      },
+    })
+    expect(options.imageSizes.cover).toEqual({ width: 640, height: 800 })
+    expect(options.imageSizes.textBrand).toEqual({ width: 720, height: 360 })
+    expect(options.imageSizes.avatar).toEqual({ width: 80, height: 100 })
+    expect(options.imageSizes.embedded).toEqual({ width: 1400, height: 1200 })
+    expect(options.imageSizes.thumbnail).toEqual({ width: 400, height: 320 })
+    expect(options.imageSizes.backdrop).toEqual({ width: 2000, height: 2000 })
+  })
+
+  it('validates image size options strictly', () => {
+    const invalid = [
+      ['options.imageSizes', { ...base, imageSizes: [] }],
+      ['options.imageSizes.unknown', { ...base, imageSizes: { unknown: { width: 1, height: 1 } } }],
+      ['options.imageSizes.unmanaged', { ...base, imageSizes: { unmanaged: { width: 1, height: 1 } } }],
+      ['options.imageSizes.cover.extra', { ...base, imageSizes: { cover: { width: 1, height: 1, extra: true } } }],
+      ['options.imageSizes.cover.width', { ...base, imageSizes: { cover: { width: 0, height: 1 } } }],
+      ['options.imageSizes.cover.height', { ...base, imageSizes: { cover: { width: 1, height: -2 } } }],
+      ['options.imageSizes.thumbnail.width', { ...base, imageSizes: { thumbnail: { width: 1.5, height: 1 } } }],
+      ['options.imageSizes.backdrop', { ...base, imageSizes: { backdrop: null } }],
+    ] as const
+    for (const [field, input] of invalid) {
+      expect(() => resolveRuntimeOptions(input)).toThrow(
+        new RegExp(field.replace(/\./g, '\\.')),
+      )
+    }
   })
 
   it('allows disabling the latest release card in theme options', () => {

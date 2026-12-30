@@ -37,7 +37,7 @@ const view = computed(() => {
         <div class="syn-cover">
           <SynImage
             v-if="tile.artwork"
-            :src="tile.artwork"
+            :src="tile.artworkThumbnail ?? tile.artwork"
             :lqip="tile.artworkLqip"
             :alt="tile.title"
             loading="lazy"

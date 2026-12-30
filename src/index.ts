@@ -9,6 +9,7 @@ export * from './shared/render-unit.js'
 export * from './shared/palette.js'
 export * from './shared/media.js'
 export * from './shared/lqip.js'
+export * from './shared/image-sizing.js'
 export {
   ONLINE_PLAYER_TYPES,
   isOnlinePlayerType,

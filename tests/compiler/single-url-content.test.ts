@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import sharp from 'sharp'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { compileAssets } from '../../src/compiler/assets/compile-assets'
+import { processImageAssets } from '../../src/compiler/assets/image-processing'
 import { selectAssetPackageSources } from '../../src/compiler/assets/select-asset-package-sources'
 import { buildPageDataForPage } from '../../src/compiler/content/build-page-data'
 import { toClientThemeOptions } from '../../src/shared/client-options'
@@ -1053,4 +1055,104 @@ describe('single-URL localized compiler pipeline', () => {
     expect(JSON.stringify(data)).not.toContain('/docs/docs/')
   })
 
+  it('threads entry cover thumbnails into home and release index page data', async () => {
+    const site = makeSite()
+    const options = themeOptions()
+    const png = await sharp({
+      create: {
+        width: 1000,
+        height: 1000,
+        channels: 3,
+        background: { r: 20, g: 40, b: 60 },
+      },
+    })
+      .png()
+      .toBuffer()
+    for (let i = 1; i <= 8; i += 1) {
+      writeBytes(
+        join(site.sourceDir, 'content', 'releases', `r${i}`, 'assets', 'artwork.png'),
+        png,
+      )
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const built = buildSite({
+        sourceDir: site.sourceDir,
+        configDir: site.configDir,
+        options,
+        base: '/',
+      })
+      const assetSources = selectAssetPackageSources({
+        compiledPackages: built.compiledPackages,
+        packages: built.packages,
+        pages: built.site.pages,
+      })
+      const initial = compileAssets({
+        packages: assetSources,
+        themeOptions: options,
+        configDir: site.configDir,
+        themeAssetsRoot: site.configDir,
+        themeAssetPaths: [],
+        base: '/',
+        destDir: site.destDir,
+      })
+      const { assetManifest } = await processImageAssets({
+        assetManifest: initial,
+        packages: built.packages,
+        compiledPackages: built.compiledPackages,
+        ...(built.footer === undefined ? {} : { footer: built.footer }),
+        options,
+        base: '/',
+        destDir: site.destDir,
+      })
+      const dataFor = (identity: string): SynctrolPageData => {
+        const compiled = built.site.pages.find(
+          (page) => page.identity === identity,
+        )!
+        return buildPageDataForPage({
+          compiled,
+          allPages: built.site.pages,
+          packages: built.packages,
+          compiledPackages: built.compiledPackages,
+          assetManifest,
+          options,
+          definitions: built.definitions,
+        })
+      }
+
+      const home = dataFor('home')
+      const homeView = home.locales.zh!.view
+      if (homeView.kind !== 'home') throw new Error('expected home view')
+      expect(homeView.latestRelease?.artworkThumbnail).toMatch(
+        /^\/assets\/content\/release\/r8\/artwork\.thumb\.[0-9a-f]{8}\.png$/,
+      )
+      expect(homeView.latestRelease?.artwork).not.toBe(
+        homeView.latestRelease?.artworkThumbnail,
+      )
+      for (const tile of homeView.releases.slice(0, 7)) {
+        expect(tile.artworkThumbnail).toMatch(
+          /^\/assets\/content\/release\/r\d\/artwork\.thumb\.[0-9a-f]{8}\.png$/,
+        )
+      }
+      expect(homeView.releases[7]?.artworkThumbnail).toMatch(
+        /^\/assets\/content\/release\/r1\/artwork\.thumb\.[0-9a-f]{8}\.png$/,
+      )
+
+      const releaseIndex = dataFor('release-index')
+      const releaseView = releaseIndex.locales.zh!.view
+      if (releaseView.kind !== 'release-index') {
+        throw new Error('expected release-index view')
+      }
+      expect(releaseView.tiles).toHaveLength(8)
+      for (const tile of releaseView.tiles) {
+        expect(tile.artworkThumbnail).toMatch(
+          /^\/assets\/content\/release\/r\d\/artwork\.thumb\.[0-9a-f]{8}\.png$/,
+        )
+      }
+      const newsIndex = dataFor('news-index')
+      expect(JSON.stringify(newsIndex)).not.toContain('artworkThumbnail')
+    } finally {
+      warn.mockRestore()
+    }
+  })
 })

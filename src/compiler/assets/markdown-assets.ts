@@ -121,6 +121,113 @@ export function extractMarkdownAssetReferences(
   return refs
 }
 
+export interface MarkdownMediaReference extends AssetReference {
+  role: 'avatar' | 'embedded'
+}
+
+function addMediaRef(
+  raw: string,
+  role: MarkdownMediaReference['role'],
+  refs: MarkdownMediaReference[],
+): void {
+  if (!isPackageAssetTarget(raw)) return
+  const reference = parseAssetReference(raw)
+  if (
+    refs.some(
+      (item) => item.path === reference.path && item.role === role,
+    )
+  ) {
+    return
+  }
+  refs.push({ ...reference, role })
+}
+
+function collectComponentMediaRefs(
+  name: string,
+  props: ComponentProps,
+  refs: MarkdownMediaReference[],
+): void {
+  const specs = COMPONENT_PROP_SPECS[name]
+  if (specs === undefined) return
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value !== 'string') continue
+    const spec = Object.hasOwn(specs, key) ? specs[key] : undefined
+    if (spec?.type !== 'asset') continue
+    const role =
+      name === 'Member' && key === 'avatar' ? 'avatar' : 'embedded'
+    addMediaRef(value, role, refs)
+  }
+}
+
+function collectInlineMediaRefs(
+  inline: readonly InlineUnit[],
+  refs: MarkdownMediaReference[],
+): void {
+  for (const unit of inline) {
+    switch (unit.type) {
+      case 'image':
+        addMediaRef(unit.src, 'embedded', refs)
+        break
+      case 'link':
+        collectInlineMediaRefs(unit.children, refs)
+        break
+      case 'emphasis':
+      case 'strong':
+      case 'strikethrough':
+        collectInlineMediaRefs(unit.children, refs)
+        break
+      case 'component':
+        collectComponentMediaRefs(unit.name, unit.props, refs)
+        collectInlineMediaRefs(unit.inlineChildren, refs)
+        break
+      default:
+        break
+    }
+  }
+}
+
+function collectRenderUnitMediaRefs(
+  units: readonly RenderUnit[],
+  refs: MarkdownMediaReference[],
+): void {
+  for (const unit of units) {
+    switch (unit.type) {
+      case 'paragraph':
+      case 'heading':
+        collectInlineMediaRefs(unit.children, refs)
+        break
+      case 'blockquote':
+        collectRenderUnitMediaRefs(unit.children, refs)
+        break
+      case 'list':
+        for (const item of unit.items) collectRenderUnitMediaRefs(item, refs)
+        break
+      case 'table':
+        for (const cell of unit.head) collectInlineMediaRefs(cell, refs)
+        for (const row of unit.rows) {
+          for (const cell of row) collectInlineMediaRefs(cell, refs)
+        }
+        break
+      case 'component':
+        collectComponentMediaRefs(unit.name, unit.props, refs)
+        collectRenderUnitMediaRefs(unit.children, refs)
+        break
+      default:
+        break
+    }
+  }
+}
+
+export function extractMarkdownMediaReferences(
+  body: string,
+  options: { path?: string } = {},
+): MarkdownMediaReference[] {
+  const units = compileMarkdownToRenderUnitsCached(body, options)
+  const refs: MarkdownMediaReference[] = []
+  collectRenderUnitMediaRefs(units, refs)
+  return refs
+}
+
 export function extractMarkdownAssetRefs(
   body: string,
   options: { path?: string } = {},

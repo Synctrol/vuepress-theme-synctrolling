@@ -51,6 +51,8 @@ export interface ReleaseTileView {
   title: string
   href: string
   artwork?: string
+  /** Smaller 400px-class cover used for entry tiles. */
+  artworkThumbnail?: string
   artworkLqip?: string
   isDraft: boolean
   showDraftBadge: boolean
@@ -63,6 +65,8 @@ export interface LatestReleaseView {
   date: string
   hint?: string
   artwork?: string
+  /** Smaller 400px-class cover used for entry cards. */
+  artworkThumbnail?: string
   artworkLqip?: string
 }
 

@@ -27,6 +27,12 @@ export { AssetRegistry } from './registry.js'
 export { toAssetPackageSource } from './to-asset-package-source.js'
 export { compileAssets } from './compile-assets.js'
 export {
+  processImageAssets,
+  writeSynctrolAssetsJson,
+  type ProcessImageAssetsInput,
+  type ProcessImageAssetsResult,
+} from './image-processing.js'
+export {
   collectLqipTargets,
   generateLqipManifest,
   type GenerateLqipInput,

@@ -59,7 +59,10 @@ const textBrandStyle = computed(() => {
           <div class="syn-latest-box__cover">
             <SynImage
               v-if="view.latestRelease.artwork"
-              :src="view.latestRelease.artwork"
+              :src="
+                view.latestRelease.artworkThumbnail ??
+                view.latestRelease.artwork
+              "
               :lqip="view.latestRelease.artworkLqip"
               :alt="view.latestRelease.title"
               loading="eager"
@@ -107,7 +110,7 @@ const textBrandStyle = computed(() => {
           <div class="syn-cover">
             <SynImage
               v-if="tile.artwork"
-              :src="tile.artwork"
+              :src="tile.artworkThumbnail ?? tile.artwork"
               :lqip="tile.artworkLqip"
               :alt="tile.title"
               loading="lazy"

@@ -1,5 +1,6 @@
 import { resolveThemeOptions } from '../../src/shared/options'
 import type {
+  ImageSizesInput,
   NewsOptions,
   ReleaseOptions,
   ResolvedSynctrolThemeOptions,
@@ -18,6 +19,7 @@ export interface ThemeOptionOverrides {
   locales?: Record<LocaleKey, LocaleOptions>
   showDrafts?: boolean
   showLatestRelease?: boolean
+  imageSizes?: ImageSizesInput
   release?: {
     urlSegment?: string
     index?: Partial<ReleaseOptions['index']>
@@ -77,6 +79,9 @@ export function themeOptions(
         news: { title: 'News', description: 'All news' },
       },
     },
+    ...(overrides.imageSizes === undefined
+      ? {}
+      : { imageSizes: overrides.imageSizes }),
     ...(overrides.release === undefined ? {} : { release: overrides.release }),
     ...(overrides.news === undefined ? {} : { news: overrides.news }),
   } as SynctrolThemeOptions

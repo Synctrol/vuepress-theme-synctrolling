@@ -25,9 +25,16 @@ describe('HomePage', () => {
 
     const tiles = wrapper.findAll('[data-testid="home-release-tile"]')
     expect(tiles).toHaveLength(8)
+    expect(tiles[0]!.find('.syn-cover img').attributes('src')).toBe(
+      '/assets/r1.thumb.webp',
+    )
+    expect(tiles[0]!.find('.syn-cover img').attributes('loading')).toBe('lazy')
     expect(tiles[7]!.classes()).toContain('is-all')
     expect(tiles[7]!.text()).toContain('全部作品')
     expect(tiles[7]!.attributes('href')).toBe('/releases/')
+    expect(tiles[7]!.find('.syn-cover img').attributes('src')).toBe(
+      '/assets/r8.thumb.webp',
+    )
 
     expect(wrapper.findAll('[data-testid="home-news-row"]')).toHaveLength(4)
     expect(wrapper.findAll('.syn-home-news-foot .syn-sec-link')).toHaveLength(1)
@@ -39,6 +46,9 @@ describe('HomePage', () => {
     const latest = wrapper.find('[data-testid="latest-release"]')
     expect(latest.text()).toContain('最新作品')
     expect(latest.text()).not.toContain('Latest Release')
+    expect(latest.find('.syn-latest-box__cover img').attributes('src')).toBe(
+      '/assets/latest.thumb.webp',
+    )
     expect(latest.find('.syn-latest-box__arrow').exists()).toBe(true)
     expect(latest.find('a').exists()).toBe(false)
 

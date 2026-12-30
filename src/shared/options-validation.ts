@@ -1,6 +1,7 @@
 import { enMessages } from './messages.js'
 import { isValidHexColor } from './palette.js'
 import { detectMediaKind } from './media.js'
+import { IMAGE_SIZE_ROLES } from './image-sizing.js'
 import type {
   MediaBackgroundConfig,
   NavigationItem,
@@ -29,6 +30,7 @@ const TOP_LEVEL_FIELDS = [
   'socialLinks',
   'release',
   'news',
+  'imageSizes',
   'seo',
 ] as const
 
@@ -45,6 +47,8 @@ const NEWS_FIELDS = ['urlSegment', 'articleUrlSegment', 'index', 'tags'] as cons
 const NEWS_INDEX_FIELDS = ['enabled', 'pagination'] as const
 const NEWS_TAG_FIELDS = ['urlSegment', 'index'] as const
 const ENABLED_FIELDS = ['enabled'] as const
+const IMAGE_SIZES_FIELDS = IMAGE_SIZE_ROLES
+const IMAGE_SIZE_RULE_FIELDS = ['width', 'height'] as const
 const PALETTE_FIELDS = ['base', 'surface', 'accent', 'highlight'] as const
 const BRAND_FIELDS = ['logo', 'mobileLogo', 'textBrand'] as const
 const BACKGROUND_FIELDS = ['src', 'credits'] as const
@@ -473,6 +477,31 @@ function validateNews(value: unknown): void {
   }
 }
 
+function validateImageSizes(value: unknown): void {
+  if (value === undefined) return
+  assertPlainObject(value, 'options.imageSizes')
+  assertKnownFields(value, IMAGE_SIZES_FIELDS, 'options.imageSizes')
+  for (const [role, rule] of Object.entries(value)) {
+    if (rule === undefined) continue
+    const field = `options.imageSizes.${role}`
+    assertPlainObject(rule, field)
+    assertKnownFields(rule, IMAGE_SIZE_RULE_FIELDS, field)
+    for (const key of IMAGE_SIZE_RULE_FIELDS) {
+      const dimension = rule[key]
+      if (dimension === undefined) continue
+      if (
+        typeof dimension !== 'number' ||
+        !Number.isInteger(dimension) ||
+        dimension < 1
+      ) {
+        throw new Error(
+          `Invalid ${field}.${key}: expected a positive integer`,
+        )
+      }
+    }
+  }
+}
+
 function validateSeoCollectionCopy(
   value: unknown,
   collection: string,
@@ -543,5 +572,6 @@ export function validateThemeOptions(input: SynctrolThemeOptions): void {
   validateSocialLinks(input.socialLinks, input.mainLocale)
   validateRelease(input.release)
   validateNews(input.news)
+  validateImageSizes(input.imageSizes)
   validateSeo(input.seo, input.mainLocale)
 }

@@ -65,6 +65,7 @@ try {
     'rss.zh.xml',
     'rss.en.xml',
     'synctrol-csp.json',
+    'synctrol-assets.json',
   ]) {
     assert.ok(existsSync(join(dest, path)), `missing built output ${path}`)
   }
@@ -130,6 +131,34 @@ try {
   ])
   assert.ok(csp['frame-src'].includes('https://www.youtube.com'))
   assert.ok(csp['frame-src'].includes('https://music.163.com'))
+
+  const assetClassification = JSON.parse(
+    readFileSync(join(dest, 'synctrol-assets.json'), 'utf8'),
+  )
+  assert.equal(assetClassification.version, 1)
+  assert.equal(assetClassification.imageSizes.textBrand.width, 800)
+  assert.equal(assetClassification.imageSizes.thumbnail.width, 400)
+  assert.equal(assetClassification.imageSizes.avatar.width, 100)
+  assert.equal(assetClassification.imageSizes.embedded.width, 1400)
+  assert.ok(Array.isArray(assetClassification.assets))
+  assert.ok(
+    assetClassification.assets.every((entry) => typeof entry.role === 'string'),
+  )
+  assert.ok(
+    assetClassification.assets.some(
+      (entry) => entry.role === 'cover' && entry.format === 'svg',
+    ),
+  )
+  assert.ok(
+    assetClassification.assets.some(
+      (entry) => entry.role === 'embedded' && entry.format === 'svg',
+    ),
+  )
+  assert.ok(
+    assetClassification.assets.some(
+      (entry) => entry.role === 'unmanaged' && entry.format === 'svg',
+    ),
+  )
 
   console.log('run-consumer-smoke: ok')
 } finally {

@@ -51,6 +51,7 @@ import type {
   RouteContentPackage,
 } from '../../shared/types.js'
 import {
+  lookupAssetThumbnail,
   lookupContentPublicPath,
   lookupGlobalPublicPath,
 } from '../assets/asset-lookup.js'
@@ -78,6 +79,7 @@ interface ReleaseEntry {
   page: CompiledPage
   book?: Book
   artwork?: string
+  artworkThumbnail?: string
   artworkLqip?: string
 }
 
@@ -277,12 +279,14 @@ export function buildPageDataForPage(
         const artwork =
           resolveContentRef(assetManifest, candidate.identity, candidate.artwork) ??
           releaseArtworkPlaceholder
+        const artworkThumbnail = lookupAssetThumbnail(assetManifest, artwork)
         const artworkLqip = lookupLqip(lqipManifest, artwork)
         return {
           pkg: candidate,
           page: pageByIdentity.get(`release:${candidate.slug}`)!,
           ...(entryBook === undefined ? {} : { book: entryBook }),
           ...(artwork === undefined ? {} : { artwork }),
+          ...(artworkThumbnail === undefined ? {} : { artworkThumbnail }),
           ...(artworkLqip === undefined ? {} : { artworkLqip }),
         }
       }),
@@ -375,6 +379,9 @@ export function buildPageDataForPage(
       title: releaseTitle(entry, locale),
       href: entry.page.url.publicPath,
       ...(entry.artwork === undefined ? {} : { artwork: entry.artwork }),
+      ...(entry.artworkThumbnail === undefined
+        ? {}
+        : { artworkThumbnail: entry.artworkThumbnail }),
       ...(entry.artworkLqip === undefined
         ? {}
         : { artworkLqip: entry.artworkLqip }),
@@ -532,6 +539,9 @@ export function buildPageDataForPage(
           ...(latestEntry.artwork === undefined
             ? {}
             : { artwork: latestEntry.artwork }),
+          ...(latestEntry.artworkThumbnail === undefined
+            ? {}
+            : { artworkThumbnail: latestEntry.artworkThumbnail }),
           ...(latestEntry.artworkLqip === undefined
             ? {}
             : { artworkLqip: latestEntry.artworkLqip }),
@@ -555,6 +565,9 @@ export function buildPageDataForPage(
           ...(source.artwork === undefined
             ? {}
             : { artwork: source.artwork }),
+          ...(source.artworkThumbnail === undefined
+            ? {}
+            : { artworkThumbnail: source.artworkThumbnail }),
           ...(source.artworkLqip === undefined
             ? {}
             : { artworkLqip: source.artworkLqip }),

@@ -149,6 +149,7 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
         date: '2026-12-26',
         hint: '2026.12.26 · 专辑',
         artwork: '/assets/latest.webp',
+        artworkThumbnail: '/assets/latest.thumb.webp',
       },
       releases: [
         ...Array.from({ length: 7 }, (_, index) => ({
@@ -156,6 +157,7 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
           title: `专辑 ${index + 1}`,
           href: `/releases/r${index + 1}/`,
           artwork: `/assets/r${index + 1}.webp`,
+          artworkThumbnail: `/assets/r${index + 1}.thumb.webp`,
           isDraft: false,
           showDraftBadge: false,
         })),
@@ -164,6 +166,7 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
           title: '全部作品',
           href: '/releases/',
           artwork: '/assets/r8.webp',
+          artworkThumbnail: '/assets/r8.thumb.webp',
           isDraft: false,
           showDraftBadge: false,
           isAllReleasesEntry: true,
@@ -235,6 +238,7 @@ export function makeHomeData(theme: ClientSynctrolThemeOptions): SynctrolPageDat
         href: '/releases/latest/',
         date: '2026-12-26',
         artwork: '/assets/latest.webp',
+        artworkThumbnail: '/assets/latest.thumb.webp',
       },
       releases: zh.view.kind === 'home' && zh.view.releases.every(() => true)
         ? zh.view.releases.map((tile) => ({

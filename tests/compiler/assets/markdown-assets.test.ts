@@ -3,6 +3,7 @@ import { isDiagnosticError } from '../../../src/compiler/diagnostics'
 import {
   assertNoRawHtmlRelativeAssets,
   extractMarkdownAssetRefs,
+  extractMarkdownMediaReferences,
 } from '../../../src/compiler/assets/markdown-assets'
 
 describe('extractMarkdownAssetRefs', () => {
@@ -336,5 +337,33 @@ describe('assertNoRawHtmlRelativeAssets', () => {
         '/content/home/zh.md',
       ),
     ).not.toThrow()
+  })
+})
+
+
+describe('extractMarkdownMediaReferences', () => {
+  it('classifies rendered media separately from link attachments', () => {
+    const body = [
+      '![Body](./assets/body.png)',
+      '',
+      '<Figure src="./assets/figure.png" caption="Figure" />',
+      '',
+      '<Member name="Alice" avatar="./assets/alice.png">',
+      '<Social icon="./assets/github.svg" href="https://github.com/alice" label="GitHub" />',
+      '</Member>',
+      '',
+      '[Download](./assets/notes.pdf)',
+    ].join('\n')
+    expect(
+      extractMarkdownMediaReferences(body).map(({ path, role }) => ({
+        path,
+        role,
+      })),
+    ).toEqual([
+      { path: './assets/body.png', role: 'embedded' },
+      { path: './assets/figure.png', role: 'embedded' },
+      { path: './assets/alice.png', role: 'avatar' },
+      { path: './assets/github.svg', role: 'embedded' },
+    ])
   })
 })

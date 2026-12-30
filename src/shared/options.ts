@@ -5,6 +5,12 @@ import {
   validateThemeOptions,
 } from './options-validation.js'
 import type { Palette4 } from './palette.js'
+import {
+  DEFAULT_IMAGE_SIZES,
+  IMAGE_SIZE_ROLES,
+  type ImageSizesConfig,
+  type ImageSizesInput,
+} from './image-sizing.js'
 import type {
   LocaleKey,
   LocaleMessages,
@@ -15,6 +21,20 @@ import type {
 export type { Palette4, PaletteKey } from './palette.js'
 export { PALETTE_KEYS } from './palette.js'
 export type { MediaKind } from './media.js'
+export type {
+  ImageRole,
+  ImageSizeRole,
+  ImageSizeRule,
+  ImageSizesConfig,
+  ImageSizesInput,
+  ImageSourceRole,
+} from './image-sizing.js'
+export {
+  DEFAULT_IMAGE_SIZES,
+  IMAGE_ROLE_PRIORITY,
+  IMAGE_SIZE_ROLES,
+  IMAGE_SOURCE_ROLES,
+} from './image-sizing.js'
 
 export type UrlSegment = string
 
@@ -117,6 +137,8 @@ export interface SynctrolThemeOptions {
   socialLinks?: SocialLinksOptions
   release?: ReleaseOptions
   news?: NewsOptions
+  /** Optional overrides for semantic image maximum sizes. */
+  imageSizes?: ImageSizesInput
   seo: SeoOptions
 }
 
@@ -142,6 +164,7 @@ export interface ResolvedSynctrolThemeOptions {
   socialLinks: SocialLinksOptions
   release: ReleaseOptions
   news: NewsOptions
+  imageSizes: ImageSizesConfig
   seo: SeoOptions
 }
 
@@ -357,6 +380,19 @@ export function resolveThemeOptions(
     },
     release,
     news,
+    imageSizes: Object.fromEntries(
+      IMAGE_SIZE_ROLES.map((role) => {
+        const defaults = DEFAULT_IMAGE_SIZES[role]
+        const override = input.imageSizes?.[role]
+        return [
+          role,
+          {
+            width: override?.width ?? defaults.width,
+            height: override?.height ?? defaults.height,
+          },
+        ]
+      }),
+    ) as ImageSizesConfig,
     seo: copySeo(input.seo),
   }
 }
