@@ -21,6 +21,7 @@ for (const path of [
   'rss.zh.xml',
   'rss.en.xml',
   'synctrol-csp.json',
+  'synctrol-assets.json',
 ]) {
   assert.ok(existsSync(resolve(dist, path)), `missing showcase output ${path}`)
 }
@@ -50,6 +51,70 @@ assert.match(home, /<video[^>]+preload="none"/)
 assert.match(
   home,
   /<img(?=[^>]*\bsrc="\/assets\/content\/release\/)(?=[^>]*\bloading="lazy")(?=[^>]*\bfetchpriority="low")(?=[^>]*\bdecoding="async")[^>]*\bclass="[^"]*\bsyn-img\b/,
+)
+assert.match(
+  home,
+  /<img(?=[^>]*\bsrc="\/assets\/content\/release\/[^"]+\.thumb\.[0-9a-f]{8}\.webp")[^>]*\bsyn-img\b/,
+)
+const assetClassification = JSON.parse(
+  readFileSync(resolve(dist, 'synctrol-assets.json'), 'utf8'),
+)
+assert.equal(assetClassification.version, 1)
+assert.deepEqual(assetClassification.imageSizes.textBrand, {
+  width: 800,
+  height: 800,
+})
+assert.deepEqual(assetClassification.imageSizes.thumbnail, {
+  width: 400,
+  height: 400,
+})
+assert.deepEqual(assetClassification.imageSizes.avatar, {
+  width: 100,
+  height: 100,
+})
+assert.deepEqual(assetClassification.imageSizes.embedded, {
+  width: 1400,
+  height: 1400,
+})
+assert.ok(
+  assetClassification.assets.every((entry) => typeof entry.role === 'string'),
+)
+const avatarEntries = assetClassification.assets.filter(
+  (entry) => entry.role === 'avatar',
+)
+assert.ok(avatarEntries.length > 0)
+for (const entry of avatarEntries) {
+  assert.ok(entry.width <= 100 && entry.height <= 100)
+  assert.equal(entry.resized, true)
+  assert.equal(entry.thumbnail, undefined)
+}
+assert.ok(
+  assetClassification.assets.some(
+    (entry) =>
+      entry.role === 'unmanaged' && entry.path.includes('social-default'),
+  ),
+)
+const thumbnailEntries = assetClassification.assets.filter(
+  (entry) => entry.role === 'thumbnail',
+)
+assert.ok(thumbnailEntries.length > 0)
+for (const entry of thumbnailEntries) {
+  assert.equal(entry.format, 'webp')
+  assert.ok(entry.width <= 400 && entry.height <= 400)
+  assert.ok(entry.source)
+  assert.ok(existsSync(resolve(dist, entry.path)))
+}
+const coverEntry = assetClassification.assets.find(
+  (entry) => entry.role === 'cover' && entry.thumbnail,
+)
+assert.ok(coverEntry)
+assert.ok(coverEntry.width <= 800 && coverEntry.height <= 800)
+assert.ok(
+  thumbnailEntries.some(
+    (entry) =>
+      entry.source === coverEntry.publicPath &&
+      entry.publicPath === coverEntry.thumbnail,
+  ),
 )
 assert.match(home, /class="syn-nav-footer"/)
 assert.match(home, /class="syn-nav-footer__content"/)
